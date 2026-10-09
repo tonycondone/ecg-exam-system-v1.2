@@ -164,7 +164,7 @@ export function ExamTakingPage() {
                 rows={6}
                 value={answers[currentQuestion.id] ?? ''}
                 onChange={(event) => handleAnswerChange(currentQuestion.id, event.target.value)}
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                className="w-full ${inputClassName}"
                 placeholder="Type your answer here…"
               />
             )}

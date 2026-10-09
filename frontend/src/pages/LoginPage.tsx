@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/Button';
 import { FormField } from '@/components/FormField';
+import { inputClassName } from '@/utils/ui';
 import type { ApiError } from '@/types';
 
 const loginSchema = z.object({
@@ -65,7 +66,7 @@ export function LoginPage() {
               id="email"
               type="email"
               autoComplete="email"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className={`${inputClassName} focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500`}
               {...register('email')}
             />
           </FormField>
@@ -75,7 +76,7 @@ export function LoginPage() {
               id="password"
               type="password"
               autoComplete="current-password"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className={`${inputClassName} focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500`}
               {...register('password')}
             />
           </FormField>

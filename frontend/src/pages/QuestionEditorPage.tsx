@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createQuestion, getQuestion, submitQuestionForReview, updateQuestion } from '@/api/questions';
 import { FormField } from '@/components/FormField';
+import { inputClassName } from '@/utils/ui';
 import { Button } from '@/components/Button';
 import { Spinner } from '@/components/Spinner';
 import { useAuth } from '@/hooks/useAuth';
@@ -154,7 +155,7 @@ export function QuestionEditorPage() {
             <input
               id="directorate_id"
               type="number"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={`${inputClassName}`}
               {...register('directorate_id')}
             />
           </FormField>
@@ -162,7 +163,7 @@ export function QuestionEditorPage() {
             <input
               id="job_role_id"
               type="number"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={`${inputClassName}`}
               {...register('job_role_id')}
             />
           </FormField>
@@ -176,7 +177,7 @@ export function QuestionEditorPage() {
             <input
               id="training_program_id"
               type="number"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={`${inputClassName}`}
               {...register('training_program_id')}
             />
           </FormField>
@@ -184,7 +185,7 @@ export function QuestionEditorPage() {
             <input
               id="subject_id"
               type="number"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={`${inputClassName}`}
               {...register('subject_id')}
             />
           </FormField>
@@ -194,7 +195,7 @@ export function QuestionEditorPage() {
             <input
               id="topic_id"
               type="number"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={`${inputClassName}`}
               {...register('topic_id')}
             />
           </FormField>
@@ -208,7 +209,7 @@ export function QuestionEditorPage() {
           <textarea
             id="question_text"
             rows={3}
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={`${inputClassName}`}
             {...register('question_text')}
           />
         </FormField>
@@ -220,7 +221,7 @@ export function QuestionEditorPage() {
         >
           <select
             id="question_type"
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={`${inputClassName}`}
             {...register('question_type')}
           >
             {QUESTION_TYPES.map((type) => (
@@ -280,7 +281,7 @@ export function QuestionEditorPage() {
         >
           <input
             id="correct_answer"
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={`${inputClassName}`}
             {...register('correct_answer')}
           />
         </FormField>
@@ -289,7 +290,7 @@ export function QuestionEditorPage() {
           <textarea
             id="explanation"
             rows={2}
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={`${inputClassName}`}
             {...register('explanation')}
           />
         </FormField>
@@ -299,14 +300,14 @@ export function QuestionEditorPage() {
             <input
               id="marks"
               type="number"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={`${inputClassName}`}
               {...register('marks')}
             />
           </FormField>
           <FormField label="Difficulty" htmlFor="difficulty" error={errors.difficulty?.message}>
             <select
               id="difficulty"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={`${inputClassName}`}
               {...register('difficulty')}
             >
               {DIFFICULTIES.map((level) => (

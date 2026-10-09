@@ -6,6 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { createExamBlueprint, validateExamBlueprint } from '@/api/exams';
 import { FormField } from '@/components/FormField';
+import { inputClassName } from '@/utils/ui';
 import { Button } from '@/components/Button';
 import { useAuth } from '@/hooks/useAuth';
 import type { BlueprintValidationResult } from '@/types';
@@ -79,7 +80,7 @@ export function ExamBlueprintBuilderPage() {
         <FormField label="Blueprint name" htmlFor="name" error={errors.name?.message}>
           <input
             id="name"
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={`${inputClassName}`}
             {...register('name')}
           />
         </FormField>
@@ -92,7 +93,7 @@ export function ExamBlueprintBuilderPage() {
           <input
             id="total_questions"
             type="number"
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={`${inputClassName}`}
             {...register('total_questions')}
           />
         </FormField>

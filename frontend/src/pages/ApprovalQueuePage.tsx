@@ -109,7 +109,7 @@ export function ApprovalQueuePage() {
           rows={3}
           value={rejectComment}
           onChange={(event) => setRejectComment(event.target.value)}
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className="w-full ${inputClassName}"
           placeholder="Explain what needs to change before this question can be approved…"
         />
       </Modal>
