@@ -1,0 +1,93 @@
+# requirements.txt — pinned dependency manifest for this repository
+#
+# NOTE: this is NOT a pip file. The project is Laravel (PHP) + React (npm),
+# so the package managers that consume these pins are Composer and npm:
+#
+#   backend : cd backend  && php ../composer.phar install --prefer-dist
+#   frontend: cd frontend && npm ci
+#
+# Prose, rationale and verification results: requirements.md
+# Mistakes hit while installing/running, and their fixes: TROUBLESHOOTING.md
+#
+# Generated from the installed state on 2026-10-06 (Windows 10 IoT Enterprise
+# LTSC 10.0.19044, win32).
+
+# ---------------------------------------------------------------------------
+# Toolchain (install these first; not managed by Composer/npm)
+# ---------------------------------------------------------------------------
+php==8.5.11
+composer==2.10.3
+nodejs==24.21.0
+npm==11.19.0
+mysql==8.0.41
+git==2.54.0
+redis==not-installed        # optional: use CACHE_STORE=file/array instead
+
+# PHP extensions
+php-ext-bcmath==required
+php-ext-curl==required
+php-ext-dom==required
+php-ext-fileinfo==required  # blocks composer install if disabled (TROUBLESHOOTING #1)
+php-ext-mbstring==required
+php-ext-openssl==required
+php-ext-pdo_mysql==required # only for DB_CONNECTION=mysql
+php-ext-pdo_sqlite==required
+php-ext-sqlite3==required
+php-ext-xml==required
+php-ext-zip==required       # Composer dist extraction (TROUBLESHOOTING #1)
+php-ext-redis==not-installed # only needed for CACHE_STORE=redis
+
+# ---------------------------------------------------------------------------
+# Backend — Composer (backend/composer.json + composer.lock)
+# ---------------------------------------------------------------------------
+laravel/framework==12.69.3
+laravel/sanctum==4.3.3
+laravel/tinker==2.11.1
+fakerphp/faker==1.24.1
+laravel/pint==1.32.1
+mockery/mockery==1.6.15
+nunomaduro/collision==8.9.5
+phpunit/phpunit==11.5.57
+spatie/laravel-ignition==2.12.0
+
+# ---------------------------------------------------------------------------
+# Frontend — npm (frontend/package.json + package-lock.json)
+# ---------------------------------------------------------------------------
+# runtime
+@hookform/resolvers==3.10.0
+@tanstack/react-query==5.104.1
+axios==1.20.0
+react==18.3.1
+react-dom==18.3.1
+react-hook-form==7.89.0
+react-router-dom==6.30.6
+zod==3.25.76
+
+# SAPUI5 / OpenUI5 Web Components (peers pinned to ~2.27.0 by the React package)
+@ui5/webcomponents==2.27.2
+@ui5/webcomponents-base==2.27.2
+@ui5/webcomponents-fiori==2.27.2
+@ui5/webcomponents-icons==2.27.2
+@ui5/webcomponents-react==2.27.2
+
+# tooling / dev
+@testing-library/jest-dom==6.9.1
+@testing-library/react==16.3.3
+@testing-library/user-event==14.6.7
+@types/react==18.3.31
+@types/react-dom==18.3.7
+@typescript-eslint/eslint-plugin==8.71.1
+@typescript-eslint/parser==8.71.1
+@vitejs/plugin-react==4.7.0
+autoprefixer==10.6.1
+eslint==8.57.1
+eslint-config-prettier==9.1.2
+eslint-plugin-react-hooks==4.6.2
+eslint-plugin-react-refresh==0.4.26
+jsdom==25.0.1
+postcss==8.5.29
+prettier==3.9.9
+tailwindcss==3.4.19
+typescript==5.9.3
+vite==5.4.21
+vitest==2.1.9

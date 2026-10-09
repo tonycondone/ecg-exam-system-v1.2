@@ -1,0 +1,41 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Backend (Laravel) — see backend/.gitignore for details, duplicated here
+# in case backend/ is ever flattened into the root.
+backend/vendor/
+backend/node_modules/
+backend/.env
+backend/storage/*.key
+backend/storage/app/*
+!backend/storage/app/public
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/logs/*
+backend/bootstrap/cache/*.php
+
+# Frontend (React/Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+.fake
+
+# Local install artifacts & backups (created during setup, see TROUBLESHOOTING.md)
+composer.phar
+*.bak-codebuff
+backend/database/*.sqlite
+backend/.env.local
+backend/.env.*.local
