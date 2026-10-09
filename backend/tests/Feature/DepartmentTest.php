@@ -1,0 +1,135 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\Department;
+use App\Models\Directorate;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Departments are the sub-units inside a directorate; admins (and up) may
+ * create them for a new exam scope, candidates must not. Mirrors the house
+ * style of TaxonomyAuthorizationTest / UserManagementTest.
+ */
+class DepartmentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_it_admin_can_create_a_department_for_a_directorate(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+        $directorate = Directorate::factory()->create();
+
+        $response = $this->actingAs($itAdmin)->postJson('/api/v1/departments', [
+            'directorate_id' => $directorate->id,
+            'name' => 'Substations',
+            'code' => 'SUBSTN',
+            'description' => 'Substation maintenance department',
+            'status' => 'active',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('departments', [
+            'directorate_id' => $directorate->id,
+            'name' => 'Substations',
+            'code' => 'SUBSTN',
+        ]);
+    }
+
+    public function test_admin_can_create_a_department(): void
+    {
+        $directorate = Directorate::factory()->create();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'directorate_id' => $directorate->id,
+        ]);
+
+        $response = $this->actingAs($admin)->postJson('/api/v1/departments', [
+            'directorate_id' => $directorate->id,
+            'name' => 'Adjacency Testing',
+            'code' => 'ADJ',
+        ]);
+
+        $response->assertStatus(201);
+    }
+
+    public function test_candidate_cannot_create_a_department(): void
+    {
+        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
+        $directorate = Directorate::factory()->create();
+
+        $response = $this->actingAs($candidate)->postJson('/api/v1/departments', [
+            'directorate_id' => $directorate->id,
+            'name' => 'Sneaky department',
+            'code' => 'SNEAK',
+        ]);
+
+        $response->assertStatus(403);
+        $this->assertDatabaseMissing('departments', ['name' => 'Sneaky department']);
+    }
+
+    public function test_create_requires_directorate_name_and_unique_code(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+
+        Department::factory()->create(['code' => 'TAKEN']);
+
+        $response = $this->actingAs($itAdmin)->postJson('/api/v1/departments', [
+            'name' => 'No directorate given',
+            'code' => 'TAKEN',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['directorate_id', 'code']);
+    }
+
+    public function test_it_admin_can_update_a_department(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+        $department = Department::factory()->create(['name' => 'Old name']);
+
+        $response = $this->actingAs($itAdmin)
+            ->putJson("/api/v1/departments/{$department->id}", ['name' => 'New name']);
+
+        $response->assertOk();
+        $this->assertDatabaseHas('departments', [
+            'id' => $department->id,
+            'name' => 'New name',
+        ]);
+    }
+
+    public function test_candidate_cannot_delete_a_department(): void
+    {
+        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
+        $department = Department::factory()->create();
+
+        $response = $this->actingAs($candidate)
+            ->deleteJson("/api/v1/departments/{$department->id}");
+
+        $response->assertStatus(403);
+        $this->assertDatabaseHas('departments', ['id' => $department->id]);
+    }
+
+    public function test_it_admin_can_delete_a_department(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+        $department = Department::factory()->create();
+
+        $response = $this->actingAs($itAdmin)
+            ->deleteJson("/api/v1/departments/{$department->id}");
+
+        $response->assertOk();
+        $this->assertDatabaseMissing('departments', ['id' => $department->id]);
+    }
+
+    public function test_unauthenticated_requests_are_rejected(): void
+    {
+        $this->getJson('/api/v1/departments')->assertStatus(401);
+        $this->postJson('/api/v1/departments', ['name' => 'x'])->assertStatus(401);
+    }
+}

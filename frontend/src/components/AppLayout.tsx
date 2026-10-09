@@ -55,8 +55,8 @@ export function AppLayout() {
                   <NavLink to="/users" className={navLinkClass}>
                     Users
                   </NavLink>
-                  <NavLink to="/directorates" className={navLinkClass}>
-                    Directorates
+                  <NavLink to="/departments" className={navLinkClass}>
+                    Departments
                   </NavLink>
                 </>
               )}

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AttemptController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DirectorateController;
 use App\Http\Controllers\Api\ExamBlueprintController;
 use App\Http\Controllers\Api\ExamController;
@@ -51,6 +52,9 @@ Route::prefix('v1')->group(function () {
         Route::get('directorates/{directorate}/roles/{role}', [RoleController::class, 'show']);
         Route::put('directorates/{directorate}/roles/{role}', [RoleController::class, 'update']);
         Route::delete('directorates/{directorate}/roles/{role}', [RoleController::class, 'destroy']);
+
+        // Departments (admin-scoped, nested under a directorate)
+        Route::apiResource('departments', DepartmentController::class);
 
         // Taxonomy
         Route::apiResource('programs', ProgramController::class);

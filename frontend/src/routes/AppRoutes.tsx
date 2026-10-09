@@ -14,6 +14,7 @@ import { ExamTakingPage } from '@/pages/ExamTakingPage';
 import { ExamResultsPage } from '@/pages/ExamResultsPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { DirectoratesPage } from '@/pages/DirectoratesPage';
+import { DepartmentPage } from '@/pages/DepartmentPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
@@ -127,6 +128,15 @@ export function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/departments"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <DepartmentPage />
+            </ProtectedRoute>
+          }
+        />
+
         <Route
           path="/directorates"
           element={
