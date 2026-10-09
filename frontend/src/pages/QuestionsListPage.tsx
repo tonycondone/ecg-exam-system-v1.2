@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuestionsList, useSubmitQuestionForReview } from '@/features/questions/useQuestions';
 import { QuestionStatusBadge } from '@/features/questions/statusBadge';
+import { PageHeader } from '@/components/PageHeader';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Button } from '@/components/Button';
 import { formatDate } from '@/utils/formatDate';
+
+import { truncateText } from '@/utils/ui';
 import type { Question, QuestionStatus } from '@/types';
 
 const TABS: { key: QuestionStatus | 'all'; label: string }[] = [
@@ -27,14 +30,11 @@ export function QuestionsListPage() {
     {
       key: 'question_text',
       header: 'Question',
-      render: (row) => {
-        const text = row.question_text ?? '';
-        return (
-          <Link to={`/questions/${row.id}`} className="text-brand-600 hover:underline">
-            {text.length > 80 ? `${text.slice(0, 80)}…` : text}
-          </Link>
-        );
-      },
+      render: (row) => (
+        <Link to={`/questions/${row.id}`} className="text-brand-600 hover:underline">
+          {truncateText(row.question_text)}
+        </Link>
+      ),
     },
     { key: 'question_type', header: 'Type', render: (row) => row.question_type ?? '—' },
     { key: 'difficulty', header: 'Difficulty', render: (row) => row.difficulty ?? '—' },
@@ -63,12 +63,14 @@ export function QuestionsListPage() {
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Questions</h1>
-        <Link to="/questions/new">
-          <Button>New question</Button>
-        </Link>
-      </div>
+      <PageHeader
+        title="Questions"
+        actions={
+          <Link to="/questions/new">
+            <Button>New question</Button>
+          </Link>
+        }
+      />
 
       <div className="mb-4 flex gap-1 border-b border-gray-200">
         {TABS.map((tab) => (

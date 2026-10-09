@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { listCandidateExams } from '@/api/exams';
+import { PageHeader } from '@/components/PageHeader';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { formatDateTime } from '@/utils/formatDate';
+
 import type { ExamSummary } from '@/types';
 
 export function CandidateExamsPage() {
@@ -46,7 +48,7 @@ export function CandidateExamsPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold text-gray-900">My exams</h1>
+      <PageHeader title="My exams" />
       <Table
         columns={columns}
         data={data ?? []}

@@ -4,12 +4,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createDirectorate, deleteDirectorate, listDirectorates } from '@/api/users';
+import { PageHeader } from '@/components/PageHeader';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
 import { FormField } from '@/components/FormField';
 import { formatDate } from '@/utils/formatDate';
+import { inputClassName } from '@/utils/ui';
 import type { Directorate } from '@/types';
 
 const directorateSchema = z.object({
@@ -73,10 +75,10 @@ export function DirectoratesPage() {
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Directorates</h1>
-        <Button onClick={() => setIsModalOpen(true)}>New directorate</Button>
-      </div>
+      <PageHeader
+        title="Directorates"
+        actions={<Button onClick={() => setIsModalOpen(true)}>New directorate</Button>}
+      />
 
       <Table columns={columns} data={data ?? []} rowKey={(row) => row.id} isLoading={isLoading} />
 
@@ -87,18 +89,10 @@ export function DirectoratesPage() {
           noValidate
         >
           <FormField label="Name" htmlFor="name" error={errors.name?.message}>
-            <input
-              id="name"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-              {...register('name')}
-            />
+            <input id="name" className={inputClassName} {...register('name')} />
           </FormField>
           <FormField label="Code" htmlFor="code" error={errors.code?.message}>
-            <input
-              id="code"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-              {...register('code')}
-            />
+            <input id="code" className={inputClassName} {...register('code')} />
           </FormField>
           <div className="mt-2 flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>

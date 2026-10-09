@@ -3,12 +3,15 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useUsersList, useCreateUser, useDeleteUser } from '@/features/users/useUsers';
+import { PageHeader } from '@/components/PageHeader';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
 import { FormField } from '@/components/FormField';
 import { Badge } from '@/components/Badge';
+import { inputClassName } from '@/utils/ui';
+import { ActiveInactiveBadge } from '@/features/questions/statusBadge';
 import type { User, UserRole } from '@/types';
 
 const ROLES: UserRole[] = ['it-admin', 'admin', 'superadmin', 'candidate'];
@@ -55,12 +58,7 @@ export function UsersPage() {
     {
       key: 'status',
       header: 'Status',
-      render: (row) => {
-        const active = row.status === 'active';
-        return (
-          <Badge tone={active ? 'green' : 'gray'}>{active ? 'active' : 'inactive'}</Badge>
-        );
-      },
+      render: (row) => <ActiveInactiveBadge status={row.status} />,
     },
     {
       key: 'actions',
@@ -79,36 +77,28 @@ export function UsersPage() {
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Users</h1>
-        <Button onClick={() => setIsModalOpen(true)}>New user</Button>
-      </div>
+      <PageHeader
+        title="Users"
+        actions={<Button onClick={() => setIsModalOpen(true)}>New user</Button>}
+      />
 
       <Table columns={columns} data={data?.data ?? []} rowKey={(row) => row.id} isLoading={isLoading} />
 
       <Modal isOpen={isModalOpen} title="Create user" onClose={() => setIsModalOpen(false)}>
         <form onSubmit={handleSubmit(onCreate)} className="flex flex-col gap-3" noValidate>
           <FormField label="Name" htmlFor="name" error={errors.name?.message}>
-            <input
-              id="name"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-              {...register('name')}
-            />
+            <input id="name" className={inputClassName} {...register('name')} />
           </FormField>
           <FormField label="Email" htmlFor="email" error={errors.email?.message}>
             <input
               id="email"
               type="email"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={inputClassName}
               {...register('email')}
             />
           </FormField>
           <FormField label="Role" htmlFor="role" error={errors.role?.message}>
-            <select
-              id="role"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
-              {...register('role')}
-            >
+            <select id="role" className={inputClassName} {...register('role')}>
               {ROLES.map((role) => (
                 <option key={role} value={role}>
                   {role}
@@ -120,7 +110,7 @@ export function UsersPage() {
             <input
               id="password"
               type="password"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className={inputClassName}
               {...register('password')}
             />
           </FormField>

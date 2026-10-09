@@ -5,11 +5,14 @@ import {
   useApproveQuestion,
   useRejectQuestion,
 } from '@/features/approvals/useApprovals';
+import { PageHeader } from '@/components/PageHeader';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
 import { formatDate } from '@/utils/formatDate';
+
+import { truncateText } from '@/utils/ui';
 import type { Question } from '@/types';
 
 export function ApprovalQueuePage() {
@@ -38,14 +41,11 @@ export function ApprovalQueuePage() {
     {
       key: 'question_text',
       header: 'Question',
-      render: (row) => {
-        const text = row.question_text ?? '';
-        return (
-          <Link to={`/questions/${row.id}`} className="text-brand-600 hover:underline">
-            {text.length > 80 ? `${text.slice(0, 80)}…` : text}
-          </Link>
-        );
-      },
+      render: (row) => (
+        <Link to={`/questions/${row.id}`} className="text-brand-600 hover:underline">
+          {truncateText(row.question_text)}
+        </Link>
+      ),
     },
     { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? row.subject_id },
     { key: 'author', header: 'Author', render: (row) => row.author?.name ?? '—' },
@@ -72,7 +72,7 @@ export function ApprovalQueuePage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold text-gray-900">Approval queue</h1>
+      <PageHeader title="Approval queue" />
       <Table
         columns={columns}
         data={data?.data ?? []}

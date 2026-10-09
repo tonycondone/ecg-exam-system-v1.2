@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { listQuestions } from '@/api/questions';
+import { PageHeader } from '@/components/PageHeader';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Badge } from '@/components/Badge';
 import { debounce } from '@/utils/debounce';
+import { inputClassName } from '@/utils/ui';
 import type { DifficultyLevel, Question } from '@/types';
 
 const DIFFICULTY_OPTIONS: (DifficultyLevel | 'all')[] = ['all', 'easy', 'medium', 'hard'];
@@ -14,7 +16,13 @@ export function QuestionBankPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [difficulty, setDifficulty] = useState<DifficultyLevel | 'all'>('all');
 
-  const handleSearchChange = debounce((value: string) => setDebouncedSearch(value), 300);
+  // One debouncer per component instance (useMemo), not per render — the
+  // previous module-body call recreated it on every keystroke so typing
+  // reset the timer before it ever fired.
+  const applySearch = useMemo(
+    () => debounce(setDebouncedSearch, 300),
+    [],
+  );
 
   const { data, isLoading } = useQuery({
     queryKey: ['question-bank', debouncedSearch, difficulty],
@@ -43,7 +51,7 @@ export function QuestionBankPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold text-gray-900">Question bank</h1>
+      <PageHeader title="Question bank" />
 
       <div className="mb-4 flex flex-wrap gap-3">
         <input
@@ -52,14 +60,14 @@ export function QuestionBankPage() {
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
-            handleSearchChange(event.target.value);
+            applySearch(event.target.value);
           }}
-          className="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className={`w-64 ${inputClassName}`}
         />
         <select
           value={difficulty}
           onChange={(event) => setDifficulty(event.target.value as DifficultyLevel | 'all')}
-          className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+          className={inputClassName}
         >
           {DIFFICULTY_OPTIONS.map((option) => (
             <option key={option} value={option}>

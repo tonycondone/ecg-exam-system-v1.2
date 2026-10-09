@@ -4,6 +4,8 @@ import { useSearchParams } from 'react-router-dom';
 import { generateExamFromBlueprint, listExamBlueprints } from '@/api/exams';
 import { Button } from '@/components/Button';
 import { Spinner } from '@/components/Spinner';
+import { PageHeader } from '@/components/PageHeader';
+import { inputClassName } from '@/utils/ui';
 import type { ExamSummary } from '@/types';
 
 export function ExamGenerationPage() {
@@ -24,9 +26,15 @@ export function ExamGenerationPage() {
     onSuccess: (exam) => setGeneratedExam(exam),
   });
 
+  const onSelect = (rawValue: string) => {
+    // An empty value means "no selection" — Number('') === 0, which would
+    // otherwise pass the falsy check wrongly as a (nonexistent) blueprint 0.
+    setSelectedBlueprintId(rawValue === '' ? null : Number(rawValue));
+  };
+
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-6 text-2xl font-bold text-gray-900">Generate exam</h1>
+      <PageHeader title="Generate exam" />
 
       {isLoading ? (
         <Spinner label="Loading blueprints…" />
@@ -39,8 +47,8 @@ export function ExamGenerationPage() {
             <select
               id="blueprint"
               value={selectedBlueprintId ?? ''}
-              onChange={(event) => setSelectedBlueprintId(Number(event.target.value))}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              onChange={(event) => onSelect(event.target.value)}
+              className={`w-full ${inputClassName}`}
             >
               <option value="" disabled>
                 Choose a blueprint…
