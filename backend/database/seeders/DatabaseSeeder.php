@@ -16,28 +16,34 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $itAdmin = User::create([
-            'name' => 'IT Administrator',
-            'email' => 'it-admin@ecg-exam.local',
-            'password' => 'password',
-            'role' => UserRole::ItAdmin,
-            'directorate_id' => null,
-            'status' => 'active',
-        ]);
+        $itAdmin = User::firstOrCreate(
+            ['email' => 'it-admin@ecg-exam.local'],
+            [
+                'name' => 'IT Administrator',
+                'password' => 'password',
+                'role' => UserRole::ItAdmin,
+                'directorate_id' => null,
+                'status' => 'active',
+            ]
+        );
 
         $this->command?->info("Seeded it-admin user: {$itAdmin->email} / password: password");
 
-        $transmission = Directorate::create([
-            'name' => 'Transmission Directorate',
-            'description' => 'Responsible for high-voltage transmission network operations.',
-            'status' => 'active',
-        ]);
+        $transmission = Directorate::firstOrCreate(
+            ['name' => 'Transmission Directorate'],
+            [
+                'description' => 'Responsible for high-voltage transmission network operations.',
+                'status' => 'active',
+            ]
+        );
 
-        $distribution = Directorate::create([
-            'name' => 'Distribution Directorate',
-            'description' => 'Responsible for medium/low-voltage distribution network operations.',
-            'status' => 'active',
-        ]);
+        $distribution = Directorate::firstOrCreate(
+            ['name' => 'Distribution Directorate'],
+            [
+                'description' => 'Responsible for medium/low-voltage distribution network operations.',
+                'status' => 'active',
+            ]
+        );
 
         $this->command?->info("Seeded directorates: {$transmission->name}, {$distribution->name}");
     }
