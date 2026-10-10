@@ -155,6 +155,58 @@ class QuestionService
         });
     }
 
+    /**
+     * Admin pipeline control: archive a question so it leaves the active
+     * pool (blueprint generation and ad-hoc sets query `status = approved`,
+     * so archiving also immediately removes it from future生成的 exams).
+     * The prior status is remembered so `restore()` can put it back.
+     */
+    public function archive(Question $question, User $archiver): Question
+    {
+        if (! in_array($question->status, [QuestionStatus::Approved, QuestionStatus::Rejected], true)) {
+            throw new RuntimeException('Only approved or rejected questions can be archived.');
+        }
+
+        $old = $question->toArray();
+
+        // The pre-archive status is not stored in a new column: restore()
+        // later derives it from the workflow timestamps (approved_at set
+        // means the question was approved; otherwise it was rejected). No
+        // schema change is needed and the history stays in audit_logs.
+
+        $question->update(['status' => QuestionStatus::Archived]);
+
+        AuditLogService::log($archiver, 'question.archived', $question, $old, $question->fresh()->toArray());
+
+        return $question->fresh(['currentVersion']);
+    }
+
+    /**
+     * Bring an archived question back. Restore-target is derived from the
+     * workflow timestamps: approved_at present -> approved, else if the
+     * question had a final decision it was rejected. Defaults to rejected
+     * only when both timestamps are missing (should not happen, but keeps
+     * the transition total).
+     */
+    public function restore(Question $question, User $restorer): Question
+    {
+        if ($question->status !== QuestionStatus::Archived) {
+            throw new RuntimeException('Only archived questions can be restored.');
+        }
+
+        $old = $question->toArray();
+
+        $restoredStatus = $question->approved_at !== null
+            ? QuestionStatus::Approved
+            : QuestionStatus::Rejected;
+
+        $question->update(['status' => $restoredStatus]);
+
+        AuditLogService::log($restorer, 'question.restored', $question, $old, $question->fresh()->toArray());
+
+        return $question->fresh(['currentVersion']);
+    }
+
     private function createVersion(Question $question, array $data, User $author, int $versionNumber): QuestionVersion
     {
         return QuestionVersion::create([

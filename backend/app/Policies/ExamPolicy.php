@@ -20,11 +20,7 @@ class ExamPolicy
         // cohort visibility themselves. Letting view() return true here would
         // have let any candidate fetch any exam, including one assigned to a
         // cohort they are not in, via GET /exams/{id}.
-        if ($user->isCandidate()) {
-            return false;
-        }
-
-        return true;
+        return ! ($user->isCandidate());
     }
 
     /**

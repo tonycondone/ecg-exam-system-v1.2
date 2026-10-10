@@ -108,4 +108,20 @@ class QuestionPolicy
 
         return $allowed;
     }
+
+    /**
+     * Archiving/restoring is the admin's pipeline control: like approval,
+     * it is a content-governing decision. it-admin is organisation-wide,
+     * superadmin/admin are scoped to their own directorate; candidates
+     * never get here (they are already excluded from viewAny/view).
+     */
+    public function archive(User $user, Question $question): bool
+    {
+        if ($user->role === UserRole::ItAdmin) {
+            return true;
+        }
+
+        return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)
+            && $user->directorate_id === $question->directorate_id;
+    }
 }

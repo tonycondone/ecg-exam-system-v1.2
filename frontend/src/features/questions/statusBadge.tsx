@@ -6,11 +6,12 @@ import type { QuestionStatus, UserStatus } from '@/types';
  * status badge should be (previously scattered across 3+ pages).
  * Must mirror backend enums exactly (see backend/app/Enums/).
  */
-const QUESTION_TONE: Record<QuestionStatus, 'gray' | 'yellow' | 'green' | 'red'> = {
+const QUESTION_TONE: Record<QuestionStatus, 'gray' | 'yellow' | 'green' | 'red' | 'blue'> = {
   draft: 'gray',
   pending: 'yellow',
   approved: 'green',
   rejected: 'red',
+  archived: 'blue',
 };
 
 const ACTIVE_INACTIVE_TONE: Record<UserStatus, 'green' | 'gray'> = {

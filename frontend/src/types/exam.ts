@@ -109,6 +109,12 @@ export interface ExamAttempt {
 
 export interface ExamAttemptWithQuestions extends ExamAttempt {
   questions: CandidateExamQuestion[];
+  /**
+   * Stored answers from a previous save (start/resume contract of
+   * AttemptController@show + start). While the attempt is open the
+   * backend nulls is_correct/marks_awarded so candidates cannot probe.
+   */
+  answers: AttemptAnswer[];
 }
 
 /** Shape returned by GET /attempts/{id}/result (ExamAttemptResource). */

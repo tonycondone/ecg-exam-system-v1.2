@@ -12,7 +12,7 @@ import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
 import { formatDate } from '@/utils/formatDate';
 
-import { truncateText } from '@/utils/ui';
+import { truncateText, inputClassName } from '@/utils/ui';
 import type { Question } from '@/types';
 
 export function ApprovalQueuePage() {
@@ -109,7 +109,7 @@ export function ApprovalQueuePage() {
           rows={3}
           value={rejectComment}
           onChange={(event) => setRejectComment(event.target.value)}
-          className="w-full ${inputClassName}"
+          className={`w-full ${inputClassName}`}
           placeholder="Explain what needs to change before this question can be approved…"
         />
       </Modal>

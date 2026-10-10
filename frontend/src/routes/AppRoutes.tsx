@@ -7,6 +7,7 @@ import { QuestionsListPage } from '@/pages/QuestionsListPage';
 import { QuestionEditorPage } from '@/pages/QuestionEditorPage';
 import { ApprovalQueuePage } from '@/pages/ApprovalQueuePage';
 import { QuestionBankPage } from '@/pages/QuestionBankPage';
+import { QuestionBankPipelinePage } from '@/pages/QuestionBankPipelinePage';
 import { ExamBlueprintBuilderPage } from '@/pages/ExamBlueprintBuilderPage';
 import { ExamGenerationPage } from '@/pages/ExamGenerationPage';
 import { CandidateExamsPage } from '@/pages/CandidateExamsPage';
@@ -74,6 +75,15 @@ export function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
               <ApprovalQueuePage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/question-pipeline"
+          element={
+            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
+              <QuestionBankPipelinePage />
             </ProtectedRoute>
           }
         />

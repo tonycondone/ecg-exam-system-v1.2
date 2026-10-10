@@ -66,9 +66,13 @@ Route::prefix('v1')->group(function () {
         // NOTE: the literal "approval-queue" route must be declared before
         // the apiResource's `questions/{question}` wildcard, otherwise
         // Laravel would try to route-model-bind "approval-queue" as a
-        // Question ID and 404/500 instead of hitting this action.
+        // Question ID and 404/500 instead of hitting this action. Same for
+        // "pipeline".
         Route::get('questions/approval-queue', [QuestionController::class, 'approvalQueue']);
+        Route::get('questions/pipeline', [QuestionController::class, 'pipeline']);
         Route::apiResource('questions', QuestionController::class);
+        Route::post('questions/{question}/archive', [QuestionController::class, 'archive']);
+        Route::post('questions/{question}/restore', [QuestionController::class, 'restore']);
         Route::post('questions/{question}/submit', [QuestionController::class, 'submit']);
         Route::post('questions/{question}/approve', [QuestionController::class, 'approve']);
         Route::post('questions/{question}/reject', [QuestionController::class, 'reject']);

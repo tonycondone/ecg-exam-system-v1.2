@@ -64,6 +64,52 @@ export async function rejectQuestion(id: number, comment: string): Promise<Appro
   return data.data;
 }
 
+export interface QuestionPipelinePayload {
+  counts: {
+    draft: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+    archived: number;
+  };
+  total: number;
+  samples: {
+    draft: PipelineSample[];
+    pending: PipelineSample[];
+    rejected: PipelineSample[];
+  };
+}
+
+export interface PipelineSample {
+  id: number;
+  question_text: string | null;
+  difficulty: string | null;
+  subject: string | null;
+  author: string | null;
+  updated_at: string | null;
+}
+
+/** Backend route: GET /questions/pipeline (QuestionController@pipeline).
+ * One request feeds the whole admin pipeline board. */
+export async function getQuestionPipeline(): Promise<QuestionPipelinePayload> {
+  const { data } = await apiClient.get<ApiSuccessResponse<QuestionPipelinePayload>>(
+    '/questions/pipeline',
+  );
+  return data.data;
+}
+
+/** Admin lifecycle control: pull a question out of the active pool. */
+export async function archiveQuestion(id: number): Promise<Question> {
+  const { data } = await apiClient.post<ApiSuccessResponse<Question>>(`/questions/${id}/archive`);
+  return data.data;
+}
+
+/** Admin lifecycle control: put an archived question back. */
+export async function restoreQuestion(id: number): Promise<Question> {
+  const { data } = await apiClient.post<ApiSuccessResponse<Question>>(`/questions/${id}/restore`);
+  return data.data;
+}
+
 export async function listApprovalQueue(
   params: { page?: number; per_page?: number } = {},
 ): Promise<PaginatedResponse<Question>> {

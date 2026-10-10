@@ -31,11 +31,13 @@ class CohortExamVisibilityTest extends TestCase
 
         $this->author = User::factory()->create(['role' => UserRole::Admin]);
         $this->program = TrainingProgram::factory()->create();
-    }    private function publishExam(array $attributes = []): Exam
+    }
+
+    private function publishExam(array $attributes = []): Exam
     {
         $exam = Exam::create(array_merge([
             'training_program_id' => $this->program->id,
-            'name' => 'Assignments exam '.uniqid(),
+            'name' => 'Assignments exam ' . uniqid(),
             'duration_minutes' => 30,
             'pass_mark' => 50,
             'status' => 'published',

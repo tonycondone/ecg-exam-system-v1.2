@@ -32,6 +32,11 @@ export function AppLayout() {
                   Approvals
                 </NavLink>
               )}
+              {permissions.canManageQuestions() && (
+                <NavLink to="/question-pipeline" className={navLinkClass}>
+                  Pipeline
+                </NavLink>
+              )}
               <NavLink to="/question-bank" className={navLinkClass}>
                 Question Bank
               </NavLink>

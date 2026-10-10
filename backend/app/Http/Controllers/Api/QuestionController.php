@@ -13,6 +13,7 @@ use App\Models\Question;
 use App\Services\QuestionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 class QuestionController extends Controller
 {
@@ -56,9 +57,112 @@ class QuestionController extends Controller
             $query->whereHas('currentVersion', fn ($q) => $q->where('question_text', 'like', "%{$search}%"));
         }
 
+        // Difficulty lives on question_versions, not questions - filter
+        // through the relation (mirrors the blueprint-pool counting).
+        if ($difficulty = $request->query('difficulty')) {
+            $query->whereHas('currentVersion', fn ($q) => $q->where('difficulty', $difficulty));
+        }
+
         $questions = $query->paginate($request->integer('per_page', 15));
 
         return $this->success(QuestionResource::collection($questions));
+    }
+
+    /**
+     * Archive a question (admin control): pulls it out of the active
+     * generation pool without destroying history. Only approved or
+     * rejected questions can be archived - drafts/pending items still
+     * belong to their author's workflow.
+     */
+    public function archive(Request $request, Question $question): JsonResponse
+    {
+        $this->authorize('archive', $question);
+
+        try {
+            $question = $this->questions->archive($question, $request->user());
+        } catch (RuntimeException $e) {
+            return $this->error($e->getMessage(), [], 422);
+        }
+
+        return $this->success(new QuestionResource($question), 'Question archived.');
+    }
+
+    /**
+     * Restore an archived question back to its pre-archive state (only
+     * approved/rejected questions can ever have been archived).
+     */
+    public function restore(Request $request, Question $question): JsonResponse
+    {
+        $this->authorize('archive', $question);
+
+        try {
+            $question = $this->questions->restore($question, $request->user());
+        } catch (RuntimeException $e) {
+            return $this->error($e->getMessage(), [], 422);
+        }
+
+        return $this->success(new QuestionResource($question), 'Question restored.');
+    }
+
+    /**
+     * Question-bank pipeline overview for admins: how many questions sit
+     * in each workflow stage (draft -> pending -> approved/rejected ->
+     * archived), plus a small sample per stage for the pipeline board.
+     *
+     * Single endpoint, single request: the stage tiles + "review stack"
+     * bars on the SPA pipeline page are all fed from this payload, so
+     * admins see a live snapshot of the authoring pipeline without firing
+     * five separate filtered list requests.
+     */
+    public function pipeline(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Question::class);
+
+        $user = $request->user();
+        $query = Question::query();
+
+        if ($user->role !== UserRole::ItAdmin) {
+            $query->where('directorate_id', $user->directorate_id);
+        } elseif ($directorateId = $request->query('directorate_id')) {
+            $query->where('directorate_id', $directorateId);
+        }
+
+        $counts = [
+            'draft' => (clone $query)->where('status', QuestionStatus::Draft)->count(),
+            'pending' => (clone $query)->where('status', QuestionStatus::Pending)->count(),
+            'approved' => (clone $query)->where('status', QuestionStatus::Approved)->count(),
+            'rejected' => (clone $query)->where('status', QuestionStatus::Rejected)->count(),
+            'archived' => (clone $query)->where('status', QuestionStatus::Archived)->count(),
+        ];
+
+        $total = array_sum($counts);
+
+        $samples = collect([
+            QuestionStatus::Pending,
+            QuestionStatus::Draft,
+            QuestionStatus::Rejected,
+        ])->mapWithKeys(fn (QuestionStatus $status) => [
+            $status->value => $query->clone()
+                ->where('status', $status)
+                ->with(['subject', 'creator', 'currentVersion'])
+                ->latest('updated_at')
+                ->limit(5)
+                ->get()
+                ->map(fn (Question $q) => [
+                    'id' => $q->id,
+                    'question_text' => $q->currentVersion?->question_text,
+                    'difficulty' => $q->currentVersion?->difficulty?->value,
+                    'subject' => $q->subject?->name,
+                    'author' => $q->creator?->name,
+                    'updated_at' => $q->updated_at?->toISOString(),
+                ]),
+        ]);
+
+        return $this->success([
+            'counts' => $counts,
+            'total' => $total,
+            'samples' => $samples,
+        ]);
     }
 
     /**

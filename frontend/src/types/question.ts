@@ -12,7 +12,9 @@ import type { User } from './user';
 
 export type QuestionType = 'mcq' | 'true_false' | 'essay';
 
-export type QuestionStatus = 'draft' | 'pending' | 'approved' | 'rejected';
+// 'archived' exists in the backend enum (migrations 000008) and is used by
+// the admin pipeline page; lists simply never returned it before.
+export type QuestionStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'archived';
 
 export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 
