@@ -25,9 +25,9 @@ DOCUMENTATION MAP (read in this order)
                           and #14 are the newest)
 CURRENT STATE (verified 2026-10-10, all local checks green)
 ----------------------------------------------------------
-Backend  : Pint clean * 58 PHPUnit tests / 190 assertions OK
-Frontend : ESLint max-warnings 0 * tsc -b clean * 20 Vitest tests OK
-           production build OK
+Backend  : Pint clean * 75 PHPUnit tests / 259 assertions OK
+Frontend : ESLint max-warnings 0 * tsc --noEmit clean * 24 Vitest tests OK
+           production build OK (last verified run 46.72 s)
 Live-run : secrets are in backend/.env (not committed); seeded login
            it-admin@ecg-exam.local / password
 
@@ -62,11 +62,14 @@ FEATURE SUMMARY
 NEW IN THIS PASS (summary)
 --------------------------
 1. Cohort module end-to-end (above) - the "exams/mine returns everything"
-   limitation is gone.
-2. Automated Vitest coverage added for ExamsPage (6 tests: list render,
+   limitation is gone.   2. Automated Vitest coverage added for ExamsPage (6 tests: list render,
    publish flow, disabled publish for non-drafts, 422 error surfacing,
    results modal) and NewExamPage (3 tests: validation, submit contract,
-   server field errors). 19 -> 20 tests total.
+   server field errors). 19 -> 20 tests total. [STALE-REMARK]
+   NOTE: since that pass the suites grew: today it is 24 Vitest tests across
+   6 files (exams 6 + new-exam 3 + approvals 3 + question-bank-pipeline 4 +
+   login 3 + modal 3 + question-bank pipeline etc). Treat "19 -> 20" as the
+   historical note from that pass, not the current total.
 3. Real bug found by the new tests and fixed: NewExamPage called
    setError('scheduled_at') on a 422 but never rendered that error
    (TROUBLESHOOTING.md #14).

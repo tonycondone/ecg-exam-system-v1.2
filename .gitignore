@@ -6,7 +6,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
-
+troubleshooting.md
 # Backend (Laravel) — see backend/.gitignore for details, duplicated here
 # in case backend/ is ever flattened into the root.
 backend/vendor/
@@ -20,7 +20,8 @@ backend/storage/framework/sessions/*
 backend/storage/framework/views/*
 backend/storage/logs/*
 backend/bootstrap/cache/*.php
-
+pulish.txt
+*.ps1
 # Frontend (React/Vite)
 frontend/node_modules/
 frontend/dist/
