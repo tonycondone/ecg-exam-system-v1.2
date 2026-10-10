@@ -37,4 +37,9 @@ class TrainingProgram extends Model
     {
         return $this->hasMany(Exam::class);
     }
+
+    public function cohorts(): HasMany
+    {
+        return $this->hasMany(Cohort::class);
+    }
 }

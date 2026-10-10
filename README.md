@@ -247,6 +247,28 @@ active at generation time. Future edits to a question never retroactively
 change an already-generated exam (the whole point of the versioning
 design).
 
+### Exam management & candidate assignment (cohorts)
+
+Exams are created on **Exams → New exam** (`/exams/new`, matching
+`ExamController@store` validation: `training_program_id`, `name`,
+`duration_minutes`, `pass_mark`, optional `scheduled_at`, optional
+`cohort_id`) as drafts, then listed on `/exams` with per-row **Publish**
+(publishing requires at least one attached question — the backend answers
+422 otherwise) and a **Results** modal (`GET /exams/{id}/results` returns
+`total_attempts/passed/failed/average_score/average_percentage`).
+
+Candidate visibility is cohort-based via the `cohorts` and `cohort_user`
+tables (migrations `2024_01_01_000022`): a candidate hitting
+`GET /exams/mine` sees published exams that are either **unassigned** (no
+cohort — open to everyone on the program) or assigned to a **cohort
+they belong to**. Assign cohorts and members via
+`POST /api/v1/cohorts`, `POST /api/v1/cohorts/{id}/users`
+(`user_ids[]`, candidates only), `DELETE /api/v1/cohorts/{id}/users`.
+Staff roles (it-admin/superadmin/admin) see all published exams either
+way. A pre-existing exam `cohort_id` integer is migrated into the new
+table during `php artisan migrate`, so ids keep matching.
+Covered by `backend/tests/Feature/CohortExamVisibilityTest.php`.
+
 ### RBAC
 
 `users.role` enum: `it-admin` → `superadmin` → `admin` → `candidate`. Key
@@ -260,6 +282,7 @@ policy rules (see `backend/app/Policies/` and mirrored in
 | Submit question for review | — | ✅ | ✅ (own only) | — |
 | **Approve / reject question** | ❌ | ✅ (own dir) | ❌ | ❌ |
 | Manage exams / blueprints | ✅* | ✅ | ✅ | ❌ |
+| Manage cohorts + membership | ✅* | ✅ | ✅ | ❌ |
 | Take exams / view own results | ❌ | ❌ | ❌ | ✅ |
 
 *it-admin is organisation-wide (no directorate affiliation).

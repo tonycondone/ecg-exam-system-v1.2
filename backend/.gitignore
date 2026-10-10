@@ -19,6 +19,8 @@
 Homestead.json
 Homestead.yaml
 auth.json
+.phpunit.cache
+.phpunit.result.cache
 npm-debug.log
 yarn-error.log
 /.fleet

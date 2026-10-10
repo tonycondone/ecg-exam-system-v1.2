@@ -121,7 +121,11 @@ export function NewExamPage() {
           </FormField>
         </div>
 
-        <FormField label="Scheduled at (optional)" htmlFor="scheduled_at">
+        <FormField
+          label="Scheduled at (optional)"
+          htmlFor="scheduled_at"
+          error={errors.scheduled_at?.message}
+        >
           <input
             id="scheduled_at"
             type="datetime-local"

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Cohort;
 use App\Models\Directorate;
 use App\Models\Exam;
 use App\Models\ExamBlueprint;
@@ -12,6 +13,7 @@ use App\Models\Subject;
 use App\Models\Topic;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Policies\CohortPolicy;
 use App\Policies\DirectoratePolicy;
 use App\Policies\ExamBlueprintPolicy;
 use App\Policies\ExamPolicy;
@@ -40,6 +42,7 @@ class AuthServiceProvider extends ServiceProvider
         JobRole::class => TaxonomyPolicy::class,
         User::class => UserPolicy::class,
         Directorate::class => DirectoratePolicy::class,
+        Cohort::class => CohortPolicy::class,
     ];
 
     public function boot(): void

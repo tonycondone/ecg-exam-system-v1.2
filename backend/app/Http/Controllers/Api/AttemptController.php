@@ -22,11 +22,23 @@ class AttemptController extends Controller
      * Start (or resume) an attempt for a published exam. One attempt per
      * exam per candidate, enforced by the unique(exam_id, user_id)
      * constraint on exam_attempts.
+     *
+     * Cohort enforcement lives here (mirroring GET /exams/mine): a
+     * candidate may only attempt an exam that is cohort-less or assigned
+     * to a cohort they belong to. Without this check a candidate could
+     * bypass the /exams/mine filter by POSTing directly to this endpoint.
      */
     public function start(Request $request, Exam $exam): JsonResponse
     {
         if ($exam->status !== ExamStatus::Published) {
             return $this->error('Exam is not open for attempts.', [], 422);
+        }
+
+        $user = $request->user();
+        if ($user->isCandidate()
+            && $exam->cohort_id !== null
+            && ! $user->cohorts()->whereKey($exam->cohort_id)->exists()) {
+            return $this->error('You are not assigned to this exam.', [], 403);
         }
 
         $attempt = ExamAttempt::firstOrCreate(

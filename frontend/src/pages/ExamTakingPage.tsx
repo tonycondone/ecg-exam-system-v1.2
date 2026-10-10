@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStartAttempt, useSaveAnswer, useSubmitAttempt } from '@/features/exams/useExamAttempt';
 import { useCountdown } from '@/features/exams/useCountdown';
@@ -7,6 +7,7 @@ import { formatCountdown } from '@/utils/formatDate';
 import { Spinner } from '@/components/Spinner';
 import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
+import { inputClassName } from '@/utils/ui';
 import type { CandidateExamQuestion } from '@/types';
 
 /**
@@ -33,9 +34,34 @@ export function ExamTakingPage() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const hasAutoSubmittedRef = useRef(false);
+  // Guard so saved answers hydrate exactly once per attempt, after the
+  // page's own navigation/typing has not already diverged.
+  const hydratedAttemptRef = useRef<number | null>(null);
 
   const questions: CandidateExamQuestion[] = attempt?.questions ?? [];
   const currentQuestion = questions[currentIndex];
+
+  // Resuming an attempt (page reload mid-exam): the backend returns the
+  // candidate's stored answers but the local state starts empty, so every
+  // previously answered question rendered unanswered and "x / y answered"
+  // lied. Hydrate local state from the loaded attempt exactly once per
+  // attempt id. Local edits made before that hydration are respected
+  // (hydration only fills in blanks).
+  useEffect(() => {
+    if (!attempt || hydratedAttemptRef.current === attempt.id) return;
+    hydratedAttemptRef.current = attempt.id;
+
+    const savedAnswers = attempt.answers
+      .filter((a) => a.answer !== null && a.answer !== '')
+      .reduce<Record<number, string>>((acc, a) => {
+        acc[a.question_id] = a.answer as string;
+        return acc;
+      }, {});
+
+    if (Object.keys(savedAnswers).length > 0) {
+      setAnswers((prev) => ({ ...savedAnswers, ...prev }));
+    }
+  }, [attempt]);
 
   const handleFinalSubmit = useCallback(() => {
     if (hasAutoSubmittedRef.current) return;
@@ -164,7 +190,7 @@ export function ExamTakingPage() {
                 rows={6}
                 value={answers[currentQuestion.id] ?? ''}
                 onChange={(event) => handleAnswerChange(currentQuestion.id, event.target.value)}
-                className="w-full ${inputClassName}"
+                className={inputClassName}
                 placeholder="Type your answer here…"
               />
             )}

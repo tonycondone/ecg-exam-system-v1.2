@@ -165,10 +165,10 @@ Frontend: `frontend/.env.local` → `VITE_API_BASE_URL=http://127.0.0.1:8000/api
 | --- | --- | --- |
 | Composer install | `php composer.phar install` (in `backend/`) | ✅ exit 0 |
 | Code style | `./vendor/bin/pint --test` (in `backend/`) | ✅ PASS — 125 files |
-| Backend tests | `php artisan test` | ✅ **42 passed** (146 assertions) |
+| Backend tests | `php artisan test` | ✅ **58 passed** (190 assertions) — incl. `CohortExamVisibilityTest` (8 tests) |
 | ESLint | `npm run lint -- --max-warnings 0` | ✅ exit 0 |
 | Type check | `npx tsc -b` | ✅ exit 0 |
-| Unit tests | `npm run test -- --run` | ✅ 11 tests / 3 files passed |
+| Unit tests | `npm run test -- --run` | ✅ 20 tests / 5 files passed (incl. `ExamsPage` 6, `NewExamPage` 3) |
 | Production build | `npm run build` | ✅ built in 27.85 s (5 chunks) |
 | Migrations + seed | `php artisan migrate --seed --force` | ✅ 20 migrations, seeded `it-admin@ecg-exam.local` / `password` |
 | Backend server | `php artisan serve --host=127.0.0.1 --port=8000` | ✅ running |

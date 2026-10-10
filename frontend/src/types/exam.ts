@@ -87,7 +87,8 @@ export interface ExamSummary extends Exam {
 export interface AttemptAnswer {
   id: number;
   question_id: number;
-  answer: string;
+  /** NULL until the candidate saves an answer (backend stores nullable). */
+  answer: string | null;
   is_correct: boolean | null;
   marks_awarded: number | null;
 }

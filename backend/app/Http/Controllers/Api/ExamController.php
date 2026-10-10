@@ -28,18 +28,32 @@ class ExamController extends Controller
     /**
      * Published exams visible to the logged-in candidate.
      *
-     * NOTE: `exams.cohort_id` exists in the schema as a placeholder (see
-     * architecture doc) but there is no cohort-membership table yet to
-     * join against, so this currently returns every published exam
-     * rather than filtering by cohort. Tighten this once a
-     * cohort/candidate assignment table is introduced - do not add fake
-     * filtering logic in the meantime.
+     * A candidate sees exams that are published AND either unassigned (no
+     * cohort — program-wide exams open to everyone) or assigned to a
+     * cohort they belong to (via the `cohort_user` pivot). Staff roles
+     * hitting this endpoint get all published exams.
      */
     public function mine(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        if (! $user->isCandidate()) {
+            $query = Exam::query()
+                ->withCount('examQuestions')
+                ->where('status', ExamStatus::Published)
+                ->orderByDesc('scheduled_at');
+
+            return $this->success(ExamResource::collection($query->get()));
+        }
+
         $exams = Exam::query()
             ->withCount('examQuestions')
             ->where('status', ExamStatus::Published)
+            ->where(function ($query) use ($user) {
+                $query->whereNull('cohort_id')
+                    ->orWhereIn('cohort_id', $user->cohorts()->select('cohorts.id'));
+            })
+            ->orderByDesc('scheduled_at')
             ->get();
 
         return $this->success(ExamResource::collection($exams));
@@ -47,6 +61,11 @@ class ExamController extends Controller
 
     public function show(Exam $exam): JsonResponse
     {
+        // Was previously missing entirely: ExamPolicy::view existed but was
+        // never invoked, so any candidate could read any exam's detail (with
+        // its question composition) via the wildcard route.
+        $this->authorize('view', $exam);
+
         return $this->success(new ExamResource($exam->load('examQuestions')));
     }
 
@@ -56,7 +75,7 @@ class ExamController extends Controller
 
         $data = $request->validate([
             'training_program_id' => ['required', 'exists:training_programs,id'],
-            'cohort_id' => ['nullable', 'integer'],
+            'cohort_id' => ['nullable', 'exists:cohorts,id'],
             'name' => ['required', 'string', 'max:255'],
             'duration_minutes' => ['required', 'integer', 'min:1'],
             'pass_mark' => ['required', 'integer', 'min:0'],
@@ -107,7 +126,7 @@ class ExamController extends Controller
             'duration_minutes' => ['sometimes', 'integer', 'min:1'],
             'pass_mark' => ['sometimes', 'integer', 'min:0'],
             'scheduled_at' => ['sometimes', 'date'],
-            'cohort_id' => ['sometimes', 'integer'],
+            'cohort_id' => ['sometimes', 'exists:cohorts,id'],
         ]);
 
         $old = $exam->toArray();

@@ -37,5 +37,19 @@ npm-debug.log*
 composer.phar
 *.bak-codebuff
 backend/database/*.sqlite
+backend/database/*.sqlite-journal
 backend/.env.local
 backend/.env.*.local
+
+# Composer auth (never publish tokens)
+backend/auth.json
+auth.json
+
+# Test/coverage output
+backend/.phpunit.cache
+backend/.phpunit.result.cache
+frontend/coverage/
+
+# Vite/TS transient
+*.tsbuildinfo
+frontend/.vite/

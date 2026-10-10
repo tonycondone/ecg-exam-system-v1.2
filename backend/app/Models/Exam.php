@@ -37,6 +37,11 @@ class Exam extends Model
         return $this->belongsTo(TrainingProgram::class);
     }
 
+    public function cohort(): BelongsTo
+    {
+        return $this->belongsTo(Cohort::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

@@ -342,3 +342,46 @@ $env:PHP_INI_SCAN_DIR = "$PWD\tools\php-ini"
 ```
 
 Login after the seed: `it-admin@ecg-exam.local` / `password`.
+
+---
+
+## 13. Migration fails on test runs: `no such function: NOW` (SQLite)
+
+**Symptom** — PHPUnit (SQLite in-memory) fails during `migrate:fresh` with
+`SQLSTATE[HY000]: General error: 1 no such function: NOW`, while the same
+migration runs fine against MySQL.
+
+**Cause** — a raw `DB::statement()` backfill inside a migration used the
+MySQL-only `NOW()`/`CONCAT()` functions. SQLite (what `phpunit.xml` points
+at) has neither; it exposes `CURRENT_TIMESTAMP` and string concatenation
+via `||` instead.
+
+**Fix** — write driver-aware backfills, branching on
+`Schema::getConnection()->getDriverName()`. The cohorts data migration
+(`2024_01_01_000022_create_cohorts_table.php`) carries both variants.
+
+**Lesson** — any migration with a hand-written SQL statement must be
+checked against *both* engines the repo actually runs on (MySQL in dev/prod,
+SQLite in tests), not just the one you are currently using.
+
+---
+
+## 14. A "working" page hides server-side field errors
+
+**Symptom** — the backend returns `422` with `errors.scheduled_at = [...]`
+but the form shows nothing; Zhang *thinks* the exam was created, retries with
+the same bad date, nothing changes.
+
+**Cause** — `NewExamPage` mapped incoming 422 field errors via react-hook-form's
+`setError('scheduled_at', …)` but the corresponding `<FormField>` for
+`scheduled_at` never received/renders `errors.scheduled_at?.message`, so the
+message was set into state and rendered nowhere.
+
+**Fix** — pass `error={errors.scheduled_at?.message}` to the `FormField` for
+`scheduled_at`. The mapping test
+(`src/pages/__tests__/NewExamPage.test.tsx > "maps backend 422 field errors
+back onto the form"`) now asserts the message is actually visible, and would
+fail against the pre-fix code.
+
+**Lesson** — calling `setError` without rendering the error is a silent
+debug trap; every reactive `setError` target needs a matching visible sink.

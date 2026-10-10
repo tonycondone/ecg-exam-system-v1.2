@@ -1,0 +1,128 @@
+================================================================================
+ECG TRAINING CENTRE - QUESTION BANK & EXAMINATION SYSTEM
+Current documentation + publishing checklist                      2026-10-10
+================================================================================
+
+WHAT THIS SYSTEM IS
+-------------------
+A monorepo powering ECG Training Centre's examination workflow:
+
+    backend/   Laravel 12 (PHP 8.2+) REST API  - auth, RBAC, business logic
+    frontend/  React 18 + TypeScript SPA       - admin portal + candidate portal
+
+Content lifecycle: questions are drafted, submitted to an approval queue,
+approved/versioned, then composed into exam blueprints that generate frozen
+exam papers. Admins publish exams, optionally scoped to cohorts; candidates
+take them and see graded results. Every state change is audit-logged.
+
+DOCUMENTATION MAP (read in this order)
+--------------------------------------
+1. PUBLISH.txt            this file - overview, current state, go-live checklist
+2. README.md              quick start, UI5 integration, CI, architecture notes
+3. requirements.md        verified versions of every tool + dependency
+4. requirements.txt       the same pins as name==version lines
+5. TROUBLESHOOTING.md     14 real mistakes from this project, with fixes (#13
+                          and #14 are the newest)
+CURRENT STATE (verified 2026-10-10, all local checks green)
+----------------------------------------------------------
+Backend  : Pint clean * 58 PHPUnit tests / 190 assertions OK
+Frontend : ESLint max-warnings 0 * tsc -b clean * 20 Vitest tests OK
+           production build OK
+Live-run : secrets are in backend/.env (not committed); seeded login
+           it-admin@ecg-exam.local / password
+
+FEATURE SUMMARY
+---------------
+- Auth: Sanctum SPA cookies + bearer fallback; login throttling
+- RBAC: it-admin / superadmin / admin / candidate, enforced per-policy
+  (backend/app/Policies/*) and mirrored in the SPA route guards
+- Question bank: draft -> pending -> approved/rejected with full versioning;
+  every edit creates a new question_versions row
+- Exam blueprints: pools table + shortfall validation before generation
+- Exams: draft creation -> publish (needs >=1 question, else 422) ->
+  aggregate results; frozen question snapshots at generation time
+- Cohorts (NEW): real candidate assignment, replacing the old bare
+  exams.cohort_id placeholder:
+    * tables: cohorts, cohort_user (2024_01_01_000022_create_cohorts_table)
+    * any pre-existing exams.cohort_id integers are backfilled by the
+      migration, so ids keep matching
+    * GET /api/v1/exams/mine now filters: candidates see published exams that
+      are cohort-less (open to everyone) or in a cohort they belong to;
+      staff (it-admin/superadmin/admin) see all published exams
+    * endpoints: GET/POST /cohorts, GET/PUT/DELETE /cohorts/{id},
+      POST/DELETE /cohorts/{id}/users (user_ids[], candidates only)
+    * policy: CohortPolicy - manage = admin roles; candidates get 403
+    * tests: backend/tests/Feature/CohortExamVisibilityTest.php (8 tests)
+- SPA pages: dashboard, question editor, approval queue, exam blueprint
+  builder, exam generation, exams list + new exam (NEW) + results modal,
+  candidate portal (My exams, exam taking, results), user/directorate/
+  department admin
+- UI5: Modal (ui5-dialog) + Dashboard panels; ThemeProvider wired in main.tsx
+
+NEW IN THIS PASS (summary)
+--------------------------
+1. Cohort module end-to-end (above) - the "exams/mine returns everything"
+   limitation is gone.
+2. Automated Vitest coverage added for ExamsPage (6 tests: list render,
+   publish flow, disabled publish for non-drafts, 422 error surfacing,
+   results modal) and NewExamPage (3 tests: validation, submit contract,
+   server field errors). 19 -> 20 tests total.
+3. Real bug found by the new tests and fixed: NewExamPage called
+   setError('scheduled_at') on a 422 but never rendered that error
+   (TROUBLESHOOTING.md #14).
+4. RBAC fix from the previous pass stays: ExamPolicy::create/update/publish
+   admit it-admin, matching the README RBAC table and ExamBlueprintPolicy.
+5. Docs refreshed (README cohorts section, requirements.md verification
+   table, TROUBLESHOOTING #13/#14).
+
+PUBLISHING CHECKLIST (go-live)
+------------------------------
+Source control
+  [ ] git init && git remote add origin <url>   (this folder is still not a
+      repo of its own - TROUBLESHOOTING.md #11)
+  [ ] confirm .gitignore coverage (below) then commit + push
+
+Configuration (backend/.env)
+  [ ] APP_ENV=production, APP_DEBUG=false
+  [ ] APP_URL + SANCTUM_STATEFUL_DOMAINS + SESSION_DOMAIN for the real hosts
+  [ ] real DB credentials (never root), APP_KEY generated once and kept
+  [ ] CORS_ALLOWED_ORIGINS: exact prod frontend origin, no wildcards
+  [ ] TRUSTED_PROXIES for your LB/reverse proxy
+  [ ] CACHE_STORE=redis only when the phpredis extension + Redis exist
+
+Database
+  [ ] php artisan migrate --force            (runs the cohorts migration;
+      the backfill finds nothing on a fresh DB - that is expected)
+  [ ] seed, then CHANGE the default it-admin password immediately
+  [ ] decide cohort assignment: create cohorts + attach candidates via
+      POST /api/v1/cohorts and /cohorts/{id}/users, or leave exams
+      cohort-less to keep them visible to everyone on the program
+
+Deploy pipeline
+  [ ] php artisan config:cache && route:cache && view:cache
+  [ ] serve the frontend dist/ from a CDN or nginx with the security
+      headers listed in README.md (index.html meta headers are fallbacks,
+      not a replacement)
+  [ ] smoke test: login -> create exam -> publish -> candidate sees it in
+      /exams for their cohort -> take + submit -> admin sees results
+
+Known limitations (unchanged)
+  - Cohort membership UI is API-only for now (no admin page for cohorts yet;
+    manageable via curl/Postman with an it-admin token).
+  - No distractor-level analytics; graded MCQ/true-false only auto-mark.
+
+GITIGNORE NOTES
+---------------
+Root backend/frontend/.gitignore already cover: vendor/, node_modules/,
+dist/, .env(+*.local), sqlite DBs, coverage/, *.bak-codebuff backups and
+composer.phar. When committing for the first time, double-check with:
+
+    git status --ignored
+
+and make sure backend/.env, *.sqlite and composer.phar are NOT tracked.
+If composer auth.json exists locally, keep it ignored (never publish it).
+
+CONTACT / OWNERSHIP
+-------------------
+Repo owner: ECG Training Centre IT (it-admin@ecg-exam.local seeded account
+is only for first login - replace it before go-live).

@@ -15,6 +15,15 @@ class ExamPolicy
 
     public function view(User $user, Exam $exam): bool
     {
+        // Candidates must not read exam details (question composition, marks)
+        // directly; they interact through the attempt endpoints, which enforce
+        // cohort visibility themselves. Letting view() return true here would
+        // have let any candidate fetch any exam, including one assigned to a
+        // cohort they are not in, via GET /exams/{id}.
+        if ($user->isCandidate()) {
+            return false;
+        }
+
         return true;
     }
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AttemptController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CohortController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DirectorateController;
 use App\Http\Controllers\Api\ExamBlueprintController;
@@ -88,6 +89,15 @@ Route::prefix('v1')->group(function () {
         Route::put('exam-blueprints/{examBlueprint}', [ExamBlueprintController::class, 'update']);
         Route::delete('exam-blueprints/{examBlueprint}', [ExamBlueprintController::class, 'destroy']);
         Route::post('exam-blueprints/{examBlueprint}/generate', [ExamBlueprintController::class, 'generate']);
+
+        // Cohorts (candidate assignment for exams)
+        Route::get('cohorts', [CohortController::class, 'index']);
+        Route::post('cohorts', [CohortController::class, 'store']);
+        Route::get('cohorts/{cohort}', [CohortController::class, 'show']);
+        Route::put('cohorts/{cohort}', [CohortController::class, 'update']);
+        Route::delete('cohorts/{cohort}', [CohortController::class, 'destroy']);
+        Route::post('cohorts/{cohort}/users', [CohortController::class, 'attachUsers']);
+        Route::delete('cohorts/{cohort}/users', [CohortController::class, 'detachUsers']);
 
         // Exams
         // "mine" must be declared before the `{exam}` wildcard for the
