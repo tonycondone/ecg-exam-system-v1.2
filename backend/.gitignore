@@ -11,6 +11,8 @@
 .env.production
 .env.local
 .env.*.local
+.env.*.bak
+*.sqlite.bak
 *.bak-codebuff
 /database/*.sqlite
 /database/*.sqlite-journal

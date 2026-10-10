@@ -24,7 +24,7 @@ class DatabaseSeeder extends Seeder
                 'role' => UserRole::ItAdmin,
                 'directorate_id' => null,
                 'status' => 'active',
-            ]
+            ],
         );
 
         $this->command?->info("Seeded it-admin user: {$itAdmin->email} / password: password");
@@ -34,7 +34,7 @@ class DatabaseSeeder extends Seeder
             [
                 'description' => 'Responsible for high-voltage transmission network operations.',
                 'status' => 'active',
-            ]
+            ],
         );
 
         $distribution = Directorate::firstOrCreate(
@@ -42,7 +42,7 @@ class DatabaseSeeder extends Seeder
             [
                 'description' => 'Responsible for medium/low-voltage distribution network operations.',
                 'status' => 'active',
-            ]
+            ],
         );
 
         $this->command?->info("Seeded directorates: {$transmission->name}, {$distribution->name}");

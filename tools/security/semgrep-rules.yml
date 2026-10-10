@@ -1,0 +1,156 @@
+# Custom Semgrep rules for this Laravel + React codebase.
+# Complements registry rulesets (p/php, p/security-audit, p/react) used in CI
+# and tools/security/scan-all.sh.
+#
+# Notes from validation against this codebase:
+#   - There are no Blade templates (pure JSON API), so the unescaped-echo
+#     rule is omitted; server-rendered XSS is not applicable.
+#   - Patterns use "flag any non-literal argument" style, which parses as
+#     valid PHP for semgrep and avoids false syntax errors.
+rules:
+  # ---- Backend: SQL injection via raw query fragments --------------------
+  - id: laravel-raw-sql-nonliteral-argument
+    languages: [php]
+    severity: ERROR
+    message: >
+      A raw SQL helper (DB::raw/select/statement or *Raw query builder call)
+      receives a non-literal argument. If any part of that value can be
+      influenced by request data this is SQL injection (CWE-89). Prefer
+      parameter binding: whereRaw('x = ?', [$value]).
+    metadata:
+      category: security
+      cwe: 'CWE-89: SQL Injection'
+      owasp: 'A03:2021 - Injection'
+    pattern-either:
+      - patterns:
+          - pattern: DB::raw($X)
+          - pattern-not: DB::raw("...")
+      - patterns:
+          - pattern: DB::select($X)
+          - pattern-not: DB::select("...")
+      - patterns:
+          - pattern: DB::select($X, $Y)
+          - pattern-not: DB::select("...", ...)
+      - patterns:
+          - pattern: DB::statement($X, ...)
+          - pattern-not: DB::statement("...", ...)
+      - patterns:
+          - pattern: $O->whereRaw($X, ...)
+          - pattern-not: $O->whereRaw("...", ...)
+      - patterns:
+          - pattern: $O->orderByRaw($X, ...)
+          - pattern-not: $O->orderByRaw("...", ...)
+      - patterns:
+          - pattern: $O->havingRaw($X, ...)
+          - pattern-not: $O->havingRaw("...", ...)
+      - patterns:
+          - pattern: $O->selectRaw($X, ...)
+          - pattern-not: $O->selectRaw("...", ...)
+
+  # ---- Backend: command injection ----------------------------------------
+  - id: laravel-command-injection
+    languages: [php]
+    severity: ERROR
+    message: >
+      A shell-executing function receives a non-literal argument. If any part
+      is request-controlled this is OS command injection (CWE-78). Pass an
+      argument array to Symfony Process instead of a shell string.
+    metadata:
+      category: security
+      cwe: 'CWE-78: OS Command Injection'
+      owasp: 'A03:2021 - Injection'
+    pattern-either:
+      - patterns:
+          - pattern: shell_exec($X)
+          - pattern-not: shell_exec("...")
+      - patterns:
+          - pattern: exec($X, ...)
+          - pattern-not: exec("...", ...)
+      - patterns:
+          - pattern: system($X, ...)
+          - pattern-not: system("...", ...)
+      - patterns:
+          - pattern: passthru($X, ...)
+          - pattern-not: passthru("...", ...)
+      - patterns:
+          - pattern: proc_open($X, ...)
+          - pattern-not: proc_open("...", ...)
+      - patterns:
+          - pattern: popen($X, ...)
+          - pattern-not: popen("...", ...)
+
+  # ---- Backend: unsafe deserialization ------------------------------------
+  - id: laravel-unsafe-unserialize
+    languages: [php]
+    severity: ERROR
+    message: >
+      unserialize() on non-literal data can lead to object injection / RCE
+      (CWE-502). Use json_decode for untrusted input.
+    metadata:
+      category: security
+      cwe: 'CWE-502: Deserialization of Untrusted Data'
+    patterns:
+      - pattern: unserialize($X, ...)
+      - pattern-not: unserialize("...", ...)
+
+  # ---- Backend: file upload / include sinks --------------------------------
+  - id: laravel-dynamic-include
+    languages: [php]
+    severity: ERROR
+    message: >
+      include/require with a non-literal path can lead to local file inclusion
+      (CWE-98). Never build include paths from request data.
+    metadata:
+      category: security
+      cwe: 'CWE-98: PHP Remote File Inclusion'
+    pattern-either:
+      - patterns:
+          - pattern: include $X
+          - pattern-not: include "..."
+      - patterns:
+          - pattern: require $X
+          - pattern-not: require "..."
+      - patterns:
+          - pattern: include_once $X
+          - pattern-not: include_once "..."
+      - patterns:
+          - pattern: require_once $X
+          - pattern-not: require_once "..."
+
+  # ---- Frontend: XSS via raw HTML injection -------------------------------
+  - id: react-dangerously-set-inner-html
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >
+      dangerouslySetInnerHTML bypasses React escaping. Only use with a
+      strict sanitizer (DOMPurify) on the value; never with raw API data.
+    metadata:
+      category: security
+      cwe: 'CWE-79: Cross-site Scripting (XSS)'
+      owasp: 'A03:2021 - Injection'
+    pattern: dangerouslySetInnerHTML={$X}
+
+  - id: react-outerhtml-assignment
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: 'Assigning dynamic data to innerHTML/outerHTML is an XSS sink (CWE-79).'
+    metadata:
+      category: security
+      cwe: 'CWE-79: Cross-site Scripting (XSS)'
+    pattern-either:
+      - pattern: $EL.innerHTML = $V
+      - pattern: $EL.outerHTML = $V
+
+  # ---- Frontend: dynamic code execution ------------------------------------
+  - id: javascript-eval-usage
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >
+      eval()/new Function() executes arbitrary code. If the argument can be
+      influenced by a user or the API, this is remote code execution.
+    metadata:
+      category: security
+      cwe: 'CWE-95: Eval Injection'
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)

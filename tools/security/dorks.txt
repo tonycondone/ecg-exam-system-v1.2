@@ -1,0 +1,35 @@
+# Custom "dork" patterns — GitHub-dorks-style high-signal credential regexes
+# scanned over the working tree with ripgrep by scan-secrets.sh.
+# Format: one Rust-regex per line. Lines starting with # are comments.
+
+# AWS
+AKIA[0-9A-Z]{16}
+ASIA[0-9A-Z]{16}
+aws_secret_access_key\s*[:=]\s*['"][A-Za-z0-9/+=]{40}
+
+# GitHub / GitLab / Bitbucket
+gh[pousr]_[A-Za-z0-9]{36,255}
+github_pat_[A-Za-z0-9_]{22,}
+glpat-[A-Za-z0-9_-]{20,}
+BBDC[a-zA-Z0-9]{28}
+
+# Slack / Stripe / Twilio / SendGrid / Mapbox
+xox[baprs]-[0-9A-Za-z-]{10,}
+sk_live_[0-9a-zA-Z]{24,}
+sk_(test|live)_[0-9a-zA-Z]{20,}
+SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}
+SK[0-9a-fA-F]{32}
+pk\.eyJ1Ijo
+
+# Google / private material
+AIza[0-9A-Za-z_-]{35}
+-----BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY BLOCK-----
+
+# Database / generic credential URIs committed to the repo
+(mongodb|postgres(ql)?|mysql|redis|amqp)://[^\s:@/]+:[^\s@/]{4,}@
+
+# High-entropy assignments next to secret-ish variable names
+(?i)(api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key|password)\s*[:=]\s*['"][A-Za-z0-9+/=_-]{20,}['"]
+
+# Laravel application key material outside .env.example
+APP_KEY\s*=\s*['"]?base64:[A-Za-z0-9+/=]{40,}

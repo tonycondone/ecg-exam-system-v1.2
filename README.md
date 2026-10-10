@@ -1,303 +1,275 @@
 # ECG Training Centre — Question Bank & Examination System
 
-A platform for the ECG Training Centre to manage examination content: question
-creation, review/approval, and generation of exam papers from a trusted,
-approved question bank. Candidates take exams through a dedicated portal.
+A full-stack examination platform for the ECG Training Centre. Subject-matter experts author questions, reviewers approve them, and exam papers are generated **only** from the approved question bank. Candidates sit exams through a dedicated portal with cohort-based access.
 
-This repository is a monorepo with two independently deployable apps:
+**Repository layout** — a monorepo with two independently deployable applications:
 
 ```
-backend/   Laravel (PHP) REST API — auth, business logic, data, policies
-frontend/  React + TypeScript SPA — admin portal and candidate exam portal
+backend/    Laravel 12 REST API — authentication, authorization, business logic, data
+frontend/   React 18 + TypeScript SPA — staff admin portal and candidate exam portal
+docs/       API reference (docs/api-reference.md) and ERD (docs/erd.mmd)
 ```
 
-## Stack
+---
 
-- **Frontend:** React 18 + TypeScript, Vite, React Router, TanStack Query,
-  React Hook Form + Zod, Tailwind CSS, Axios (Sanctum SPA auth),
-  **SAPUI5 / OpenUI5 Web Components** (`@ui5/webcomponents-react`) for
-  Fiori-styled controls (`Dialog`, `Panel`, `ObjectStatus`) rendered inside
-  the React app.
-- **Backend:** Laravel 12 (PHP 8.2+), Sanctum, Eloquent, MySQL, Redis
-  (cache/queues).
-- **CI/CD:** GitHub Actions workflows in `.github/workflows/` — backend tests
-  + Pint, frontend lint/typecheck/test/build, and a combined full-CI pipeline.
+## Table of contents
+
+- [Key capabilities](#key-capabilities)
+- [Tech stack](#tech-stack)
+- [Prerequisites](#prerequisites)
+- [Quick start](#quick-start)
+- [Project structure](#project-structure)
+- [Testing and code quality](#testing-and-code-quality)
+- [Continuous integration](#continuous-integration)
+- [Architecture](#architecture)
+- [Role-based access control](#role-based-access-control)
+- [Security](#security)
+- [Production hardening](#production-hardening)
+- [Troubleshooting](#troubleshooting)
+
+---
+
+## Key capabilities
+
+- **Question authoring & versioning** — every edit creates an immutable `question_versions` snapshot; `questions.current_version_id` tracks the active one.
+- **Review workflow** — `draft → pending → approved / rejected`, with a reviewer comment required on rejection and a full `audit_logs` trail.
+- **Exam generation** — build exams and ad-hoc question sets from approved questions only, pinned to the exact version active at generation time.
+- **Exam delivery** — candidates take exams in the SPA; attempts record per-question answers, scores, and pass/fail.
+- **Cohort-based assignment** — exams are visible to candidates in an assigned cohort, or to everyone on the training program if unassigned.
+- **Taxonomy management** — directorates, departments, job roles, training programs, subjects, and topics, scoped by directorate.
+- **RBAC** — four roles (`it-admin`, `superadmin`, `admin`, `candidate`) enforced server-side by Laravel policies and mirrored in the frontend.
+- **Security posture** — Sanctum cookie auth, restrictive security headers, CORS allow-list, and an audit log on every mutating action.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Backend | Laravel 12 (PHP 8.2+), Sanctum 4, Eloquent ORM |
+| Database | MySQL 8.0+ (MariaDB 10.5+); SQLite supported for zero-install dev and tests |
+| Cache / queues | Redis 7 (optional locally — `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`) |
+| Frontend | React 18, TypeScript, Vite 5, React Router 6, TanStack Query 5 |
+| Forms & validation | React Hook Form + Zod (`@hookform/resolvers`) |
+| UI | Tailwind CSS 3 + SAPUI5 Web Components (`@ui5/webcomponents-react` 2.27) for Fiori-style controls |
+| HTTP | Axios with Sanctum SPA cookie auth |
+| Testing | PHPUnit / Pest-style Feature tests (backend), Vitest + Testing Library (frontend) |
+| Tooling | Laravel Pint (PSR-12), ESLint, Prettier, `tsc -b` |
+
+Pinned versions for every dependency: [`requirements.md`](requirements.md) (prose + verification commands) and [`requirements.txt`](requirements.txt) (plain `name==version` pins).
+
+## Prerequisites
+
+- **PHP 8.2+** with extensions: `mbstring`, `bcmath`, `openssl`, `pdo_mysql`, `curl`, `dom`, `fileinfo`, `xml`, `zip` — plus `pdo_sqlite`/`sqlite3` to run the test suite. The `redis` PHP extension is optional (only required when `CACHE_STORE=redis`).
+- **Composer 2.x**
+- **Node.js 20 LTS** (18+ minimum) with npm 9+
+- **MySQL 8.0+** or MariaDB 10.5+, *or* SQLite for a zero-install run
+- **Redis 7+** (optional for local development)
+
+> **Windows note:** if editing `php.ini` needs admin rights, point `PHP_INI_SCAN_DIR` at this repo's bundled override (`tools/php-ini`) before running PHP/Composer/artisan — see [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
 
 ## Quick start
 
-### Prerequisites
-
-Full, version-pinned dependency list: **[`requirements.md`](requirements.md)**
-(prose + verification) and **[`requirements.txt`](requirements.txt)** (plain
-`name==version` pins for tooling, Composer and npm packages).
-
-- PHP 8.2+ with extensions: `mbstring`, `bcmath`, `openssl`, `pdo_mysql`,
-  `curl`, `dom`, `fileinfo`, `xml`, `zip` — plus `pdo_sqlite`/`sqlite3` for
-  the test suite. The `redis` extension is **optional** (only needed when
-  `CACHE_STORE=redis`).
-- Composer 2.x
-- Node.js 18+ (20 LTS recommended) with npm 9+
-- MySQL 8.0+ (or MariaDB 10.5+), **or** SQLite for a zero-install local run
-- Redis 7+ (for cache and queues; optional for local development with
-  `CACHE_STORE=file`/`array` and `QUEUE_CONNECTION=sync`/`database`)
-
-> If `php.ini` needs admin rights to edit, load this repo's extension
-> override instead: set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before running
-> any PHP/Composer/artisan command (see [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)).
-
-### Backend setup
+### 1. Backend
 
 ```powershell
 cd backend
 composer install
 Copy-Item .env.example .env
-# Edit .env: set DB_*, REDIS_*, APP_URL, SANCTUM_STATEFUL_DOMAINS,
-# CORS_ALLOWED_ORIGINS to match your environment
+# Edit .env: DB_*, REDIS_*, APP_URL, SANCTUM_STATEFUL_DOMAINS,
+#            CORS_ALLOWED_ORIGINS to match your environment
 php artisan key:generate
 php artisan migrate --seed
-php artisan serve
+php artisan serve          # http://127.0.0.1:8000
 ```
 
-Default seeded credentials: `it-admin@ecg-exam.local` / `password`.
+Seeding is idempotent and creates the initial administrator:
 
-### Frontend setup (separate terminal)
+```
+it-admin@ecg-exam.local / password
+```
+
+### 2. Frontend
 
 ```powershell
 cd frontend
 npm install
 Copy-Item .env.example .env.local
 # Edit .env.local: set VITE_API_BASE_URL to your backend URL (no trailing slash)
-npm run dev
+npm run dev               # http://localhost:3000
 ```
 
-Frontend dev server runs on <http://localhost:3000> (configured in
-`frontend/vite.config.ts`).
+| Variable | Purpose |
+| --- | --- |
+| `VITE_API_BASE_URL` | Backend API root, e.g. `http://127.0.0.1:8000/api/v1` |
+| `VITE_APP_NAME` | Display name used in the UI header and browser tab |
 
-## Setup mistakes (quick reference)
+The dev server runs on port **3000**; `npm run preview` serves the production build on **4173** (both configured in `frontend/vite.config.ts`).
 
-Everything below was actually hit — full symptom/cause/fix write-ups with the
-verification commands are in **[`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)**.
+### 3. Verify
 
-| # | Mistake | Fix |
-| --- | --- | --- |
-| 1 | `composer install` died on `ext-fileinfo` (`ext-zip` disabled too) | Enable both in `php.ini`, or set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` (no admin needed) |
-| 2 | Composer ran with TLS disabled (`disable-tls: true` in the global config) + `curl error 60` (self-signed cert on the network) | Re-enable TLS/`secure-http` globally and trust the corporate CA — otherwise installs only work from cache |
-| 3 | `composer` and `mysql` not on `PATH` | Local `composer.phar`; full path to `mysql.exe` |
-| 4 | Pint failed: unused `AuthorizationException` import in `QuestionPolicy` | `./vendor/bin/pint` → PASS (125 files) |
-| 5 | **2 tests failed:** `Class "App\Policies\AuditLogService" not found` | Missing `use App\Services\AuditLogService;` in `QuestionPolicy` → 42/42 pass |
-| 6 | Every backend request 500: *No application encryption key has been specified* | `php artisan key:generate` (step skipped after copying `.env.example`) |
-| 7 | `.env` was the raw template: placeholder DB user, `APP_ENV=production`, `CACHE_STORE=redis` without phpredis/Redis | Local `.env` values (SQLite + `CACHE_STORE=file`), `migrate --seed` |
-| 8 | Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local` | Renamed to `.env.local.bak-codebuff` — Laravel loads `.env.{APP_ENV}` |
-| 9 | npm 11 blocked the `esbuild` postinstall script | Warning only — `npm install-scripts approve esbuild` if a build ever fails |
-| 10 | README claimed Laravel 11 and a required `redis` PHP extension | Corrected here; see `requirements.md` |
-| 11 | This folder is not a Git repository (`git toplevel` = home dir) | `git init`/clone before committing anything |
+```powershell
+# Backend
+cd backend; php artisan test
 
-Verified end-to-end after the fixes: `composer install`, Pint, 42 backend
-tests, ESLint + `tsc -b` + 8 frontend tests + production build, then
-`POST /api/v1/login` → 200, `GET /api/v1/me` → 200, CORS preflight from
-`http://localhost:3000` → 204. Versions and commands: [`requirements.md`](requirements.md).
+# Frontend
+cd frontend; npm run lint; npx tsc -b; npm run test
+```
 
-### UI5 (SAPUI5) Web Components in the React app
+## Project structure
 
-The SPA mixes Tailwind with SAPUI5 controls. Three things are required for
-UI5 to work, all already wired up:
+```
+backend/
+├── app/
+│   ├── Enums/            QuestionStatus, UserRole, Difficulty, …
+│   ├── Http/Controllers/  14 API controllers (auth, questions, exams, cohorts, …)
+│   ├── Http/Middleware/   RoleMiddleware, SecurityHeaders
+│   ├── Models/            Eloquent models
+│   ├── Policies/          9 policies (Question, Exam, User, Cohort, …)
+│   └── Services/          AuditLogService, exam/set generation
+├── database/
+│   ├── migrations/        22 migrations (incl. job_roles, cohorts, audit_logs)
+│   └── seeders/           DatabaseSeeder (idempotent)
+├── routes/api.php         /api/v1/… route group
+└── tests/Feature/         12 feature-test files
 
-1. `npm install @ui5/webcomponents-react @ui5/webcomponents
-   @ui5/webcomponents-base @ui5/webcomponents-fiori @ui5/webcomponents-icons`
-   (pinned at 2.27.2 — the React package pins its peers to `~2.27.0`).
-2. `src/main.tsx` imports `@ui5/webcomponents/dist/Assets.js` (theme
-   parameters, i18n, icons — without it UI5 falls back to fetching locale
-   data from a CDN) and `@ui5/webcomponents-react/styles.css`, then wraps
-   `<App />` in `<ThemeProvider staticCssInjected>` (**required** — without
-   the provider the controls have no theme; it sets `data-sap-theme`).
-3. Use the components as React components:
-   `import { Dialog, Panel, ObjectStatus } from '@ui5/webcomponents-react'`.
+frontend/
+├── src/
+│   ├── components/        Reusable UI (Modal backed by ui5-dialog, …)
+│   ├── hooks/             usePermissions (RBAC mirror), data hooks
+│   ├── pages/             19 pages: Login, Dashboard, Question Bank pipeline,
+│   │                      Approval Queue, Exams, Exam Taking, Users, Directorates, …
+│   └── main.tsx           UI5 Assets + ThemeProvider(staticCssInjected) wiring
+└── vite.config.ts         Port 3000, chunked vendor bundles, sourcemaps off
+```
 
-Current integration points: `src/components/Modal.tsx` (backed by
-`ui5-dialog`, same props as before so no call site changed) and
-`src/pages/DashboardPage.tsx` (`ui5-panel` + `ObjectStatus` summary cards).
-Covered by `src/components/__tests__/Modal.test.tsx`.
-
-Note: UI5 adds ~420 kB raw / ~90 kB gzip to the main bundle plus lazy
-locale/theme chunks — expect `dist/assets/index-*.js` to be much larger than
-before the integration.
-
-## Running checks locally
+## Testing and code quality
 
 ### Backend
 
 ```powershell
-# Laravel Pint — PSR-12 + Laravel conventions
 cd backend
-./vendor/bin/pint           # Auto-fix code style
-./vendor/bin/pint --test    # Report issues without fixing (CI mode)
 
-# PHPUnit test suite (SQLite in-memory DB by default, see phpunit.xml)
-php artisan test
-# or
-./vendor/bin/phpunit --coverage-html coverage/
+./vendor/bin/pint           # Fix code style (PSR-12 + Laravel conventions)
+./vendor/bin/pint --test    # CI mode: report without fixing
+
+php artisan test            # Feature suite — 75 tests / 259 assertions
 ```
+
+Tests run against SQLite in-memory by default (see `backend/phpunit.xml`).
 
 ### Frontend
 
 ```powershell
 cd frontend
 
-# ESLint
-npm run lint
-
-# TypeScript type-checking only (no build)
-npx tsc -b
-
-# Vitest unit tests
-npm run test            # Run once (CI mode)
-npm run test:watch      # Watch mode
-npm run test -- --coverage   # With coverage report
-
-# Production build (type-checks + Vite bundling)
-npm run build
-npm run preview         # Serve the built dist/ locally
+npm run lint                # ESLint, --max-warnings 0
+npx tsc -b                  # Type-check only
+npm run test                # Vitest — 24 tests / 6 files
+npm run test:watch          # Watch mode
+npm run build               # tsc -b && vite production build
 ```
 
-## Continuous Integration (GitHub Actions)
+## Continuous integration
 
-Three workflows ship with this repo:
+Three GitHub Actions workflows in `.github/workflows/`, all dependency-cached:
 
-| Workflow file | Trigger | What it runs |
+| Workflow | Trigger | Steps |
 | --- | --- | --- |
-| `.github/workflows/backend.yml` | Push/PR touching `backend/**` | `composer install` → Laravel Pint (`--test`) → PHPUnit with coverage → Artifact upload |
-| `.github/workflows/frontend.yml` | Push/PR touching `frontend/**` | `npm ci` → ESLint (`--max-warnings 0`) → `tsc -b` → Vitest with coverage → `npm run build` → dist + coverage artifacts |
-| `.github/workflows/ci.yml` | Push/PR to `main`, or manual dispatch | Runs both backend.yml + frontend.yml in parallel and reports a combined summary |
+| `backend.yml` | Push/PR touching `backend/**` | `composer install` → Pint (`--test`) → PHPUnit with coverage → artifact upload |
+| `frontend.yml` | Push/PR touching `frontend/**` | `npm ci` → ESLint → `tsc -b` → Vitest with coverage → build → artifact upload |
+| `ci.yml` | Push/PR to `main`, or manual dispatch | Runs both in parallel and publishes a combined summary |
 
-All workflows cache composer/npm dependencies respectively. Service
-containers (MySQL 8 + Redis 7) are spun up for the backend job.
+The backend job provisions MySQL 8 and Redis 7 service containers.
 
-## Production hardening
+## Architecture
 
-Both apps ship with secure defaults; the following MUST be verified before
-going live:
+### Question lifecycle and versioning
 
-### Backend (`backend/.env`)
-
-1. `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://your-domain.com`
-2. `APP_KEY` generated once and kept secret (rotate → invalidates all
-   encrypted cookies/sessions).
-3. Strong, unique `DB_PASSWORD`; never use `root` in production.
-4. `SESSION_ENCRYPT=true` (default in this build),
-   `SESSION_SECURE_COOKIE=true` (auto-enabled in production).
-5. `SESSION_DOMAIN=.your-domain.com` (leading dot) if frontend and backend
-   are on different subdomains so the Sanctum cookie is shared.
-6. **`CORS_ALLOWED_ORIGINS`**: comma-separated list, exact match only, no
-   wildcards, no `localhost`.
-7. **`SANCTUM_STATEFUL_DOMAINS`**: list only the frontend hostnames that
-   should receive cookie auth (mobile/API-token clients do NOT go here).
-8. **`TRUSTED_PROXIES`**: CIDRs of your load balancer / reverse proxy so
-   `Request::isSecure()`, `Request::ip()`, etc. report the real client
-   values (e.g. Cloudflare IPs, AWS ALB CIDRs, internal Nginx).
-9. `BCRYPT_ROUNDS=12` minimum (higher = safer, measure on your prod CPU).
-10. Deploy pipeline runs: `php artisan config:cache`,
-    `php artisan route:cache`, `php artisan view:cache` (never commit the
-    cached files to Git).
-
-Global security headers (`SecurityHeaders` middleware, registered in
-`bootstrap/app.php`): X-Content-Type-Options: nosniff, X-Frame-Options:
-DENY, Referrer-Policy: strict-origin-when-cross-origin,
-Permissions-Policy (camera/mic/geo disabled), Cross-Origin-Opener-Policy:
-same-origin, maximally restrictive CSP (backend only serves JSON), and
-Strict-Transport-Security (max-age=1y + includeSubDomains) on HTTPS
-responses.
-
-### Frontend
-
-`frontend/index.html` ships with the following `<meta>`-level security
-headers (for the full SPA response; also add matching HTTP response
-headers on your production web server / CDN for defense in depth):
-
-- X-Content-Type-Options: nosniff
-- X-Frame-Options: DENY
-- Referrer-Policy: strict-origin-when-cross-origin
-- Permissions-Policy: camera, mic, geolocation, payment, FLoC all disabled
-- Content-Security-Policy: restrictive default (self + inline styles
-  required by Tailwind; tighten further as needed)
-
-Production build config in `vite.config.ts`: sourcemaps **off**, chunked
-vendors (react, tanstack-query, form stack) for long-term caching.
-
-## Architecture notes
-
-### Question lifecycle & versioning
-
-Questions are `draft` → `pending` → `approved` / `rejected`. Every edit
-(whether on draft or on a previously-approved question) creates a new
-`question_versions` row; `questions.current_version_id` points to the
-active one. Approving/rejecting a pending version writes an `approvals`
-row with the reviewer + comment (comment required on reject) and stamps
-`questions.approved_at` / `rejected_at`. Editing a rejected-or-approved
-question resets the status back to `draft` so it re-enters the approval
-flow. The full audit log is in `audit_logs` (writes on every CRUD,
-lifecycle transition, auth event, and exam/set generation via
-`AuditLogService`).
+Questions move `draft → pending → approved / rejected`. Each edit — on a draft or an already-approved question — writes a new `question_versions` row, and `questions.current_version_id` points to the active version. Approving or rejecting records an `approvals` row (reviewer + comment; a comment is mandatory on rejection) and stamps `approved_at` / `rejected_at`. Editing an approved or rejected question resets it to `draft`, re-entering the review flow.
 
 ### Frozen exam snapshots
 
-When an exam or ad-hoc question set is generated,
-`exam_questions.question_version_id` and
-`generated_set_questions.question_version_id` store the version that was
-active at generation time. Future edits to a question never retroactively
-change an already-generated exam (the whole point of the versioning
-design).
+`exam_questions.question_version_id` and `generated_set_questions.question_version_id` pin the version that was active when the exam or set was generated. Later edits to a question never retroactively change a generated exam.
 
-### Exam management & candidate assignment (cohorts)
+### Cohorts and candidate visibility
 
-Exams are created on **Exams → New exam** (`/exams/new`, matching
-`ExamController@store` validation: `training_program_id`, `name`,
-`duration_minutes`, `pass_mark`, optional `scheduled_at`, optional
-`cohort_id`) as drafts, then listed on `/exams` with per-row **Publish**
-(publishing requires at least one attached question — the backend answers
-422 otherwise) and a **Results** modal (`GET /exams/{id}/results` returns
-`total_attempts/passed/failed/average_score/average_percentage`).
+Candidate visibility is cohort-based (`cohorts`, `cohort_user`; migration `2024_01_01_000022`). `GET /api/v1/exams/mine` returns published exams that are either unassigned (open to everyone on the training program) or assigned to a cohort the candidate belongs to. Staff roles see all published exams regardless. A pre-existing integer `exams.cohort_id` is migrated into the table during `php artisan migrate`, preserving IDs. Covered by `backend/tests/Feature/CohortExamVisibilityTest.php`.
 
-Candidate visibility is cohort-based via the `cohorts` and `cohort_user`
-tables (migrations `2024_01_01_000022`): a candidate hitting
-`GET /exams/mine` sees published exams that are either **unassigned** (no
-cohort — open to everyone on the program) or assigned to a **cohort
-they belong to**. Assign cohorts and members via
-`POST /api/v1/cohorts`, `POST /api/v1/cohorts/{id}/users`
-(`user_ids[]`, candidates only), `DELETE /api/v1/cohorts/{id}/users`.
-Staff roles (it-admin/superadmin/admin) see all published exams either
-way. A pre-existing exam `cohort_id` integer is migrated into the new
-table during `php artisan migrate`, so ids keep matching.
-Covered by `backend/tests/Feature/CohortExamVisibilityTest.php`.
+### Authentication
 
-### RBAC
+The SPA uses **Laravel Sanctum cookie auth** — stateful, CSRF-protected, httpOnly cookies; nothing sensitive is stored in `localStorage`. Non-SPA clients (mobile, third-party integrations) can authenticate with bearer tokens instead.
 
-`users.role` enum: `it-admin` → `superadmin` → `admin` → `candidate`. Key
-policy rules (see `backend/app/Policies/` and mirrored in
-`frontend/src/hooks/usePermissions.ts`):
+### UI5 Web Components
+
+The SPA mixes Tailwind with SAPUI5 controls. Three requirements, all wired in `frontend/src/main.tsx`:
+
+1. UI5 packages pinned at **2.27.2** (the React package pins its peers to `~2.27.0`).
+2. Import `@ui5/webcomponents/dist/Assets.js` (theme parameters, i18n, icons — otherwise UI5 fetches locale data from a CDN) and wrap the app in `<ThemeProvider staticCssInjected>` (without it the controls have no theme).
+3. Import components directly: `import { Dialog, Panel, ObjectStatus } from '@ui5/webcomponents-react'`.
+
+Integration points: `src/components/Modal.tsx` (a `ui5-dialog` with the same props as the previous implementation) and `src/pages/DashboardPage.tsx` (`ui5-panel` + `ObjectStatus` cards). Covered by `src/components/__tests__/Modal.test.tsx`. UI5 adds roughly 420 kB raw / 90 kB gzip to the main bundle plus lazy locale/theme chunks.
+
+## Role-based access control
+
+`users.role` is an enum: `it-admin` → `superadmin` → `admin` → `candidate`. Policies in `backend/app/Policies/` enforce these rules server-side; `frontend/src/hooks/usePermissions.ts` mirrors them for UI gating.
 
 | Action | it-admin | superadmin | admin | candidate |
 | --- | :-: | :-: | :-: | :-: |
-| Create/edit users + directorates | ✅ | ❌ | ❌ | ❌ |
-| Create/edit questions (own dir) | ✅* | ✅ | ✅ (own only) | ❌ |
-| Submit question for review | — | ✅ | ✅ (own only) | — |
-| **Approve / reject question** | ❌ | ✅ (own dir) | ❌ | ❌ |
-| Manage exams / blueprints | ✅* | ✅ | ✅ | ❌ |
-| Manage cohorts + membership | ✅* | ✅ | ✅ | ❌ |
-| Take exams / view own results | ❌ | ❌ | ❌ | ✅ |
+| Manage users and directorates | Yes | — | — | — |
+| Create/edit questions | Yes* | Yes | Yes (own) | — |
+| Submit question for review | — | Yes | Yes (own) | — |
+| Approve / reject question | — | Yes (own directorate) | — | — |
+| Manage exams and blueprints | Yes* | Yes | Yes | — |
+| Manage cohorts and membership | Yes* | Yes | Yes | — |
+| Take exams / view own results | — | — | — | Yes |
 
-*it-admin is organisation-wide (no directorate affiliation).
+\* `it-admin` is organization-wide and has no directorate affiliation.
 
-Authentication is **Laravel Sanctum SPA cookie auth** for the React
-frontend (stateful, CSRF-protected, httpOnly cookies — nothing in
-`localStorage`), with automatic fallback to bearer tokens for non-SPA
-clients (mobile, third-party integrations) that don't send a session.
+**Known deviation from the original spec:** the spec's `roles` table conflated an organizational category (e.g. "Power Systems Engineer") with the authentication role on `users.role`. This build renames the organizational table to `job_roles`; the public API path remains `/directorates/{directorate}/roles` to match the spec's endpoint naming, while the model/table is `JobRole` / `job_roles`.
 
-### Known design deviation from the original spec
+## Security
 
-The original plan's `roles` table was ambiguous: it conflated an
-organizational/exam category (e.g. "Power Systems Engineer") with the
-authentication/authorization role already present on `users.role` (admin,
-superadmin, candidate, it-admin). This build renames that organizational
-table to `job_roles` to remove the ambiguity. The public API route path
-stays at `/directorates/{directorate}/roles` to match the spec's endpoint
-naming, even though the underlying model/table is `JobRole` / `job_roles`.
+**Backend**
+
+- All API responses pass through `SecurityHeaders` middleware (registered in `bootstrap/app.php`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/mic/geo disabled), `Cross-Origin-Opener-Policy: same-origin`, a restrictive CSP (the API serves JSON only), and HSTS (1 year, `includeSubDomains`) on HTTPS responses.
+- CSRF-protected Sanctum session cookies; `SESSION_ENCRYPT=true` by default.
+- Rate limiting on authentication endpoints (see `backend/tests/Feature/RateLimitingTest.php`).
+- Every CRUD operation, lifecycle transition, auth event, and generation action is written to `audit_logs`.
+- Dependency audit: `composer audit` reports **no known advisories**.
+
+**Frontend**
+
+- `frontend/index.html` sets meta-level headers: nosniff, `X-Frame-Options: DENY`, strict referrer policy, Permissions-Policy (camera, mic, geolocation, payment disabled), and a restrictive CSP. Add matching HTTP headers at your web server/CDN for defense in depth.
+- Production builds ship with sourcemaps off and vendor chunking for long-term caching.
+- `npm audit` currently reports advisories in the **development toolchain** (Vitest/Vite/esbuild tooling) plus a moderate advisory in `react-router` 6. None ship to end users in the runtime bundle except the router advisory; upgrading to React Router 7 is the fix and is tracked as a breaking-change upgrade.
+
+## Production hardening
+
+Verify all of the following before going live.
+
+**Backend (`backend/.env`)**
+
+1. `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://your-domain.com`
+2. `APP_KEY` generated once and kept secret (rotation invalidates all encrypted cookies/sessions).
+3. Strong, unique `DB_PASSWORD`; never `root`.
+4. `SESSION_SECURE_COOKIE=true` (auto-enabled in production), `SESSION_ENCRYPT=true`.
+5. `SESSION_DOMAIN=.your-domain.com` (leading dot) when frontend and backend are on different subdomains, so the Sanctum cookie is shared.
+6. `CORS_ALLOWED_ORIGINS` — comma-separated exact origins; no wildcards, no `localhost`.
+7. `SANCTUM_STATEFUL_DOMAINS` — only the frontend hostnames that should receive cookie auth (API-token clients do not belong here).
+8. `TRUSTED_PROXIES` — CIDRs of your load balancer/reverse proxy so `Request::isSecure()` and `Request::ip()` report real client values.
+9. `BCRYPT_ROUNDS=12` minimum.
+10. Deploy pipeline runs `php artisan config:cache`, `route:cache`, `view:cache` (never commit the cached files).
+
+**Frontend**
+
+Serve the `dist/` build behind HTTPS with the same security headers as `index.html`, plus `Cache-Control` immutability on hashed assets.
+
+## Troubleshooting
+
+Real setup failures and their fixes — missing PHP extensions, TLS/cert problems, missing `APP_KEY`, stray `.env` overrides, and more — are documented with symptom/cause/fix and verification commands in [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
+
+Further documentation:
+
+- [`docs/api-reference.md`](docs/api-reference.md) — REST API reference
+- [`docs/erd.mmd`](docs/erd.mmd) — Mermaid entity-relationship diagram
+- [`requirements.md`](requirements.md) / [`requirements.txt`](requirements.txt) — pinned dependency manifest
+- [`PUBLISH.txt`](PUBLISH.txt) — publication notes

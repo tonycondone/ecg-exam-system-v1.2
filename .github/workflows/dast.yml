@@ -1,0 +1,99 @@
+name: DAST (authorized targets only)
+
+# Dynamic / black-box vulnerability scan against a DEPLOYED environment.
+#
+# AUTHORIZATION: This workflow only runs on manual dispatch, and the operator
+# must attest they have explicit written permission or ownership of the target
+# before the scan starts. It never runs on push/PR and never scans a target
+# implicitly. The target URL must be provided per-run — no default target.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Full base URL of the system you are authorized to test (e.g. https://staging.example.com)'
+        required: true
+        type: string
+      authorization_confirmed:
+        description: 'Do you have explicit written permission or ownership to penetration-test this target?'
+        required: true
+        type: choice
+        options:
+          - 'no'
+          - 'yes, I am authorized'
+        default: 'no'
+      scope:
+        description: 'Scan scope'
+        required: true
+        type: choice
+        options:
+          - 'baseline (passive)'
+          - 'full (active)'
+        default: 'baseline (passive)'
+
+permissions:
+  contents: read
+
+jobs:
+  authorization-gate:
+    name: Authorization gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify attestation and target
+        env:
+          AUTH: ${{ inputs.authorization_confirmed }}
+          TARGET: ${{ inputs.target_url }}
+        run: |
+          set -euo pipefail
+          if [ "$AUTH" != "yes, I am authorized" ]; then
+            echo "::error::Authorization not confirmed. DAST requires explicit written permission or ownership of the target. Aborting."
+            exit 3
+          fi
+          if ! printf '%s' "$TARGET" | grep -Eq '^https?://'; then
+            echo "::error::target_url must be an http(s) URL."
+            exit 3
+          fi
+          HOST=$(printf '%s' "$TARGET" | sed -E 's#^https?://([^/:]+).*#\1#')
+          echo "Operator attested authorization for: $TARGET"
+          echo "Scan launched by: ${{ github.actor }} on repo ${{ github.repository }}"
+          {
+            echo "## DAST authorization record"
+            echo ""
+            echo "- **Target:** \`$TARGET\`"
+            echo "- **Operator attestation:** $AUTH"
+            echo "- **Actor:** ${{ github.actor }}"
+            echo "- **Run:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- **Scope:** ${{ inputs.scope }}"
+            echo "- **Timestamp (UTC):** $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  zap-baseline:
+    name: ZAP scan
+    needs: authorization-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: OWASP ZAP baseline scan
+        if: inputs.scope == 'baseline (passive)'
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: ${{ inputs.target_url }}
+          rules_file_name: '.zap/rules.tsv'
+          cmd_options: '-I'
+
+      - name: OWASP ZAP full scan
+        if: inputs.scope == 'full (active)'
+        uses: zaproxy/action-full-scan@v0.10.0
+        with:
+          target: ${{ inputs.target_url }}
+          rules_file_name: '.zap/rules.tsv'
+          cmd_options: '-I'
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: zap_reports/

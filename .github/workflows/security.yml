@@ -1,0 +1,211 @@
+name: Security Scan
+
+# SAST + secret/dork scanning + dependency & container audit.
+# Dynamic (black-box) testing is a separate, manually-triggered workflow:
+# .github/workflows/dast.yml — it requires an authorized target.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: '0 6 * * 1'   # weekly, Monday 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Secret & dork scanning (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history — secrets often live in old commits)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks (working tree + history)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Custom dork-pattern sweep
+        run: |
+          set -uo pipefail
+          FAIL=0
+          : > dork-scan.txt
+          while IFS= read -r pattern; do
+            [[ -z "$pattern" || "$pattern" == \#* ]] && continue
+            rg -n --no-heading -e "$pattern" \
+                 -g '!package-lock.json' -g '!composer.lock' \
+                 -g '!vendor' -g '!node_modules' -g '!security-reports' \
+                 -g '!coverage' -g '!dist' . >> dork-scan.txt || true
+          done < tools/security/dorks.txt
+          if [[ -s dork-scan.txt ]]; then
+            echo "::error::Dork-pattern matches found (possible committed credentials):"
+            cat dork-scan.txt
+            exit 1
+          fi
+          echo "No dork-pattern matches."
+
+      - name: Upload secret-scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secret-scan-report
+          path: |
+            dork-scan.txt
+            .gitleaks-report/
+
+  sast:
+    name: SAST (semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run semgrep (registry + custom rules)
+        run: |
+          semgrep scan --config p/php --config p/security-audit \
+                       --config p/react --config tools/security/semgrep-rules.yml \
+                       --error --json --output semgrep-report.json \
+                       backend/app frontend/src
+        env:
+          SEMGREP_SEND_METRICS: off
+
+      - name: Upload SAST report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-report
+          path: semgrep-report.json
+
+  dependency-audit:
+    name: Dependency audit (composer, npm, OSV)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          tools: composer:v2
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Composer install (no scripts)
+        working-directory: backend
+        run: composer install --no-interaction --no-progress --no-scripts
+
+      - name: composer audit
+        working-directory: backend
+        run: composer audit --format=plain | tee ../composer-audit.txt
+
+      - name: npm audit
+        working-directory: frontend
+        # Report everything; fail the job on low+ so nothing is silently ignored.
+        run: npm audit --audit-level=low | tee ../npm-audit.txt
+
+      - name: Install osv-scanner
+        run: |
+          curl -sL -o /usr/local/bin/osv-scanner \
+            https://github.com/google/osv-scanner/releases/download/v2.6.0/osv-scanner_linux_amd64
+          chmod +x /usr/local/bin/osv-scanner
+
+      - name: osv-scanner (lockfiles)
+        run: |
+          osv-scanner scan -r --output osv-report.txt \
+            backend/composer.lock frontend/package-lock.json
+          cat osv-report.txt
+
+      - name: Upload dependency reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-report
+          path: |
+            composer-audit.txt
+            npm-audit.txt
+            osv-report.txt
+
+  container-audit:
+    name: Container audit (trivy + dockle)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect Dockerfiles
+        id: detect
+        run: |
+          FILES=$(find . -maxdepth 3 -name 'Dockerfile*' \
+                    -not -path './node_modules/*' -not -path './vendor/*' || true)
+          if [[ -z "$FILES" ]]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "No Dockerfiles in repo — container audit not applicable." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$FILES"
+          fi
+
+      - name: Build images and scan (trivy + dockle)
+        if: steps.detect.outputs.found == 'true'
+        run: |
+          set -euo pipefail
+          FAIL=0
+          # trivy CLI is preinstalled on ubuntu-latest runners.
+          # Install dockle from its release tarball.
+          curl -sL https://github.com/goodwithtech/dockle/releases/download/v0.4.15/dockle_0.4.15_Linux-64bit.tar.gz \
+            | tar -xz -C /usr/local/bin dockle
+          i=0
+          while IFS= read -r df; do
+            img="scan-img-$i"
+            docker build -t "$img" -f "$df" "$(dirname "$df")"
+            echo "--- trivy: $img ($df) ---"
+            trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed "$img" || FAIL=1
+            echo "--- dockle: $img ($df) ---"
+            dockle --exit-code 1 --exit-level fatal "$img" || FAIL=1
+            i=$((i+1))
+          done < <(find . -maxdepth 3 -name 'Dockerfile*' \
+                     -not -path './node_modules/*' -not -path './vendor/*')
+          exit $FAIL
+
+  security-summary:
+    name: Security summary
+    needs: [secret-scan, sast, dependency-audit, container-audit]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Report combined status
+        run: |
+          {
+            echo "## Security Scan Results"
+            echo ""
+            echo "- Secret & dork scan: ${{ needs.secret-scan.result }}"
+            echo "- SAST (semgrep): ${{ needs.sast.result }}"
+            echo "- Dependency audit: ${{ needs.dependency-audit.result }}"
+            echo "- Container audit: ${{ needs.container-audit.result }}"
+            echo ""
+            if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ]; then
+              echo "❌ One or more scans reported findings."
+              exit 1
+            fi
+            echo "✅ All scans passed."
+          } >> "$GITHUB_STEP_SUMMARY"
