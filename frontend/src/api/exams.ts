@@ -50,15 +50,18 @@ export async function generateExamFromBlueprint(blueprintId: number): Promise<Ex
   return data.data;
 }
 
+/**
+ * Matches the backend ExamController@store validation exactly:
+ * training_program_id, name, duration_minutes, pass_mark, scheduled_at
+ * (cohort_id is a schema placeholder with no table yet, so it is not
+ * exposed here — see ExamController::mine's comment).
+ */
 export interface ExamFormInput {
-  title: string;
-  description?: string;
-  blueprint_id: number;
-  generated_set_id: number;
+  training_program_id: number;
+  name: string;
   duration_minutes: number;
-  pass_mark_percentage: number;
-  starts_at?: string;
-  ends_at?: string;
+  pass_mark: number;
+  scheduled_at?: string;
 }
 
 export async function createExam(payload: ExamFormInput): Promise<Exam> {
@@ -71,8 +74,26 @@ export async function publishExam(id: number): Promise<Exam> {
   return data.data;
 }
 
-export async function getExamResults(id: number): Promise<ExamResult[]> {
-  const { data } = await apiClient.get<ApiSuccessResponse<ExamResult[]>>(`/exams/${id}/results`);
+/**
+ * Aggregate results shape returned by ExamController@results:
+ * { exam: ExamResource, summary: {...}, attempts: [...] }.
+ */
+export interface ExamResultsPayload {
+  exam: ExamSummary;
+  summary: {
+    total_attempts: number;
+    passed: number;
+    failed: number;
+    average_score: number;
+    average_percentage: number;
+  };
+  attempts: unknown[];
+}
+
+export async function getExamResults(id: number): Promise<ExamResultsPayload> {
+  const { data } = await apiClient.get<ApiSuccessResponse<ExamResultsPayload>>(
+    `/exams/${id}/results`,
+  );
   return data.data;
 }
 

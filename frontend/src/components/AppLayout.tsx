@@ -43,6 +43,9 @@ export function AppLayout() {
                   <NavLink to="/exam-generation" className={navLinkClass}>
                     Generate Exam
                   </NavLink>
+                  <NavLink to="/exams" className={navLinkClass} end>
+                    Exams
+                  </NavLink>
                 </>
               )}
               {permissions.isCandidate() && (

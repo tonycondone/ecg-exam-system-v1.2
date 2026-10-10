@@ -12,6 +12,8 @@ import { ExamGenerationPage } from '@/pages/ExamGenerationPage';
 import { CandidateExamsPage } from '@/pages/CandidateExamsPage';
 import { ExamTakingPage } from '@/pages/ExamTakingPage';
 import { ExamResultsPage } from '@/pages/ExamResultsPage';
+import { ExamsPage } from '@/pages/ExamsPage';
+import { NewExamPage } from '@/pages/NewExamPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { DirectoratesPage } from '@/pages/DirectoratesPage';
 import { DepartmentPage } from '@/pages/DepartmentPage';
@@ -91,6 +93,23 @@ export function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
               <ExamGenerationPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/exams"
+          element={
+            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
+              <ExamsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/exams/new"
+          element={
+            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
+              <NewExamPage />
             </ProtectedRoute>
           }
         />
