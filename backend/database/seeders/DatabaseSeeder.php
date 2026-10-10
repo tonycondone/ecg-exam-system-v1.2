@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Directorate;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -20,7 +21,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'it-admin@ecg-exam.local'],
             [
                 'name' => 'IT Administrator',
-                'password' => 'password',
+                'password' => Hash::make('password'),
                 'role' => UserRole::ItAdmin,
                 'directorate_id' => null,
                 'status' => 'active',

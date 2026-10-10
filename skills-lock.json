@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "browser-automation": {
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github",
+      "skillPath": "skills/browser-automation/SKILL.md",
+      "computedHash": "df2590b6464294d20878b6029f4bd2d6af761c17199478e82d1b111100873e57"
+    }
+  }
+}
