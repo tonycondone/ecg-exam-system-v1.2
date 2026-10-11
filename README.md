@@ -1,4 +1,4 @@
-# ECG Training Centre — Question Bank & Examination System
+#Question Bank & Examination System
 
 A full-stack examination platform for the ECG Training Centre. Subject-matter experts author and review questions; approved content feeds exam generation; candidates sit timed exams and receive scored results.
 
