@@ -73,11 +73,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: OWASP ZAP baseline scan
         if: inputs.scope == 'baseline (passive)'
-        uses: zaproxy/action-baseline@v0.12.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: ${{ inputs.target_url }}
           rules_file_name: '.zap/rules.tsv'
@@ -85,7 +85,7 @@ jobs:
 
       - name: OWASP ZAP full scan
         if: inputs.scope == 'full (active)'
-        uses: zaproxy/action-full-scan@v0.10.0
+        uses: zaproxy/action-full-scan@v0.13.0
         with:
           target: ${{ inputs.target_url }}
           rules_file_name: '.zap/rules.tsv'
@@ -93,7 +93,7 @@ jobs:
 
       - name: Upload ZAP report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-report
           path: zap_reports/
