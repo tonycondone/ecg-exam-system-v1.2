@@ -6,16 +6,15 @@ use App\Enums\UserRole;
 use App\Models\Directorate;
 use App\Models\JobRole;
 use App\Models\Subject;
-use App\Models\Topic;
-use App\Models\TrainingProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
  * Regression tests for the missing authorization on taxonomy CRUD (H1):
- * program/subject/topic/job-role controllers ran with `auth:sanctum` only,
- * so candidates could create, edit and delete curriculum structure.
+ * the subject/job-role controllers ran with `auth:sanctum` only, so
+ * any signed-in account could create, edit and delete the structure. Only IT
+ * admins may change it; admins and superadmins only read it.
  */
 class TaxonomyAuthorizationTest extends TestCase
 {
@@ -30,31 +29,23 @@ class TaxonomyAuthorizationTest extends TestCase
         $this->directorate = Directorate::factory()->create();
     }
 
-    private function candidate(): User
+    private function admin(): User
     {
         return User::factory()->create([
-            'role' => UserRole::Candidate,
+            'role' => UserRole::Admin,
             'directorate_id' => $this->directorate->id,
         ]);
     }
 
-    public function test_candidate_cannot_create_a_training_program(): void
+    private function jobRole(): JobRole
     {
-        $response = $this->actingAs($this->candidate())->postJson('/api/v1/programs', [
-            'directorate_id' => $this->directorate->id,
-            'name' => 'Sneaky programme',
-        ]);
-
-        $response->assertStatus(403);
-        $this->assertDatabaseMissing('training_programs', ['name' => 'Sneaky programme']);
+        return JobRole::factory()->create(['directorate_id' => $this->directorate->id]);
     }
 
-    public function test_candidate_cannot_create_a_subject(): void
+    public function test_admin_cannot_create_a_subject(): void
     {
-        $program = TrainingProgram::factory()->create(['directorate_id' => $this->directorate->id]);
-
-        $response = $this->actingAs($this->candidate())->postJson('/api/v1/subjects', [
-            'training_program_id' => $program->id,
+        $response = $this->actingAs($this->admin())->postJson('/api/v1/subjects', [
+            'job_role_id' => $this->jobRole()->id,
             'name' => 'Sneaky subject',
         ]);
 
@@ -62,27 +53,32 @@ class TaxonomyAuthorizationTest extends TestCase
         $this->assertDatabaseMissing('subjects', ['name' => 'Sneaky subject']);
     }
 
-    public function test_candidate_cannot_update_or_delete_a_topic(): void
+    public function test_admin_cannot_update_or_delete_a_subject(): void
     {
-        $program = TrainingProgram::factory()->create(['directorate_id' => $this->directorate->id]);
-        $subject = Subject::factory()->create(['training_program_id' => $program->id]);
-        $topic = Topic::factory()->create(['subject_id' => $subject->id]);
+        $subject = Subject::factory()->create(['job_role_id' => $this->jobRole()->id]);
+        $admin = $this->admin();
 
-        $candidate = $this->candidate();
+        $this->actingAs($admin)
+            ->putJson("/api/v1/subjects/{$subject->id}", ['name' => 'Hijacked subject'])
+            ->assertStatus(403);
 
-        $update = $this->actingAs($candidate)
-            ->putJson("/api/v1/topics/{$topic->id}", ['name' => 'Hijacked topic']);
-        $update->assertStatus(403);
+        $this->actingAs($admin)->deleteJson("/api/v1/subjects/{$subject->id}")->assertStatus(403);
 
-        $delete = $this->actingAs($candidate)->deleteJson("/api/v1/topics/{$topic->id}");
-        $delete->assertStatus(403);
-
-        $this->assertDatabaseHas('topics', ['id' => $topic->id]);
+        $this->assertDatabaseHas('subjects', ['id' => $subject->id, 'name' => $subject->name]);
     }
 
-    public function test_candidate_cannot_create_a_job_role(): void
+    public function test_programs_topics_and_cohorts_no_longer_exist(): void
     {
-        $response = $this->actingAs($this->candidate())
+        $itAdmin = User::factory()->itAdmin()->create();
+
+        foreach (['programs', 'topics', 'cohorts'] as $removed) {
+            $this->actingAs($itAdmin)->getJson("/api/v1/{$removed}")->assertNotFound();
+        }
+    }
+
+    public function test_admin_cannot_create_a_job_role(): void
+    {
+        $response = $this->actingAs($this->admin())
             ->postJson("/api/v1/directorates/{$this->directorate->id}/roles", ['name' => 'Sneaky role']);
 
         $response->assertStatus(403);
@@ -93,18 +89,71 @@ class TaxonomyAuthorizationTest extends TestCase
     {
         $itAdmin = User::factory()->itAdmin()->create();
 
-        $subject = Subject::factory()
-            ->create(['training_program_id' => TrainingProgram::factory()->create(['directorate_id' => $this->directorate->id])->id]);
+        $subject = Subject::factory()->create(['job_role_id' => $this->jobRole()->id]);
 
         $create = $this->actingAs($itAdmin)->postJson('/api/v1/subjects', [
-            'training_program_id' => $subject->training_program_id,
+            'job_role_id' => $subject->job_role_id,
             'name' => 'Approved subject',
         ]);
-        $create->assertStatus(201);
+        $create->assertStatus(201)->assertJsonPath('data.job_role_id', $subject->job_role_id);
 
         $update = $this->actingAs($itAdmin)
             ->putJson("/api/v1/subjects/{$subject->id}", ['name' => 'Renamed subject']);
         $update->assertOk();
+    }
+
+    public function test_job_role_names_are_unique_within_a_directorate(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+        JobRole::factory()->create(['directorate_id' => $this->directorate->id, 'name' => 'Lineman']);
+
+        $this->actingAs($itAdmin)
+            ->postJson("/api/v1/directorates/{$this->directorate->id}/roles", ['name' => 'Lineman'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['name' => 'Lineman already exists in this directorate.']);
+
+        // Another directorate may have its own Lineman.
+        $other = Directorate::factory()->create();
+        $this->actingAs($itAdmin)
+            ->postJson("/api/v1/directorates/{$other->id}/roles", ['name' => 'Lineman'])
+            ->assertCreated();
+    }
+
+    public function test_subject_names_are_unique_within_a_job_role(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+        $role = $this->jobRole();
+        Subject::factory()->create(['job_role_id' => $role->id, 'name' => 'Safety']);
+
+        $this->actingAs($itAdmin)
+            ->postJson('/api/v1/subjects', ['job_role_id' => $role->id, 'name' => 'Safety'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['name' => 'Safety already exists in this job role.']);
+
+        $this->actingAs($itAdmin)
+            ->postJson('/api/v1/subjects', ['job_role_id' => $this->jobRole()->id, 'name' => 'Safety'])
+            ->assertCreated();
+    }
+
+    public function test_job_roles_and_subjects_with_questions_cannot_be_deleted(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+        $role = $this->jobRole();
+        $subject = Subject::factory()->create(['job_role_id' => $role->id, 'name' => 'Safety']);
+        \App\Models\Question::factory()->create([
+            'directorate_id' => $this->directorate->id,
+            'job_role_id' => $role->id,
+            'subject_id' => $subject->id,
+        ]);
+
+        $this->actingAs($itAdmin)->deleteJson("/api/v1/subjects/{$subject->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('message', "Safety has 1 question in the bank, so it can't be deleted.");
+        $this->actingAs($itAdmin)->deleteJson("/api/v1/directorates/{$this->directorate->id}/roles/{$role->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('subjects', ['id' => $subject->id]);
+        $this->assertDatabaseHas('job_roles', ['id' => $role->id]);
     }
 
     public function test_staff_can_still_read_the_taxonomy(): void
@@ -115,8 +164,6 @@ class TaxonomyAuthorizationTest extends TestCase
         ]);
 
         $this->actingAs($admin)->getJson('/api/v1/subjects')->assertOk();
-        $this->actingAs($admin)->getJson('/api/v1/topics')->assertOk();
-        $this->actingAs($admin)->getJson('/api/v1/programs')->assertOk();
         $this->actingAs($admin)
             ->getJson("/api/v1/directorates/{$this->directorate->id}/roles")
             ->assertOk();

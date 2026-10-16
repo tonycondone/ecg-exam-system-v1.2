@@ -2,17 +2,21 @@ import apiClient from './client';
 import type {
   ApiSuccessResponse,
   Approval,
+  DifficultyLevel,
   GeneratedSet,
   PaginatedResponse,
   Question,
   QuestionFormInput,
+  QuestionOption,
   QuestionStatus,
+  QuestionType,
 } from '@/types';
 
 export interface ListQuestionsParams {
   status?: QuestionStatus;
+  job_role_id?: number;
   subject_id?: number;
-  topic_id?: number;
+  difficulty?: DifficultyLevel;
   search?: string;
   page?: number;
   per_page?: number;
@@ -123,19 +127,122 @@ export async function listApprovalQueue(
   return data;
 }
 
+/** One question as read from an uploaded Word document (nothing saved yet). */
+export interface ImportedQuestion {
+  number: number;
+  question_text: string;
+  question_type: QuestionType;
+  options: QuestionOption[];
+  /** The option key, "true"/"false", or a written model answer; null when none was found. */
+  correct_answer: string | null;
+  marks: number;
+  difficulty: DifficultyLevel;
+  explanation: string | null;
+  /** Empty when the question is ready to send. */
+  errors: string[];
+}
+
+export interface ImportPreview {
+  questions: ImportedQuestion[];
+  summary: { total: number; ready: number; with_problems: number };
+}
+
+export interface ImportPlacement {
+  job_role_id: number;
+  subject_id: number;
+}
+
+/** Read a Word document and show what was understood. Saves nothing. */
+export async function previewQuestionImport(
+  placement: ImportPlacement & { marks: number; difficulty: DifficultyLevel },
+  file: File,
+): Promise<ImportPreview> {
+  const form = new FormData();
+  form.append('job_role_id', String(placement.job_role_id));
+  form.append('subject_id', String(placement.subject_id));
+  form.append('marks', String(placement.marks));
+  form.append('difficulty', placement.difficulty);
+  form.append('file', file);
+  const { data } = await apiClient.post<ApiSuccessResponse<ImportPreview>>('/questions/import/preview', form);
+  return data.data;
+}
+
+/** Save the confirmed questions; each goes straight to Pending review. */
+export async function importQuestions(
+  placement: ImportPlacement & { file_name: string },
+  questions: ImportedQuestion[],
+): Promise<{ created: number; message: string }> {
+  const { data } = await apiClient.post<ApiSuccessResponse<{ created: number }>>('/questions/import', {
+    ...placement,
+    questions: questions.map(({ question_text, question_type, options, correct_answer, marks, difficulty, explanation }) => ({
+      question_text,
+      question_type,
+      options,
+      correct_answer,
+      marks,
+      difficulty,
+      explanation,
+    })),
+  });
+  return { created: data.data.created, message: data.message };
+}
+
+/** Save a downloaded file, using the server's file name when it gives one. */
+async function saveDownload(path: string, fallbackName: string): Promise<void> {
+  const response = await apiClient.get<Blob>(path, { responseType: 'blob' });
+  const disposition = String(response.headers['content-disposition'] ?? '');
+  const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? fallbackName;
+
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+/** The sample Word document, saved to the user's computer. */
+export function downloadImportTemplate(): Promise<void> {
+  return saveDownload('/questions/import/template', 'question-upload-sample.docx');
+}
+
+/** A drawn set as a Word document: the question paper, then the answer key on its own page. */
+export function downloadQuestionSet(id: number): Promise<void> {
+  return saveDownload(`/question-sets/${id}/export`, `question-set-${id}.docx`);
+}
+
+export interface DrawQuestionSetInput {
+  job_role_id: number;
+  /** Optional: only draw from one subject of the job role. */
+  subject_id?: number | null;
+  count: number;
+}
+
 /**
- * Ad-hoc generation of N approved questions for a job role (independent of
- * any exam blueprint). Backend route: POST /question-sets/generate, which
- * expects `{ job_role_id, count }` (see GenerateQuestionSetRequest) - not
- * a blueprint ID.
+ * Superadmins: draw N approved questions at random for a job role in their
+ * directorate. Backend route: POST /question-sets/generate (422 with a
+ * message when the bank holds fewer approved questions than asked for).
  */
-export async function generateQuestionSet(
-  jobRoleId: number,
-  count: number,
-): Promise<GeneratedSet> {
+export async function drawQuestionSet(payload: DrawQuestionSetInput): Promise<GeneratedSet> {
   const { data } = await apiClient.post<ApiSuccessResponse<GeneratedSet>>(
     '/question-sets/generate',
-    { job_role_id: jobRoleId, count },
+    payload,
   );
+  return data.data;
+}
+
+/** Sets drawn in the superadmin's directorate, newest first. */
+export async function listQuestionSets(
+  params: { page?: number; per_page?: number } = {},
+): Promise<PaginatedResponse<GeneratedSet>> {
+  const { data } = await apiClient.get<PaginatedResponse<GeneratedSet>>('/question-sets', { params });
+  return data;
+}
+
+/** One set with its questions and answer key, as drawn. */
+export async function getQuestionSet(id: number): Promise<GeneratedSet> {
+  const { data } = await apiClient.get<ApiSuccessResponse<GeneratedSet>>(`/question-sets/${id}`);
   return data.data;
 }

@@ -7,14 +7,14 @@ export interface PermissionHelpers {
   isSuperadmin: () => boolean;
   isAdmin: () => boolean;
   isItAdmin: () => boolean;
-  isCandidate: () => boolean;
-  /** Only superadmins may approve/reject questions. */
+  /** Only superadmins approve/reject questions. */
   canApprove: () => boolean;
   /** Only it-admin may manage users and directorates. */
   canManageUsers: () => boolean;
-  /** Admins, superadmins, and it-admins may author/manage questions and exams. */
+  /** Admins and superadmins write questions; IT admins never see them. */
   canManageQuestions: () => boolean;
-  canManageExams: () => boolean;
+  /** Only superadmins draw random sets from the bank. */
+  canDrawSets: () => boolean;
 }
 
 /**
@@ -35,10 +35,9 @@ export function usePermissions(): PermissionHelpers {
     isSuperadmin: () => hasRole('superadmin'),
     isAdmin: () => hasRole('admin'),
     isItAdmin: () => hasRole('it-admin'),
-    isCandidate: () => hasRole('candidate'),
     canApprove: () => hasRole('superadmin'),
     canManageUsers: () => hasRole('it-admin'),
-    canManageQuestions: () => hasRole('admin', 'superadmin', 'it-admin'),
-    canManageExams: () => hasRole('admin', 'superadmin', 'it-admin'),
+    canManageQuestions: () => hasRole('admin', 'superadmin'),
+    canDrawSets: () => hasRole('superadmin'),
   };
 }

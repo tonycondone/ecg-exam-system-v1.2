@@ -1,0 +1,123 @@
+# Changes: from secure sign-in to a question bank
+
+A summary of everything changed in this round of work, starting from the
+sign-in screen. The system is now a **question bank** for ECG: people write
+questions for a job role, superadmins approve them, and approved questions are
+drawn into question papers. Exams and candidates have been removed.
+
+How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
+
+## 1. Signing in and account security
+
+| Change | What it does |
+|---|---|
+| Staff ID | Accounts can carry an optional, unique staff ID |
+| Lockout | 3 wrong attempts in a row lock the account, whichever computer or network they come from. The count never resets with time; only an IT admin unlocks it (Users page, or `php artisan user:unlock <email>`) |
+| Password policy | At least 10 characters with upper and lower case letters and a number, and not found in known data breaches (checked against Have I Been Pwned without sending the password) |
+| Timing-safe sign-in | A wrong email takes as long to refuse as a wrong password, so nobody can tell which emails have accounts |
+| Temporary passwords | IT admins create accounts and reset passwords with a temporary password; the person must choose their own before they can do anything else |
+| Forgot password | There is no self-service reset; the page tells people to ask their IT admin |
+| Two-factor sign-in | Required for everyone, using Microsoft Authenticator (or any authenticator app). A correct password only gets you to the code step; no session or token exists until the 6-digit code is verified. Secrets are encrypted, a code can't be used twice, and 3 wrong codes lock the account |
+| Lost phone | IT admins can reset someone's authenticator (Users page, or `php artisan user:reset-2fa <email>`); they link it again at next sign-in |
+| Sign-out everywhere | Deactivating or locking an account ends it immediately. Resetting a password or authenticator signs the person out on every device; replacing a temporary password keeps the current device and signs out the others. Works with database or Redis sessions |
+| Rate limits | The whole API is throttled, with tighter limits on the password and code steps |
+
+## 2. Look and feel
+
+- The ECG design from the reference design (Poppins, ECG blue, white panels on a
+  pale blue-grey page) across sign-in, two-factor, password change and the whole
+  app.
+- New sign-in screens: password, authenticator setup with a QR code, and a
+  6-digit code entry that accepts paste.
+- **IT admin console**: dashboard (sign-ins chart, account totals, setup
+  progress, recent activity, locked accounts), Users, Directorates, Job roles,
+  Activity log, Sign-in history, Account settings, and a dark mode.
+
+## 3. Organisation structure
+
+- **Directorate → Job role → Subject → Question.** Training programs, topics and
+  cohorts were removed.
+- **Directorates page** is a list: one row per directorate with people, its
+  superadmin (red when there is none), and its job roles in a compact dropdown.
+  Add or edit a directorate on its own page.
+- **Job roles page** is a list: one row per job role with its directorate,
+  question count, and subjects in a dropdown. Add or edit job roles and add
+  subjects on their own pages, with the directorate and job role pre-selected.
+- Names are unique where it matters (a job role within its directorate, a
+  subject within its job role), and anything that still has questions can't be
+  deleted.
+
+## 4. Roles
+
+Three roles. Candidates were turned into deactivated admins.
+
+| | IT admin | Admin | Superadmin |
+|---|---|---|---|
+| Accounts, directorates, job roles, subjects | ✓ | | |
+| Write questions (any job role in their directorate) | | ✓ | ✓ |
+| See questions | never | only their own | all in their directorate |
+| Approve or reject, archive or restore | | | ✓ |
+| Question bank, question sets | | | ✓ |
+
+## 5. Questions
+
+- **Dashboard** for admins and superadmins: five stage cards (Draft, Pending
+  review, Approved, Rejected, Archived) in the console style, with the list for
+  the chosen stage underneath. The stage needing attention turns red.
+- **Approving**: superadmins approve or reject pending questions from an Actions
+  dropdown on the dashboard and the Approvals page, or from buttons on the
+  question itself. Rejecting asks for a reason the author sees.
+- **Archive and restore** are on the question's own page.
+- **Bulk upload from Word**: upload a `.docx` of numbered questions with options
+  and answers ("Answer: B", the option's text, or a `*` on the right option).
+  The system works out each question's type and answer and shows a preview; ready
+  questions go straight to Pending review, ones it couldn't read are listed with
+  the reason. Word's automatic numbering works. A sample document can be
+  downloaded from the page.
+
+## 6. Question sets (superadmins)
+
+- Draw a random set of approved questions for a job role, optionally one
+  subject. A set keeps the questions exactly as they were when drawn.
+- **Download Word document**: the question paper (name and staff ID line, marks
+  per question, options, writing lines) with the answer key on its own page.
+
+## 7. Speed and growth
+
+- **Organisation cache**: the directorate/job role/subject tree is cached (Redis
+  in production) and rebuilt immediately whenever anything it shows changes.
+- **Database indexes** shaped like the busiest queries: a person's questions, a
+  directorate's questions and approval queue, question-set draws, the activity
+  log, sign-in history and "last signed in".
+- **Pagination everywhere**: every list pages its rows, with as many rows per
+  page as fit on the screen. The server caps a page at 100 rows (500 for the
+  dropdown lists).
+- **Sessions ready for Redis** in production (see the deployment guide).
+
+## 8. Database migrations in this round
+
+| Migration | Change |
+|---|---|
+| `000023` | Staff ID on users |
+| `000024` | Lockout counters |
+| `000025` | Must-change-password flag |
+| `000026` | Two-factor secret and replay protection |
+| `000027` | Directorate → Job role → Subject; removes programs, topics, cohorts |
+| `000028` | **Removes exams, blueprints and attempts; converts candidates. Not reversible: back up first** |
+| `000029` | Query indexes |
+| `000030` | Session version (sign-out after resets) |
+
+## 9. Checks
+
+- Backend: 156 feature tests. Frontend: 50 tests, lint and type checks clean.
+- `backend/examples/` has small demo scripts (index speed demo, test question
+  generator, sample set export); `test-files/` has sample Word documents.
+
+## 10. Known follow-ups
+
+- `npm run build` needs `npm install --save-dev @types/node` once (the dev
+  server isn't affected).
+- A superadmin can currently approve their own question.
+- The README's architecture notes still describe the old exam features.

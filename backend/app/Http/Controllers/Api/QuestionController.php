@@ -10,7 +10,10 @@ use App\Http\Requests\StoreQuestionRequest;
 use App\Http\Requests\UpdateQuestionRequest;
 use App\Http\Resources\QuestionResource;
 use App\Models\Question;
+use App\Models\User;
+use App\Services\AuditLogService;
 use App\Services\QuestionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -20,26 +23,29 @@ class QuestionController extends Controller
     public function __construct(private QuestionService $questions) {}
 
     /**
-     * List questions. Non it-admin users are always scoped to their own
-     * directorate - the `directorate_id` query param can only narrow
-     * further, never widen, access. it-admin has no directorate_id and
-     * may legitimately pass the filter to inspect any directorate.
+     * What a user may list: an admin only the questions they wrote; a
+     * superadmin every question in their directorate. (IT admins never get
+     * here - QuestionPolicy::viewAny refuses them.)
      */
+    private function scopeToUser(Builder $query, User $user): void
+    {
+        $user->role === UserRole::Superadmin
+            ? $query->where('directorate_id', $user->directorate_id)
+            : $query->where('created_by', $user->id);
+    }
+
+    /** List questions visible to the user (see scopeToUser), with filters. */
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Question::class);
 
         $user = $request->user();
         $query = Question::query()
-            // subject/topic/creator back the SPA list columns (subject name,
-            // author name); currentVersion backs the question text.
-            ->with(['subject', 'topic', 'creator', 'currentVersion']);
+            // jobRole/subject/creator back the SPA list columns; currentVersion
+            // backs the question text.
+            ->with(['jobRole', 'subject', 'creator', 'currentVersion']);
 
-        if ($user->role !== UserRole::ItAdmin) {
-            $query->where('directorate_id', $user->directorate_id);
-        } elseif ($directorateId = $request->query('directorate_id')) {
-            $query->where('directorate_id', $directorateId);
-        }
+        $this->scopeToUser($query, $user);
 
         if ($status = $request->query('status')) {
             $query->where('status', $status);
@@ -49,8 +55,8 @@ class QuestionController extends Controller
             $query->where('subject_id', $subjectId);
         }
 
-        if ($topicId = $request->query('topic_id')) {
-            $query->where('topic_id', $topicId);
+        if ($jobRoleId = $request->query('job_role_id')) {
+            $query->where('job_role_id', $jobRoleId);
         }
 
         if ($search = $request->query('search')) {
@@ -63,7 +69,10 @@ class QuestionController extends Controller
             $query->whereHas('currentVersion', fn ($q) => $q->where('difficulty', $difficulty));
         }
 
-        $questions = $query->paginate($request->integer('per_page', 15));
+        // Newest first. With the author/directorate + status filter above this
+        // reads straight off questions_author_status_updated_index or
+        // questions_directorate_status_updated_index, already in order.
+        $questions = $query->latest('updated_at')->latest('id')->paginate($this->perPage($request));
 
         return $this->success(QuestionResource::collection($questions));
     }
@@ -121,11 +130,7 @@ class QuestionController extends Controller
         $user = $request->user();
         $query = Question::query();
 
-        if ($user->role !== UserRole::ItAdmin) {
-            $query->where('directorate_id', $user->directorate_id);
-        } elseif ($directorateId = $request->query('directorate_id')) {
-            $query->where('directorate_id', $directorateId);
-        }
+        $this->scopeToUser($query, $user);
 
         $counts = [
             'draft' => (clone $query)->where('status', QuestionStatus::Draft)->count(),
@@ -174,17 +179,18 @@ class QuestionController extends Controller
     public function approvalQueue(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Question::class);
+        abort_unless($request->user()->role === UserRole::Superadmin, 403, 'Only superadmins review questions.');
 
         $user = $request->user();
         $query = Question::query()
-            ->with(['subject', 'topic', 'creator', 'currentVersion'])
+            ->with(['jobRole', 'subject', 'creator', 'currentVersion'])
             ->where('status', QuestionStatus::Pending);
 
-        if ($user->role !== UserRole::ItAdmin) {
-            $query->where('directorate_id', $user->directorate_id);
-        }
+        $this->scopeToUser($query, $user);
 
-        $questions = $query->paginate($request->integer('per_page', 15));
+        // Longest-waiting first, so reviews happen in the order questions were
+        // sent. Reads questions_directorate_status_updated_index from the start.
+        $questions = $query->oldest('updated_at')->oldest('id')->paginate($this->perPage($request));
 
         return $this->success(QuestionResource::collection($questions));
     }
@@ -193,14 +199,14 @@ class QuestionController extends Controller
     {
         $question = $this->questions->create($request->validated(), $request->user());
 
-        return $this->success(new QuestionResource($question), 'Question created.', 201);
+        return $this->success(new QuestionResource($question->load(['jobRole', 'subject'])), 'Question created.', 201);
     }
 
     public function show(Question $question): JsonResponse
     {
         $this->authorize('view', $question);
 
-        return $this->success(new QuestionResource($question->load('currentVersion')));
+        return $this->success(new QuestionResource($question->load(['currentVersion', 'jobRole', 'subject', 'creator'])));
     }
 
     public function update(UpdateQuestionRequest $request, Question $question): JsonResponse

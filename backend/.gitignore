@@ -28,3 +28,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Backups of env files hold real secrets (passwords, keys)
+.env*.bak

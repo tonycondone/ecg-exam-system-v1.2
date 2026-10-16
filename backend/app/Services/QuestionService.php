@@ -23,9 +23,7 @@ class QuestionService
             $question = Question::create([
                 'directorate_id' => $data['directorate_id'],
                 'job_role_id' => $data['job_role_id'],
-                'training_program_id' => $data['training_program_id'],
                 'subject_id' => $data['subject_id'],
-                'topic_id' => $data['topic_id'],
                 'created_by' => $author->id,
                 'status' => QuestionStatus::Draft,
             ]);
@@ -157,8 +155,8 @@ class QuestionService
 
     /**
      * Admin pipeline control: archive a question so it leaves the active
-     * pool (blueprint generation and ad-hoc sets query `status = approved`,
-     * so archiving also immediately removes it from future生成的 exams).
+     * pool (random question sets only draw `status = approved`, so archiving
+     * immediately keeps it out of future sets).
      * The prior status is remembered so `restore()` can put it back.
      */
     public function archive(Question $question, User $archiver): Question

@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listDirectorates } from '@/api/users';
 import { createDepartment, deleteDepartment, listDepartments, updateDepartment } from '@/api/departments';
 import type { DepartmentFormInput } from '@/api/departments';
 import { PageHeader } from '@/components/PageHeader';
+import { Pager } from '@/components/Pager';
+import { usePagination } from '@/hooks/usePagination';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Button } from '@/components/Button';
@@ -34,9 +36,11 @@ export function DepartmentPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<Department | null>(null);
 
+  const { listRef, page, setPage, pageSize } = usePagination({ rowHeight: 56 });
   const { data, isLoading } = useQuery({
-    queryKey: ['departments'],
-    queryFn: () => listDepartments({ per_page: 50 }),
+    queryKey: ['departments', page, pageSize],
+    queryFn: () => listDepartments({ page, per_page: pageSize }),
+    placeholderData: keepPreviousData,
   });
 
   const { data: directorates } = useQuery({
@@ -167,12 +171,15 @@ export function DepartmentPage() {
         actions={<Button onClick={startCreate}>New department</Button>}
       />
 
-      <Table
-        columns={columns}
-        data={data?.data ?? []}
-        rowKey={(row) => row.id}
-        isLoading={isLoading}
-      />
+      <div ref={listRef}>
+        <Table
+          columns={columns}
+          data={data?.data ?? []}
+          rowKey={(row) => row.id}
+          isLoading={isLoading}
+        />
+        <Pager page={page} pageSize={pageSize} total={data?.meta.total ?? 0} onPage={setPage} noun="departments" />
+      </div>
 
       <Modal
         isOpen={isModalOpen}

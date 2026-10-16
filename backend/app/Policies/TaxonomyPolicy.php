@@ -7,16 +7,16 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Shared policy for the organisational taxonomy models (training programs,
- * subjects, topics, job roles).
+ * Shared policy for the organisational taxonomy models (job roles and the
+ * subjects under them).
  *
  * These controllers previously ran with `auth:sanctum` only - no authorize()
- * call at all - so any authenticated account, candidates included, could
+ * call at all - so any authenticated account could
  * create, edit and delete curriculum structure. Read access stays open to
  * every authenticated user (mirroring DirectoratePolicy), while mutation is
  * limited to the roles the README grants for organisational structure.
  *
- * @phpstan-type Entity is any of TrainingProgram|Subject|Topic|JobRole
+ * @phpstan-type Entity is any of Subject|JobRole
  */
 class TaxonomyPolicy
 {

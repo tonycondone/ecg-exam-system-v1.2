@@ -7,8 +7,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Staff/reviewer-facing question shape (admin-only endpoints: QuestionPolicy
- * gates viewAny/view to admin, superadmin, it-admin - candidates never reach
- * this resource, so the version's correct_answer/explanation may be exposed).
+ * lets authors see their own questions and superadmins their directorate's;
+ * IT admins never reach this resource, so correct_answer/explanation may be exposed).
  *
  * The version fields are flattened onto the question so the SPA's tables and
  * editor can read `question.question_text`, `question.marks`, etc. without
@@ -25,9 +25,7 @@ class QuestionResource extends JsonResource
             'id' => $this->id,
             'directorate_id' => $this->directorate_id,
             'job_role_id' => $this->job_role_id,
-            'training_program_id' => $this->training_program_id,
             'subject_id' => $this->subject_id,
-            'topic_id' => $this->topic_id,
             'created_by' => $this->created_by,
             'status' => $this->status->value,
 
@@ -46,9 +44,9 @@ class QuestionResource extends JsonResource
                 'id' => $this->subject->id,
                 'name' => $this->subject->name,
             ]),
-            'topic' => $this->whenLoaded('topic', fn () => $this->topic === null ? null : [
-                'id' => $this->topic->id,
-                'name' => $this->topic->name,
+            'job_role' => $this->whenLoaded('jobRole', fn () => $this->jobRole === null ? null : [
+                'id' => $this->jobRole->id,
+                'name' => $this->jobRole->name,
             ]),
             // The SPA approval queue renders `author.name`; `created_by` alone
             // would force N+1 name lookups client-side.

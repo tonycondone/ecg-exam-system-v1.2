@@ -47,6 +47,11 @@ return [
 
     'login_throttle_per_minute' => (int) env('LOGIN_THROTTLE', 5),
 
+    // Consecutive failed logins (from any IP, with no time-based reset)
+    // before an account is locked. A successful login resets the count;
+    // a locked account stays locked until an it-admin unlocks it.
+    'login_max_attempts' => (int) env('LOGIN_MAX_ATTEMPTS', 3),
+
     /*
     |--------------------------------------------------------------------------
     | Trusted proxies

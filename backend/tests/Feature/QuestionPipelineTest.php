@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The admin-controlled question-bank pipeline: stage overview endpoint and
+ * The superadmin-controlled question-bank pipeline: stage overview and
  * the archive/restore lifecycle transitions.
  */
 class QuestionPipelineTest extends TestCase
@@ -84,16 +84,16 @@ class QuestionPipelineTest extends TestCase
             ->assertJsonPath('data.total', 1);
     }
 
-    public function test_candidates_cannot_access_the_pipeline(): void
+    public function test_it_admins_cannot_access_the_pipeline(): void
     {
-        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
+        $itAdmin = User::factory()->itAdmin()->create();
 
-        $this->actingAs($candidate)
+        $this->actingAs($itAdmin)
             ->getJson('/api/v1/questions/pipeline')
             ->assertStatus(403);
     }
 
-    public function test_admin_can_archive_an_approved_question(): void
+    public function test_superadmin_can_archive_an_approved_question(): void
     {
         $question = $this->createQuestion('approved');
 
@@ -169,12 +169,11 @@ class QuestionPipelineTest extends TestCase
             ->assertJsonPath('data.status', QuestionStatus::Rejected->value);
     }
 
-    public function test_candidate_cannot_archive(): void
+    public function test_admins_cannot_archive_even_their_own_question(): void
     {
         $question = $this->createQuestion('approved');
-        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
 
-        $this->actingAs($candidate)
+        $this->actingAs($this->author)
             ->postJson("/api/v1/questions/{$question->id}/archive")
             ->assertStatus(403);
     }

@@ -4,13 +4,17 @@ export default {
   theme: {
     extend: {
       colors: {
+        // ECG blue, matching the console tokens in src/ecg-theme.css (.app --blue).
         brand: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
+          50: '#eef3fc',
+          100: '#e2ebfb',
+          500: '#2f6fe4',
+          600: '#0d4fc4',
+          700: '#0a3f9d',
         },
+      },
+      fontFamily: {
+        sans: ['Poppins', 'system-ui', 'sans-serif'],
       },
     },
   },

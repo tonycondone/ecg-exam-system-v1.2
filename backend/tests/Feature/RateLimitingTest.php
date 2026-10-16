@@ -23,7 +23,7 @@ class RateLimitingTest extends TestCase
     {
         config(['app.api_throttle_per_minute' => 3]);
 
-        $user = User::factory()->create(['role' => UserRole::Candidate]);
+        $user = User::factory()->create(['role' => UserRole::Admin]);
 
         foreach (range(1, 3) as $i) {
             $this->actingAs($user)->getJson('/api/v1/me')->assertOk();
@@ -36,7 +36,9 @@ class RateLimitingTest extends TestCase
 
     public function test_login_attempts_are_rate_limited_per_email(): void
     {
-        config(['app.login_throttle_per_minute' => 3]);
+        // Lift the account lockout out of the way so this exercises the
+        // per-minute throttle on its own (lockout: AccountLockoutTest).
+        config(['app.login_throttle_per_minute' => 3, 'app.login_max_attempts' => 100]);
 
         $user = User::factory()->create(['password' => 'secret-password']);
 
@@ -64,12 +66,9 @@ class RateLimitingTest extends TestCase
             'status' => 'active',
         ]);
 
-        $response = $this->withHeaders([
+        $response = $this->signInWithTwoFactor($user->email, 'secret-password', [
             'X-Forwarded-For' => '203.0.113.77',
             'X-Real-IP' => '203.0.113.78',
-        ])->postJson('/api/v1/login', [
-            'email' => $user->email,
-            'password' => 'secret-password',
         ]);
 
         $response->assertOk();

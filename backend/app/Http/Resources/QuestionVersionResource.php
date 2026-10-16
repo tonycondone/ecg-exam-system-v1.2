@@ -16,9 +16,8 @@ class QuestionVersionResource extends JsonResource
             'question_text' => $this->question_text,
             'question_type' => $this->question_type->value,
             'options' => $this->options,
-            // Correct answer is only exposed to admins/reviewers; the
-            // controller is responsible for not loading this resource at
-            // all on candidate-facing exam endpoints.
+            // Only authors and reviewers ever reach this resource (see
+            // QuestionPolicy), so the answer key is included.
             'correct_answer' => $this->correct_answer,
             'marks' => $this->marks,
             'difficulty' => $this->difficulty->value,

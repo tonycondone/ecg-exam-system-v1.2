@@ -18,7 +18,7 @@ class DepartmentController extends Controller
         return $this->success(
             Department::query()
                 ->with('directorate')
-                ->paginate($request->integer('per_page', 15)),
+                ->paginate($this->perPage($request)),
         );
     }
 

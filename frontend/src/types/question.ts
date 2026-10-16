@@ -3,11 +3,8 @@ import type { User } from './user';
 /**
  * Question bank domain types, used by admin/reviewer-facing pages.
  *
- * IMPORTANT: `Question` / `QuestionVersion` below include `correct_answer`
- * and `explanation`. These are ADMIN-ONLY shapes. The backend never sends
- * these fields to candidates during an exam attempt - see
- * `src/types/exam-taking.ts` for the narrower candidate-safe type used by
- * ExamTakingPage.
+ * `Question` / `QuestionVersion` include `correct_answer` and `explanation`:
+ * only a question's author and their directorate's superadmins can load them.
  */
 
 export type QuestionType = 'mcq' | 'true_false' | 'essay';
@@ -18,18 +15,11 @@ export type QuestionStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'ar
 
 export type DifficultyLevel = 'easy' | 'medium' | 'hard';
 
+/** A subject area within one job role: Directorate -> Job role -> Subject -> Question. */
 export interface Subject {
   id: number;
   name: string;
-  directorate_id: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Topic {
-  id: number;
-  name: string;
-  subject_id: number;
+  job_role_id: number;
   created_at: string;
   updated_at: string;
 }
@@ -58,11 +48,9 @@ export interface Question {
   id: number;
   directorate_id: number;
   job_role_id: number;
-  training_program_id: number;
+  job_role?: { id: number; name: string } | null;
   subject_id: number;
-  subject?: Subject | null;
-  topic_id: number;
-  topic?: Topic | null;
+  subject?: Pick<Subject, 'id' | 'name'> | null;
   created_by: number;
   author?: User | null;
   status: QuestionStatus;
@@ -94,12 +82,34 @@ export interface Approval {
   created_at: string;
 }
 
+/** One question in a drawn set, frozen at the version that was current when drawn. */
+export interface GeneratedSetQuestion {
+  question_id: number;
+  question_version_id: number;
+  position: number;
+  subject: string | null;
+  question_text: string;
+  question_type: QuestionType;
+  options: QuestionOption[] | null;
+  correct_answer: string | null;
+  explanation: string | null;
+  marks: number;
+  difficulty: DifficultyLevel;
+}
+
+/** A random set of approved questions drawn by a superadmin (GeneratedSetResource). */
 export interface GeneratedSet {
   id: number;
-  name: string;
-  blueprint_id: number;
-  question_ids: number[];
+  directorate_id: number;
+  job_role_id: number;
+  job_role?: { id: number; name: string } | null;
+  generated_by: number;
+  generator?: { id: number; name: string } | null;
+  question_count: number;
+  generated_at: string;
   created_at: string;
+  /** Only on a single set (show / generate), not on the list. */
+  questions?: GeneratedSetQuestion[];
 }
 
 export type QuestionWithVersion = Question & { current_version: QuestionVersion };
@@ -107,9 +117,7 @@ export type QuestionWithVersion = Question & { current_version: QuestionVersion 
 export interface QuestionFormInput {
   directorate_id: number;
   job_role_id: number;
-  training_program_id: number;
   subject_id: number;
-  topic_id: number;
   question_text: string;
   question_type: QuestionType;
   options: QuestionOption[];

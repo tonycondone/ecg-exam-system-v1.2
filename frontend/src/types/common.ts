@@ -43,4 +43,6 @@ export interface PaginatedResponse<T> {
 export interface ApiError extends Error {
   status?: number;
   errors?: Record<string, string[]>;
+  /** Sent with a wrong 2FA code: tries left before the account locks. */
+  attemptsLeft?: number;
 }

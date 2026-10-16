@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\JobRole;
 use App\Models\Subject;
-use App\Models\TrainingProgram;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -16,7 +16,7 @@ class SubjectFactory extends Factory
     public function definition(): array
     {
         return [
-            'training_program_id' => TrainingProgram::factory(),
+            'job_role_id' => JobRole::factory(),
             'name' => fake()->words(2, true),
             'description' => fake()->sentence(),
             'status' => 'active',

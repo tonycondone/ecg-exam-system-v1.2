@@ -12,12 +12,12 @@ class UserManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_candidate_cannot_escalate_their_own_role(): void
+    public function test_member_cannot_escalate_their_own_role(): void
     {
-        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
+        $member = User::factory()->create(['role' => UserRole::Admin]);
 
-        $response = $this->actingAs($candidate)
-            ->putJson("/api/v1/users/{$candidate->id}", ['role' => 'superadmin']);
+        $response = $this->actingAs($member)
+            ->putJson("/api/v1/users/{$member->id}", ['role' => 'superadmin']);
 
         // Rejected by validation (role is prohibited for non it-admins) and,
         // critically, the role must not have changed in the database.
@@ -26,21 +26,21 @@ class UserManagementTest extends TestCase
             ->assertJsonValidationErrors(['role']);
 
         $this->assertDatabaseHas('users', [
-            'id' => $candidate->id,
-            'role' => UserRole::Candidate->value,
+            'id' => $member->id,
+            'role' => UserRole::Admin->value,
         ]);
     }
 
-    public function test_candidate_cannot_change_their_own_directorate_or_status(): void
+    public function test_member_cannot_change_their_own_directorate_or_status(): void
     {
         $otherDirectorate = Directorate::factory()->create();
-        $candidate = User::factory()->create([
-            'role' => UserRole::Candidate,
+        $member = User::factory()->create([
+            'role' => UserRole::Admin,
             'directorate_id' => null,
             'status' => 'active',
         ]);
 
-        $response = $this->actingAs($candidate)->putJson("/api/v1/users/{$candidate->id}", [
+        $response = $this->actingAs($member)->putJson("/api/v1/users/{$member->id}", [
             'directorate_id' => $otherDirectorate->id,
             'status' => 'inactive',
         ]);
@@ -48,16 +48,16 @@ class UserManagementTest extends TestCase
         $response->assertStatus(422)->assertJsonValidationErrors(['directorate_id', 'status']);
 
         $this->assertDatabaseHas('users', [
-            'id' => $candidate->id,
+            'id' => $member->id,
             'directorate_id' => null,
             'status' => 'active',
         ]);
     }
 
-    public function test_candidate_cannot_change_role_of_another_user(): void
+    public function test_member_cannot_change_role_of_another_user(): void
     {
-        $victim = User::factory()->create(['role' => UserRole::Candidate]);
-        $attacker = User::factory()->create(['role' => UserRole::Candidate]);
+        $victim = User::factory()->create(['role' => UserRole::Admin]);
+        $attacker = User::factory()->create(['role' => UserRole::Admin]);
 
         $response = $this->actingAs($attacker)
             ->putJson("/api/v1/users/{$victim->id}", ['role' => 'it-admin']);
@@ -68,14 +68,14 @@ class UserManagementTest extends TestCase
 
         $this->assertDatabaseHas('users', [
             'id' => $victim->id,
-            'role' => UserRole::Candidate->value,
+            'role' => UserRole::Admin->value,
         ]);
     }
 
     public function test_it_admin_can_change_a_users_role(): void
     {
         $itAdmin = User::factory()->itAdmin()->create();
-        $target = User::factory()->create(['role' => UserRole::Candidate]);
+        $target = User::factory()->create(['role' => UserRole::Admin]);
 
         $response = $this->actingAs($itAdmin)
             ->putJson("/api/v1/users/{$target->id}", ['role' => 'superadmin']);
@@ -91,7 +91,7 @@ class UserManagementTest extends TestCase
     public function test_user_can_still_update_their_own_profile_details(): void
     {
         $user = User::factory()->create([
-            'role' => UserRole::Candidate,
+            'role' => UserRole::Admin,
             'name' => 'Old Name',
         ]);
 
@@ -107,5 +107,74 @@ class UserManagementTest extends TestCase
             'name' => 'New Name',
             'email' => 'new-profile@ecg-exam.local',
         ]);
+    }
+
+    public function test_it_admin_can_create_a_user_with_a_staff_id(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+
+        $response = $this->actingAs($itAdmin)->postJson('/api/v1/users', [
+            'name' => 'Ama Mensah',
+            'email' => 'ama.mensah@ecg-exam.local',
+            'staff_id' => 'ECG-10001',
+            'password' => 'SecretPassword1',
+            'role' => 'admin',
+            'directorate_id' => \App\Models\Directorate::factory()->create()->id,
+        ]);
+
+        $response->assertCreated()->assertJsonPath('data.staff_id', 'ECG-10001');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'ama.mensah@ecg-exam.local',
+            'staff_id' => 'ECG-10001',
+        ]);
+    }
+
+    public function test_staff_id_must_be_unique(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+        User::factory()->create(['staff_id' => 'ECG-10001']);
+
+        $response = $this->actingAs($itAdmin)->postJson('/api/v1/users', [
+            'name' => 'Duplicate Staff',
+            'email' => 'duplicate@ecg-exam.local',
+            'staff_id' => 'ECG-10001',
+            'password' => 'SecretPassword1',
+            'role' => 'admin',
+            'directorate_id' => \App\Models\Directorate::factory()->create()->id,
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors(['staff_id']);
+    }
+
+    public function test_member_cannot_change_their_own_staff_id(): void
+    {
+        $member = User::factory()->create([
+            'role' => UserRole::Admin,
+            'staff_id' => 'ECG-20002',
+        ]);
+
+        $response = $this->actingAs($member)->putJson("/api/v1/users/{$member->id}", [
+            'staff_id' => 'ECG-99999',
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors(['staff_id']);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $member->id,
+            'staff_id' => 'ECG-20002',
+        ]);
+    }
+
+    public function test_users_can_be_searched_by_staff_id(): void
+    {
+        $itAdmin = User::factory()->itAdmin()->create();
+        User::factory()->create(['name' => 'Kwame Boateng', 'staff_id' => 'ECG-55555']);
+        User::factory()->create(['name' => 'Someone Else', 'staff_id' => 'ECG-11111']);
+
+        $response = $this->actingAs($itAdmin)->getJson('/api/v1/users?search=55555');
+
+        $response->assertOk()->assertJsonPath('data.0.name', 'Kwame Boateng');
+        $this->assertCount(1, $response->json('data'));
     }
 }

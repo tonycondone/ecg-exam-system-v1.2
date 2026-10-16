@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useQuestionsList, useSubmitQuestionForReview } from '@/features/questions/useQuestions';
 import { QuestionStatusBadge } from '@/features/questions/statusBadge';
 import { PageHeader } from '@/components/PageHeader';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Button } from '@/components/Button';
+import { Pager } from '@/components/Pager';
+import { usePagination } from '@/hooks/usePagination';
 import { formatDate } from '@/utils/formatDate';
 
 import { truncateText } from '@/utils/ui';
@@ -20,10 +24,19 @@ const TABS: { key: QuestionStatus | 'all'; label: string }[] = [
 ];
 
 export function QuestionsListPage() {
-  const [activeTab, setActiveTab] = useState<QuestionStatus | 'all'>('all');
-  const { data, isLoading } = useQuestionsList(
-    activeTab === 'all' ? {} : { status: activeTab },
+  const { user } = useAuth();
+  const permissions = usePermissions();
+  const [params] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<QuestionStatus | 'all'>(() =>
+    TABS.find((tab) => tab.key === params.get('status'))?.key ?? 'all',
   );
+  // Rows have a Submit button, so they're a little taller than plain rows.
+  const { listRef, page, setPage, pageSize } = usePagination({ rowHeight: 62, resetOn: [activeTab] });
+  const { data, isLoading } = useQuestionsList({
+    ...(activeTab === 'all' ? {} : { status: activeTab }),
+    page,
+    per_page: pageSize,
+  });
   const submitForReview = useSubmitQuestionForReview();
 
   const columns: TableColumn<Question>[] = [
@@ -36,6 +49,11 @@ export function QuestionsListPage() {
         </Link>
       ),
     },
+    { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? '—' },
+    { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? '—' },
+    ...(permissions.isSuperadmin()
+      ? [{ key: 'author', header: 'Written by', render: (row: Question) => row.author?.name ?? '—' }]
+      : []),
     { key: 'question_type', header: 'Type', render: (row) => row.question_type ?? '—' },
     { key: 'difficulty', header: 'Difficulty', render: (row) => row.difficulty ?? '—' },
     { key: 'marks', header: 'Marks', render: (row) => row.marks ?? 0 },
@@ -49,7 +67,8 @@ export function QuestionsListPage() {
       key: 'actions',
       header: 'Actions',
       render: (row) =>
-        row.status === 'draft' ? (
+        // Only the author sends their own draft for review.
+        row.status === 'draft' && row.created_by === user?.id ? (
           <Button
             variant="secondary"
             isLoading={submitForReview.isPending && submitForReview.variables === row.id}
@@ -64,11 +83,16 @@ export function QuestionsListPage() {
   return (
     <div>
       <PageHeader
-        title="Questions"
+        title={permissions.isAdmin() ? 'My questions' : 'Questions'}
         actions={
-          <Link to="/questions/new">
-            <Button>New question</Button>
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/questions/import">
+              <Button variant="secondary">Upload questions</Button>
+            </Link>
+            <Link to="/questions/new">
+              <Button>New question</Button>
+            </Link>
+          </div>
         }
       />
 
@@ -89,13 +113,16 @@ export function QuestionsListPage() {
         ))}
       </div>
 
-      <Table
-        columns={columns}
-        data={data?.data ?? []}
-        rowKey={(row) => row.id}
-        isLoading={isLoading}
-        emptyMessage="No questions found for this filter."
-      />
+      <div ref={listRef}>
+        <Table
+          columns={columns}
+          data={data?.data ?? []}
+          rowKey={(row) => row.id}
+          isLoading={isLoading}
+          emptyMessage="No questions found for this filter."
+        />
+        <Pager page={page} pageSize={pageSize} total={data?.meta.total ?? 0} onPage={setPage} noun="questions" />
+      </div>
     </div>
   );
 }

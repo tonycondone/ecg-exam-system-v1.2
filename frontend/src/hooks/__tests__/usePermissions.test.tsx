@@ -11,11 +11,14 @@ function buildUser(role: UserRole): User {
     id: 1,
     name: 'Test User',
     email: 'test@ecg.test',
+    staff_id: null,
     role,
     status: 'active',
-    directorate_id: 1,
-    job_role_id: 1,
-    training_program_id: 1,
+    locked_at: null,
+    failed_login_attempts: 0,
+    must_change_password: false,
+    two_factor_enabled: true,
+    directorate_id: role === 'it-admin' ? null : 1,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
   };
@@ -26,8 +29,10 @@ function wrapperFor(role: UserRole | null) {
     user: role ? buildUser(role) : null,
     isAuthenticated: role !== null,
     isLoading: false,
-    login: async () => buildUser('candidate'),
+    login: async () => ({ user: buildUser('admin') }),
+    verifyTwoFactor: async () => buildUser('admin'),
     logout: async () => undefined,
+    changePassword: async () => buildUser('admin'),
   };
 
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -35,52 +40,44 @@ function wrapperFor(role: UserRole | null) {
   };
 }
 
+const permissionsFor = (role: UserRole | null) =>
+  renderHook(() => usePermissions(), { wrapper: wrapperFor(role) }).result.current;
+
 describe('usePermissions', () => {
-  it('grants approval rights to superadmin only, question mgmt to admin/superadmin/it-admin', () => {
-    for (const role of ['admin', 'superadmin', 'it-admin'] as UserRole[]) {
-      const { result } = renderHook(() => usePermissions(), { wrapper: wrapperFor(role) });
-      expect(result.current.canManageQuestions()).toBe(true);
-    }
-
-    const { result: superadminResult } = renderHook(() => usePermissions(), {
-      wrapper: wrapperFor('superadmin'),
-    });
-    expect(superadminResult.current.canApprove()).toBe(true);
-
-    for (const role of ['admin', 'it-admin'] as UserRole[]) {
-      const { result } = renderHook(() => usePermissions(), { wrapper: wrapperFor(role) });
-      expect(result.current.canApprove()).toBe(false);
-    }
+  it('lets admins and superadmins write questions, never IT admins', () => {
+    expect(permissionsFor('admin').canManageQuestions()).toBe(true);
+    expect(permissionsFor('superadmin').canManageQuestions()).toBe(true);
+    expect(permissionsFor('it-admin').canManageQuestions()).toBe(false);
   });
 
-  it('denies approval and question management rights to candidates', () => {
-    const { result } = renderHook(() => usePermissions(), { wrapper: wrapperFor('candidate') });
-    expect(result.current.canApprove()).toBe(false);
-    expect(result.current.canManageQuestions()).toBe(false);
-    expect(result.current.isCandidate()).toBe(true);
+  it('gives approvals and question sets to superadmins only', () => {
+    const superadmin = permissionsFor('superadmin');
+    expect(superadmin.canApprove()).toBe(true);
+    expect(superadmin.canDrawSets()).toBe(true);
+
+    for (const role of ['admin', 'it-admin'] as UserRole[]) {
+      expect(permissionsFor(role).canApprove()).toBe(false);
+      expect(permissionsFor(role).canDrawSets()).toBe(false);
+    }
   });
 
   it('restricts user management to it-admin only', () => {
-    const itAdmin = renderHook(() => usePermissions(), { wrapper: wrapperFor('it-admin') });
-    expect(itAdmin.result.current.canManageUsers()).toBe(true);
-
-    for (const role of ['admin', 'superadmin', 'candidate'] as UserRole[]) {
-      const { result } = renderHook(() => usePermissions(), { wrapper: wrapperFor(role) });
-      expect(result.current.canManageUsers()).toBe(false);
-    }
+    expect(permissionsFor('it-admin').canManageUsers()).toBe(true);
+    expect(permissionsFor('admin').canManageUsers()).toBe(false);
+    expect(permissionsFor('superadmin').canManageUsers()).toBe(false);
   });
 
   it('correctly identifies superadmin via isSuperadmin()', () => {
-    const { result } = renderHook(() => usePermissions(), { wrapper: wrapperFor('superadmin') });
-    expect(result.current.isSuperadmin()).toBe(true);
-    expect(result.current.isAdmin()).toBe(false);
+    const superadmin = permissionsFor('superadmin');
+    expect(superadmin.isSuperadmin()).toBe(true);
+    expect(superadmin.isAdmin()).toBe(false);
   });
 
   it('returns false for all role checks when unauthenticated', () => {
-    const { result } = renderHook(() => usePermissions(), { wrapper: wrapperFor(null) });
-    expect(result.current.role).toBeNull();
-    expect(result.current.canApprove()).toBe(false);
-    expect(result.current.canManageUsers()).toBe(false);
-    expect(result.current.isCandidate()).toBe(false);
+    const guest = permissionsFor(null);
+    expect(guest.role).toBeNull();
+    expect(guest.canApprove()).toBe(false);
+    expect(guest.canManageUsers()).toBe(false);
+    expect(guest.canManageQuestions()).toBe(false);
   });
 });

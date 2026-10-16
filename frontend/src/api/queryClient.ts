@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Sensitive admin/candidate data (question bank, user records, exam
+      // Sensitive data (question bank, answer keys, user records,
       // results) should be garbage-collected promptly after the last
       // consumer unmounts or the user logs out. The default of ~5 minutes
       // is too long for shared-browser scenarios (training centres,

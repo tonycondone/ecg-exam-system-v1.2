@@ -15,9 +15,7 @@ class Question extends Model
     protected $fillable = [
         'directorate_id',
         'job_role_id',
-        'training_program_id',
         'subject_id',
-        'topic_id',
         'created_by',
         'current_version_id',
         'status',
@@ -46,19 +44,9 @@ class Question extends Model
         return $this->belongsTo(JobRole::class);
     }
 
-    public function trainingProgram(): BelongsTo
-    {
-        return $this->belongsTo(TrainingProgram::class);
-    }
-
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);
-    }
-
-    public function topic(): BelongsTo
-    {
-        return $this->belongsTo(Topic::class);
     }
 
     public function creator(): BelongsTo
@@ -79,11 +67,6 @@ class Question extends Model
     public function approvals(): HasMany
     {
         return $this->hasMany(Approval::class);
-    }
-
-    public function examQuestions(): HasMany
-    {
-        return $this->hasMany(ExamQuestion::class);
     }
 
     public function generatedSetQuestions(): HasMany

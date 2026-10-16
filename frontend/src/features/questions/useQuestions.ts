@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   deleteQuestion,
   listQuestions,
@@ -10,6 +10,8 @@ export function useQuestionsList(params: ListQuestionsParams) {
   return useQuery({
     queryKey: ['questions', params],
     queryFn: () => listQuestions(params),
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -1,18 +1,16 @@
 <?php
 
-use App\Http\Controllers\Api\AttemptController;
+use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\Admin\LogController as AdminLogController;
+use App\Http\Controllers\Api\Admin\OrganisationController as AdminOrganisationController;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\CohortController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DirectorateController;
-use App\Http\Controllers\Api\ExamBlueprintController;
-use App\Http\Controllers\Api\ExamController;
-use App\Http\Controllers\Api\ProgramController;
 use App\Http\Controllers\Api\QuestionController;
+use App\Http\Controllers\Api\QuestionImportController;
 use App\Http\Controllers\Api\QuestionSetController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SubjectController;
-use App\Http\Controllers\Api\TopicController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,7 +23,9 @@ use Illuminate\Support\Facades\Route;
 | other route requires a valid Sanctum session/token. The login route uses
 | the named `login` rate limiter (AppServiceProvider: keyed on email + IP,
 | honouring LOGIN_THROTTLE) to slow down credential stuffing / brute force
-| attempts. Every other /api route is covered by the `api` limiter applied
+| attempts, and AuthController::login additionally locks an account after
+| LOGIN_MAX_ATTEMPTS consecutive failures from any IP (it-admins lift the lock
+| via POST /users/{user}/unlock). Every other /api route is covered by the `api` limiter applied
 | in bootstrap/app.php.
 |
 */
@@ -37,14 +37,41 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:login')
         ->name('login');
 
-    // ---- Protected (Sanctum) ---------------------------------------------
-    Route::middleware('auth:sanctum')->group(function () {
+    // Second login step (authenticator code). Public because the user is not
+    // signed in yet: access is gated by the encrypted challenge_token that
+    // only a correct password produces.
+    Route::post('/login/two-factor/setup', [AuthController::class, 'twoFactorSetup'])
+        ->middleware('throttle:two-factor');
+    Route::post('/login/two-factor', [AuthController::class, 'twoFactorVerify'])
+        ->middleware('throttle:two-factor');
 
+    // ---- Protected (Sanctum) ---------------------------------------------
+    // `active` re-checks status/lockout on every request (not just at login)
+    // and ends the session/token of a deactivated or locked account.
+    // These three stay reachable while the user is on a temporary password.
+    Route::middleware(['auth:sanctum', 'active', 'session.current'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
+        Route::post('/me/password', [AuthController::class, 'changePassword']);
+    });
+
+    // Everything else additionally requires the temporary password (issued
+    // by an it-admin on account creation/reset) to have been replaced.
+    Route::middleware(['auth:sanctum', 'active', 'session.current', 'password.changed'])->group(function () {
+
+        // IT admin console (accounts and organisation only - no question data).
+        Route::prefix('admin')->middleware('role:it-admin')->group(function () {
+            Route::get('dashboard', AdminDashboardController::class);
+            Route::get('activity', [AdminLogController::class, 'activity']);
+            Route::get('sign-ins', [AdminLogController::class, 'signIns']);
+            Route::get('organisation', [AdminOrganisationController::class, 'index']);
+        });
 
         // Users
         Route::apiResource('users', UserController::class);
+        Route::post('users/{user}/unlock', [UserController::class, 'unlock']);
+        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
+        Route::post('users/{user}/reset-two-factor', [UserController::class, 'resetTwoFactor']);
 
         // Directorates + nested job roles (exposed at /roles per spec)
         Route::apiResource('directorates', DirectorateController::class);
@@ -58,9 +85,7 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('departments', DepartmentController::class);
 
         // Taxonomy
-        Route::apiResource('programs', ProgramController::class);
         Route::apiResource('subjects', SubjectController::class);
-        Route::apiResource('topics', TopicController::class);
 
         // Questions
         // NOTE: the literal "approval-queue" route must be declared before
@@ -69,6 +94,10 @@ Route::prefix('v1')->group(function () {
         // Question ID and 404/500 instead of hitting this action. Same for
         // "pipeline".
         Route::get('questions/approval-queue', [QuestionController::class, 'approvalQueue']);
+        // Bulk upload from a Word document: preview (nothing saved), then import to Pending review.
+        Route::get('questions/import/template', [QuestionImportController::class, 'template']);
+        Route::post('questions/import/preview', [QuestionImportController::class, 'preview']);
+        Route::post('questions/import', [QuestionImportController::class, 'store']);
         Route::get('questions/pipeline', [QuestionController::class, 'pipeline']);
         Route::apiResource('questions', QuestionController::class);
         Route::post('questions/{question}/archive', [QuestionController::class, 'archive']);
@@ -77,52 +106,10 @@ Route::prefix('v1')->group(function () {
         Route::post('questions/{question}/approve', [QuestionController::class, 'approve']);
         Route::post('questions/{question}/reject', [QuestionController::class, 'reject']);
 
-        // Ad-hoc generated question sets
+        // Superadmins: random sets of approved questions from the bank
         Route::get('question-sets', [QuestionSetController::class, 'index']);
         Route::get('question-sets/{set}', [QuestionSetController::class, 'show']);
+        Route::get('question-sets/{set}/export', [QuestionSetController::class, 'export']);
         Route::post('question-sets/generate', [QuestionSetController::class, 'generate']);
-
-        // Exam blueprints
-        Route::get('exam-blueprints', [ExamBlueprintController::class, 'index']);
-        Route::post('exam-blueprints', [ExamBlueprintController::class, 'store']);
-        Route::get('exam-blueprints/{examBlueprint}', [ExamBlueprintController::class, 'show']);
-        // Unsaved-blueprint dry run: literal segment must precede the
-        // {examBlueprint} wildcard for the usual binding reasons.
-        Route::post('exam-blueprints/validate', [ExamBlueprintController::class, 'validateNew']);
-        Route::post('exam-blueprints/{examBlueprint}/validate', [ExamBlueprintController::class, 'validateBlueprint']);
-        Route::put('exam-blueprints/{examBlueprint}', [ExamBlueprintController::class, 'update']);
-        Route::delete('exam-blueprints/{examBlueprint}', [ExamBlueprintController::class, 'destroy']);
-        Route::post('exam-blueprints/{examBlueprint}/generate', [ExamBlueprintController::class, 'generate']);
-
-        // Cohorts (candidate assignment for exams)
-        Route::get('cohorts', [CohortController::class, 'index']);
-        Route::post('cohorts', [CohortController::class, 'store']);
-        Route::get('cohorts/{cohort}', [CohortController::class, 'show']);
-        Route::put('cohorts/{cohort}', [CohortController::class, 'update']);
-        Route::delete('cohorts/{cohort}', [CohortController::class, 'destroy']);
-        Route::post('cohorts/{cohort}/users', [CohortController::class, 'attachUsers']);
-        Route::delete('cohorts/{cohort}/users', [CohortController::class, 'detachUsers']);
-
-        // Exams
-        // "mine" must be declared before the `{exam}` wildcard for the
-        // same reason as "approval-queue" above.
-        Route::get('exams/mine', [ExamController::class, 'mine']);
-        Route::get('exams', [ExamController::class, 'index']);
-        Route::post('exams', [ExamController::class, 'store']);
-        Route::get('exams/{exam}', [ExamController::class, 'show']);
-        Route::put('exams/{exam}', [ExamController::class, 'update']);
-        Route::delete('exams/{exam}', [ExamController::class, 'destroy']);
-        Route::post('exams/{exam}/publish', [ExamController::class, 'publish']);
-        Route::get('exams/{exam}/results', [ExamController::class, 'results']);
-        Route::post('exams/{exam}/attempts/start', [AttemptController::class, 'start']);
-
-        // Attempts (candidate exam-taking flow)
-        // Literal "mine" must precede the {attempt} wildcard (route-model
-        // binding would otherwise try to bind it as an attempt id).
-        Route::get('attempts/mine', [AttemptController::class, 'mine']);
-        Route::get('attempts/{attempt}', [AttemptController::class, 'show']);
-        Route::post('attempts/{attempt}/answers', [AttemptController::class, 'submitAnswer']);
-        Route::post('attempts/{attempt}/submit', [AttemptController::class, 'submit']);
-        Route::get('attempts/{attempt}/result', [AttemptController::class, 'result']);
     });
 });

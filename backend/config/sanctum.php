@@ -47,7 +47,13 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Bearer tokens (non-SPA clients) expire after 8 hours by default rather
+    // than living forever; set SANCTUM_TOKEN_EXPIRATION (minutes) to change.
+    // Does not affect SPA cookie sessions (see SESSION_LIFETIME). Set it to
+    // `null` in .env to restore non-expiring tokens.
+    'expiration' => env('SANCTUM_TOKEN_EXPIRATION', 480) === null
+        ? null
+        : (int) env('SANCTUM_TOKEN_EXPIRATION', 480),
 
     /*
     |--------------------------------------------------------------------------

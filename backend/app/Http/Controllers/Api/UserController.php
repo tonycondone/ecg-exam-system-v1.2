@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 
 class UserController extends Controller
 {
@@ -19,11 +20,16 @@ class UserController extends Controller
 
         $users = User::query()
             ->with('directorate')
+            ->withLastLogin()
             // Filters mirrored by the SPA's user management screen
-            // (frontend ListUsersParams): role, directorate, search.
+            // (frontend ListUsersParams): role, status, directorate, search.
             ->when(
                 $request->query('role'),
                 fn ($query, $role) => $query->where('role', $role),
+            )
+            ->when(
+                $request->query('status'),
+                fn ($query, $status) => $query->withAccountStatus($status),
             )
             ->when(
                 $request->query('directorate_id'),
@@ -34,13 +40,25 @@ class UserController extends Controller
                 function ($query, $search) {
                     $query->where(function ($query) use ($search) {
                         $query->where('name', 'like', "%{$search}%")
-                            ->orWhere('email', 'like', "%{$search}%");
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhere('staff_id', 'like', "%{$search}%");
                     });
                 },
             )
-            ->paginate($request->integer('per_page', 15));
+            ->orderBy('name')
+            ->paginate($this->perPage($request));
 
-        return $this->success(UserResource::collection($users));
+        // Per-role totals for the role tabs (independent of the filters).
+        $response = $this->success(UserResource::collection($users));
+        $payload = $response->getData(true);
+        $payload['counts'] = User::query()
+            ->toBase() // plain strings as keys (the model casts role to an enum)
+            ->selectRaw('role, count(*) as total')
+            ->groupBy('role')
+            ->pluck('total', 'role')
+            ->map(fn ($total) => (int) $total);
+
+        return $response->setData($payload);
     }
 
     public function show(User $user): JsonResponse
@@ -59,6 +77,10 @@ class UserController extends Controller
     {
         $user = User::create($request->validated());
 
+        // The admin chose this password, so the user must replace it with
+        // one only they know on first login.
+        $user->forceFill(['must_change_password' => true])->save();
+
         AuditLogService::log($request->user(), 'user.created', $user, null, $user->toArray());
 
         return $this->success(new UserResource($user), 'User created.', 201);
@@ -69,9 +91,9 @@ class UserController extends Controller
         $this->authorize('update', $user);
 
         // UserPolicy::update() deliberately allows every authenticated user
-        // to edit their *own* record (name/email/password). Role, directorate
-        // and status are privileged fields - without the gate below, any
-        // candidate could PATCH /users/{self} with {"role":"it-admin"} and
+        // to edit their *own* record (name/email/password). Role, directorate,
+        // status and staff ID are privileged fields - without the gate below, an
+        // admin could PATCH /users/{self} with {"role":"it-admin"} and
         // escalate to a privileged account, so they are prohibited unless the
         // actor is an it-admin (README RBAC: only IT admins manage accounts).
         $mayEditPrivilegedFields = $request->user()->role === UserRole::ItAdmin;
@@ -79,9 +101,13 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
             'email' => ['sometimes', 'email', 'unique:users,email,' . $user->id],
-            'password' => ['sometimes', 'string', 'min:8'],
+            // Passwords never change through a generic update: it-admins use
+            // POST /users/{user}/reset-password (issues a temporary password)
+            // and users replace that via POST /me/password. Previously a
+            // user could set a new password here without the current one.
+            'password' => ['prohibited'],
             'role' => $mayEditPrivilegedFields
-                ? ['sometimes', 'in:it-admin,admin,superadmin,candidate']
+                ? ['sometimes', 'in:it-admin,admin,superadmin']
                 : ['prohibited'],
             'directorate_id' => $mayEditPrivilegedFields
                 ? ['sometimes', 'nullable', 'exists:directorates,id']
@@ -89,14 +115,92 @@ class UserController extends Controller
             'status' => $mayEditPrivilegedFields
                 ? ['sometimes', 'in:active,inactive']
                 : ['prohibited'],
+            'staff_id' => $mayEditPrivilegedFields
+                ? ['sometimes', 'nullable', 'string', 'max:50', 'unique:users,staff_id,' . $user->id]
+                : ['prohibited'],
         ]);
+
+        // Admins and superadmins work in exactly one directorate; IT admins
+        // in none. Check the combination the user will end up with.
+        $role = UserRole::from($data['role'] ?? $user->role->value);
+        $directorate = array_key_exists('directorate_id', $data) ? $data['directorate_id'] : $user->directorate_id;
+        if ($role === UserRole::ItAdmin) {
+            $data['directorate_id'] = null;
+        } elseif ($directorate === null) {
+            return $this->error('The given data was invalid.', [
+                'directorate_id' => ['Choose the directorate they work in.'],
+            ], 422);
+        }
 
         $old = $user->toArray();
         $user->update($data);
 
         AuditLogService::log($request->user(), 'user.updated', $user, $old, $user->toArray());
 
-        return $this->success(new UserResource($user), 'User updated.');
+        return $this->success(new UserResource($user->load('directorate')), 'User updated.');
+    }
+
+    /**
+     * Lift a login lockout (see AuthController::login) and reset the
+     * consecutive failed-attempt count.
+     */
+    public function unlock(Request $request, User $user): JsonResponse
+    {
+        $this->authorize('unlock', $user);
+
+        $old = ['failed_login_attempts' => $user->failed_login_attempts, 'locked_at' => $user->locked_at];
+        $user->clearFailedLogins();
+
+        AuditLogService::log($request->user(), 'user.unlocked', $user, $old, [
+            'failed_login_attempts' => 0,
+            'locked_at' => null,
+        ]);
+
+        return $this->success(new UserResource($user), 'User unlocked.');
+    }
+
+    /**
+     * Password recovery: an it-admin issues a temporary password. This also
+     * clears any lockout (the admin has dealt with the user directly), ends
+     * all existing sessions/tokens, and forces the user to choose their own
+     * password at next login.
+     */
+    public function resetPassword(Request $request, User $user): JsonResponse
+    {
+        $this->authorize('resetPassword', $user);
+
+        $data = $request->validate([
+            'password' => ['required', 'string', Password::defaults()],
+        ]);
+
+        $user->forceFill([
+            'password' => $data['password'],
+            'must_change_password' => true,
+            'failed_login_attempts' => 0,
+            'locked_at' => null,
+        ])->save();
+
+        $user->revokeAllAccess();
+
+        // Never log the password itself.
+        AuditLogService::log($request->user(), 'user.password_reset', $user);
+
+        return $this->success(new UserResource($user), 'Temporary password set.');
+    }
+
+    /**
+     * Lost or replaced phone: remove the user's authenticator enrolment so
+     * they set it up again at next login. Ends all their sessions/tokens.
+     */
+    public function resetTwoFactor(Request $request, User $user): JsonResponse
+    {
+        $this->authorize('resetTwoFactor', $user);
+
+        $user->resetTwoFactor();
+
+        AuditLogService::log($request->user(), 'user.two_factor_reset', $user);
+
+        return $this->success(new UserResource($user), 'Two-factor authentication reset.');
     }
 
     public function destroy(Request $request, User $user): JsonResponse

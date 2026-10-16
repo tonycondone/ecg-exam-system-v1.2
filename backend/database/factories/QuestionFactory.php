@@ -7,8 +7,6 @@ use App\Models\Directorate;
 use App\Models\JobRole;
 use App\Models\Question;
 use App\Models\Subject;
-use App\Models\Topic;
-use App\Models\TrainingProgram;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -21,12 +19,14 @@ class QuestionFactory extends Factory
 
     public function definition(): array
     {
+        // Directorate -> Job role -> Subject stay consistent: the job role is
+        // created in the question's directorate and the subject under it.
         return [
             'directorate_id' => Directorate::factory(),
-            'job_role_id' => JobRole::factory(),
-            'training_program_id' => TrainingProgram::factory(),
-            'subject_id' => Subject::factory(),
-            'topic_id' => Topic::factory(),
+            'job_role_id' => fn (array $attributes) => JobRole::factory()
+                ->create(['directorate_id' => $attributes['directorate_id']])->id,
+            'subject_id' => fn (array $attributes) => Subject::factory()
+                ->create(['job_role_id' => $attributes['job_role_id']])->id,
             'created_by' => User::factory(),
             'status' => QuestionStatus::Draft,
             'submitted_at' => null,

@@ -12,7 +12,9 @@ function renderLoginPage(overrides: Partial<AuthContextValue> = {}) {
     isAuthenticated: false,
     isLoading: false,
     login: vi.fn().mockResolvedValue(undefined),
+    verifyTwoFactor: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
+    changePassword: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 
@@ -33,7 +35,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderLoginPage();
 
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.click(screen.getByRole('button', { name: /log in/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/email is required/i)).toBeInTheDocument();
@@ -46,8 +48,8 @@ describe('LoginPage', () => {
     renderLoginPage();
 
     await user.type(screen.getByLabelText(/email/i), 'not-an-email');
-    await user.type(screen.getByLabelText(/password/i), 'secret123');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.type(screen.getByLabelText(/^password/i), 'secret123');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/enter a valid email address/i)).toBeInTheDocument();
@@ -59,8 +61,8 @@ describe('LoginPage', () => {
     const { authValue } = renderLoginPage();
 
     await user.type(screen.getByLabelText(/email/i), 'reviewer@ecg.test');
-    await user.type(screen.getByLabelText(/password/i), 'secret123');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await user.type(screen.getByLabelText(/^password/i), 'secret123');
+    await user.click(screen.getByRole('button', { name: /log in/i }));
 
     await waitFor(() => {
       expect(authValue.login).toHaveBeenCalledWith({

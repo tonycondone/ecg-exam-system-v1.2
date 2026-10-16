@@ -32,6 +32,31 @@ class UserPolicy
         return $user->role === UserRole::ItAdmin || $user->id === $model->id;
     }
 
+    /**
+     * Clearing a login lockout is account management, so it is it-admin
+     * only (users can never unlock themselves).
+     */
+    public function unlock(User $user, User $model): bool
+    {
+        return $user->role === UserRole::ItAdmin;
+    }
+
+    /**
+     * Only it-admins issue temporary passwords (password recovery).
+     */
+    public function resetPassword(User $user, User $model): bool
+    {
+        return $user->role === UserRole::ItAdmin;
+    }
+
+    /**
+     * Only it-admins can reset a user's authenticator (lost phone).
+     */
+    public function resetTwoFactor(User $user, User $model): bool
+    {
+        return $user->role === UserRole::ItAdmin;
+    }
+
     public function delete(User $user, User $model): bool
     {
         return $user->role === UserRole::ItAdmin && $user->id !== $model->id;

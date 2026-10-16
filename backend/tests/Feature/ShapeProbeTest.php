@@ -27,6 +27,7 @@ class ShapeProbeTest extends TestCase
         // QuestionPolicy directorate scoping lets the reviewer see them.
         Question::factory()->approved()->count(3)->create([
             'directorate_id' => $admin->directorate_id,
+            'created_by' => $admin->id, // admins only see what they wrote
         ]);
 
         $response = $this->actingAs($admin)->getJson('/api/v1/questions?per_page=2');
@@ -43,17 +44,17 @@ class ShapeProbeTest extends TestCase
             ]);
 
         // Staff lists DO carry the answer key (reviewers need it) — the
-        // security boundary is that candidates can never reach this endpoint.
+        // security boundary is that IT admins (who never see questions) and other people's authors can't reach them.
         $this->assertStringContainsString('correct_answer', $response->getContent());
     }
 
-    public function test_candidates_cannot_probe_the_questions_list(): void
+    public function test_it_admins_cannot_probe_the_questions_list(): void
     {
-        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
+        $itAdmin = User::factory()->itAdmin()->create();
 
         Question::factory()->approved()->count(2)->create();
 
-        $this->actingAs($candidate)
+        $this->actingAs($itAdmin)
             ->getJson('/api/v1/questions')
             ->assertStatus(403)
             ->assertJson(['success' => false]);
@@ -65,6 +66,7 @@ class ShapeProbeTest extends TestCase
 
         $question = Question::factory()->approved()->create([
             'directorate_id' => $admin->directorate_id,
+            'created_by' => $admin->id, // admins only see what they wrote
         ]);
 
         $response = $this->actingAs($admin)->getJson("/api/v1/questions/{$question->id}");

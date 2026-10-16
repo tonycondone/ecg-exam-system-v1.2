@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   archiveQuestion,
   getQuestionPipeline,
@@ -23,6 +23,7 @@ export function useQuestionsByStatus(params: ListQuestionsParams) {
   return useQuery({
     queryKey: ['questions', 'stage', params],
     queryFn: () => listQuestions(params),
+    placeholderData: keepPreviousData,
   });
 }
 

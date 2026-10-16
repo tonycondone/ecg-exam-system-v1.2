@@ -7,6 +7,7 @@ use App\Models\Subject;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SubjectController extends Controller
 {
@@ -14,7 +15,11 @@ class SubjectController extends Controller
     {
         $this->authorize('viewAny', Subject::class);
 
-        return $this->success(Subject::query()->paginate($request->integer('per_page', 15)));
+        // ?job_role_id= narrows to one job role (the question editor's subject list).
+        return $this->success(Subject::query()
+            ->when($request->query('job_role_id'), fn ($q, $jobRoleId) => $q->where('job_role_id', $jobRoleId))
+            ->orderBy('name')
+            ->paginate($this->perPage($request, 15, self::MAX_PER_PAGE_REFERENCE)));
     }
 
     public function show(Subject $subject): JsonResponse
@@ -29,11 +34,11 @@ class SubjectController extends Controller
         $this->authorize('create', Subject::class);
 
         $data = $request->validate([
-            'training_program_id' => ['required', 'exists:training_programs,id'],
-            'name' => ['required', 'string', 'max:255'],
+            'job_role_id' => ['required', 'exists:job_roles,id'],
+            'name' => ['required', 'string', 'max:255', $this->uniqueIn((int) $request->input('job_role_id'))],
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', 'in:active,inactive'],
-        ]);
+        ], $this->duplicateMessage($request));
 
         $subject = Subject::create($data);
 
@@ -47,11 +52,11 @@ class SubjectController extends Controller
         $this->authorize('update', $subject);
 
         $data = $request->validate([
-            'training_program_id' => ['sometimes', 'exists:training_programs,id'],
-            'name' => ['sometimes', 'string', 'max:255'],
+            'job_role_id' => ['sometimes', 'exists:job_roles,id'],
+            'name' => ['sometimes', 'string', 'max:255', $this->uniqueIn((int) $request->input('job_role_id', $subject->job_role_id))->ignore($subject->id)],
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', 'in:active,inactive'],
-        ]);
+        ], $this->duplicateMessage($request));
 
         $old = $subject->toArray();
         $subject->update($data);
@@ -65,11 +70,27 @@ class SubjectController extends Controller
     {
         $this->authorize('delete', $subject);
 
+        // Questions are filed under their subject; the bank must not lose them.
+        if ($count = $subject->questions()->count()) {
+            return $this->error("{$subject->name} has {$count} question" . ($count === 1 ? '' : 's') . " in the bank, so it can't be deleted.", [], 422);
+        }
+
         $old = $subject->toArray();
         $subject->delete();
 
         AuditLogService::log($request->user(), 'subject.deleted', $subject, $old, null);
 
         return $this->success(null, 'Subject deleted.');
+    }
+
+    /** Subject names are unique within a job role. */
+    private function uniqueIn(int $jobRoleId): \Illuminate\Validation\Rules\Unique
+    {
+        return Rule::unique('subjects', 'name')->where('job_role_id', $jobRoleId);
+    }
+
+    private function duplicateMessage(Request $request): array
+    {
+        return ['name.unique' => trim((string) $request->input('name')) . ' already exists in this job role.'];
     }
 }

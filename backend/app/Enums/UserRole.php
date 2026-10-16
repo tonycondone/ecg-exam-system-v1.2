@@ -4,14 +4,18 @@ namespace App\Enums;
 
 /**
  * Application RBAC role for `users.role`. Not to be confused with the
- * `job_roles` table, which models organisational/exam categories.
+ * `job_roles` table (job roles / designations within a directorate).
+ *
+ *  - IT admin:   accounts and organisation structure; never sees questions.
+ *  - Admin:      writes questions for their one directorate.
+ *  - Superadmin: reviews and writes questions for their one directorate and
+ *                draws random question sets.
  */
 enum UserRole: string
 {
     case ItAdmin = 'it-admin';
     case Admin = 'admin';
     case Superadmin = 'superadmin';
-    case Candidate = 'candidate';
 
     public function label(): string
     {
@@ -19,7 +23,12 @@ enum UserRole: string
             self::ItAdmin => 'IT Admin',
             self::Admin => 'Admin',
             self::Superadmin => 'Super Admin',
-            self::Candidate => 'Candidate',
         };
+    }
+
+    /** IT admins never belong to a directorate; the other roles must. */
+    public function needsDirectorate(): bool
+    {
+        return $this !== self::ItAdmin;
     }
 }

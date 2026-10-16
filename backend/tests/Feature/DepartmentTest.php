@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * Departments are the sub-units inside a directorate; admins (and up) may
- * create them for a new exam scope, candidates must not. Mirrors the house
+ * manage them; admins and superadmins must not. Mirrors the house
  * style of TaxonomyAuthorizationTest / UserManagementTest.
  */
 class DepartmentTest extends TestCase
@@ -41,7 +41,7 @@ class DepartmentTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_create_a_department(): void
+    public function test_admins_cannot_create_a_department(): void
     {
         $directorate = Directorate::factory()->create();
         $admin = User::factory()->create([
@@ -55,15 +55,16 @@ class DepartmentTest extends TestCase
             'code' => 'ADJ',
         ]);
 
-        $response->assertStatus(201);
+        // Organisation structure is IT admin work.
+        $response->assertStatus(403);
     }
 
-    public function test_candidate_cannot_create_a_department(): void
+    public function test_superadmins_cannot_create_a_department(): void
     {
-        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
         $directorate = Directorate::factory()->create();
+        $superadmin = User::factory()->create(['role' => UserRole::Superadmin, 'directorate_id' => $directorate->id]);
 
-        $response = $this->actingAs($candidate)->postJson('/api/v1/departments', [
+        $response = $this->actingAs($superadmin)->postJson('/api/v1/departments', [
             'directorate_id' => $directorate->id,
             'name' => 'Sneaky department',
             'code' => 'SNEAK',
@@ -103,12 +104,12 @@ class DepartmentTest extends TestCase
         ]);
     }
 
-    public function test_candidate_cannot_delete_a_department(): void
+    public function test_admins_cannot_delete_a_department(): void
     {
-        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
         $department = Department::factory()->create();
 
-        $response = $this->actingAs($candidate)
+        $response = $this->actingAs($admin)
             ->deleteJson("/api/v1/departments/{$department->id}");
 
         $response->assertStatus(403);

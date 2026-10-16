@@ -1,88 +1,264 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
-import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import type { IconName } from '@/components/Icon';
+import { RANGES } from '@/api/admin';
+import { initials, roleLabel } from '@/utils/people';
+import logo from '@/assets/ecg-logo.png';
 
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-2 text-sm font-medium ${
-    isActive ? 'bg-brand-100 text-brand-700' : 'text-gray-600 hover:bg-gray-100'
-  }`;
+interface NavItem {
+  to: string;
+  label: string;
+  icon: IconName;
+  end?: boolean;
+  show?: boolean;
+}
 
+/** What pages rendered inside the layout can use (via useOutletContext). */
+export interface LayoutContext {
+  notify: (message: string) => void;
+}
+
+/**
+ * The IT admin console: accounts and organisation only. IT admins manage
+ * people and structure; they never see question content.
+ */
+const IT_ADMIN_NAV: NavItem[] = [
+  { to: '/dashboard', label: 'Dashboard', icon: 'home', end: true },
+  { to: '/users', label: 'Users', icon: 'users' },
+  { to: '/directorates', label: 'Directorates', icon: 'doc' },
+  { to: '/job-roles', label: 'Job roles', icon: 'case' },
+  { to: '/activity', label: 'Activity log', icon: 'lines' },
+  { to: '/sign-ins', label: 'Sign-in history', icon: 'clock' },
+  { to: '/account', label: 'Account settings', icon: 'person' },
+];
+
+const readSetting = (key: string, fallback: string) => {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const saveSetting = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private window: keep the choice for this visit only.
+  }
+};
+const onPhone = () => window.matchMedia('(max-width: 820px)').matches;
+
+/**
+ * Console shell: white sidebar with a solid blue bar on the current page,
+ * a top line (menu, theme, activity, account), and a breadcrumb row. On
+ * desktop the menu button collapses the sidebar to icons; on phones it
+ * slides the sidebar in.
+ */
 export function AppLayout() {
   const { user, logout } = useAuth();
   const permissions = usePermissions();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const isItAdmin = user?.role === 'it-admin';
+
+  const [mini, setMini] = useState(() => readSetting('sidebar', 'full') === 'mini');
+  const [theme, setTheme] = useState(() => readSetting('theme', 'light'));
+  const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => saveSetting('sidebar', mini ? 'mini' : 'full'), [mini]);
+
+  // Dark mode belongs to the IT admin console, whose screens all use the
+  // theme tokens; other roles' pages are light-only for now.
+  const dark = isItAdmin && theme === 'dark';
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    saveSetting('theme', theme);
+  }, [dark, theme]);
+
+  useEffect(() => {
+    setOpen(false);
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const notify = useCallback((message: string) => setToast(message), []);
+
+  const nav: NavItem[] = isItAdmin
+    ? IT_ADMIN_NAV
+    : (
+      [
+        { to: '/dashboard', label: 'Dashboard', icon: 'home', end: true },
+        {
+          to: '/questions',
+          label: permissions.isAdmin() ? 'My questions' : 'Questions',
+          icon: 'doc',
+          end: true,
+          show: permissions.canManageQuestions(),
+        },
+        { to: '/questions/new', label: 'New question', icon: 'plus', show: permissions.canManageQuestions() },
+        { to: '/questions/import', label: 'Upload questions', icon: 'upload', show: permissions.canManageQuestions() },
+        { to: '/approvals', label: 'Approvals', icon: 'check', show: permissions.canApprove() },
+        { to: '/question-bank', label: 'Question bank', icon: 'list', show: permissions.canDrawSets() },
+        { to: '/question-sets', label: 'Question sets', icon: 'case', show: permissions.canDrawSets() },
+      ] satisfies NavItem[]
+    ).filter((item) => item.show !== false);
+
+  const current =
+    nav
+      .slice()
+      .sort((a, b) => b.to.length - a.to.length)
+      .find((item) => location.pathname.startsWith(item.to))?.label ?? 'Dashboard';
+
+  const onDashboard = location.pathname === '/dashboard';
+  const days = RANGES.some((range) => range.days === Number(params.get('days')))
+    ? Number(params.get('days'))
+    : 7;
+
+  const name = user?.name ?? '';
+  const toggleTheme = () => setTheme(dark ? 'light' : 'dark');
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-6">
-            <span className="text-lg font-bold text-brand-700">ECG Exam System</span>
-            <nav className="flex gap-1">
-              <NavLink to="/dashboard" className={navLinkClass}>
-                Dashboard
-              </NavLink>
-              {permissions.canManageQuestions() && (
-                <NavLink to="/questions" className={navLinkClass}>
-                  Questions
-                </NavLink>
-              )}
-              {permissions.canApprove() && (
-                <NavLink to="/approvals" className={navLinkClass}>
-                  Approvals
-                </NavLink>
-              )}
-              {permissions.canManageQuestions() && (
-                <NavLink to="/question-pipeline" className={navLinkClass}>
-                  Pipeline
-                </NavLink>
-              )}
-              <NavLink to="/question-bank" className={navLinkClass}>
-                Question Bank
-              </NavLink>
-              {permissions.canManageExams() && (
-                <>
-                  <NavLink to="/exam-blueprints" className={navLinkClass}>
-                    Blueprints
-                  </NavLink>
-                  <NavLink to="/exam-generation" className={navLinkClass}>
-                    Generate Exam
-                  </NavLink>
-                  <NavLink to="/exams" className={navLinkClass} end>
-                    Exams
-                  </NavLink>
-                </>
-              )}
-              {permissions.isCandidate() && (
-                <NavLink to="/my-exams" className={navLinkClass}>
-                  My Exams
-                </NavLink>
-              )}
-              {permissions.canManageUsers() && (
-                <>
-                  <NavLink to="/users" className={navLinkClass}>
-                    Users
-                  </NavLink>
-                  <NavLink to="/departments" className={navLinkClass}>
-                    Departments
-                  </NavLink>
-                </>
-              )}
-            </nav>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-600">
-              {user?.name} <span className="text-gray-400">({user?.role})</span>
-            </span>
-            <Button variant="secondary" onClick={() => void logout()}>
-              Log out
-            </Button>
+    <div className={`app${mini ? ' mini' : ''}${open ? ' open' : ''}`}>
+      <aside className="side" aria-label="Menu">
+        <div className="side-logo">
+          <img src={logo} alt="" />
+          <b>Exam system</b>
+        </div>
+        <div className="side-hi">
+          <i>{initials(name)}</i>
+          <div>
+            <small>Hello,</small>
+            <b>{name}</b>
           </div>
         </div>
-      </header>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
-        <Outlet />
-      </main>
+        <nav className="side-nav">
+          {nav.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end} title={item.label}>
+              <i>
+                <Icon name={item.icon} size={16} />
+              </i>
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+          <button type="button" onClick={() => void logout()} title="Log out">
+            <i>
+              <Icon name="power" size={16} />
+            </i>
+            <span>Log out</span>
+          </button>
+        </nav>
+      </aside>
+      <div className="side-shade" onClick={() => setOpen(false)} />
+
+      <div className="app-main">
+        <header className="topline">
+          <button
+            type="button"
+            className="burger"
+            aria-label={onPhone() ? 'Open menu' : mini ? 'Expand menu' : 'Collapse menu'}
+            aria-expanded={onPhone() ? open : !mini}
+            onClick={() => (onPhone() ? setOpen(!open) : setMini(!mini))}
+          >
+            <Icon name="menu" size={18} />
+          </button>
+          <span className="bar-brand">
+            <img src={logo} alt="" />
+            Exam system
+          </span>
+          {isItAdmin && (
+            <>
+              <button
+                type="button"
+                className="bar-i theme"
+                onClick={toggleTheme}
+                aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              >
+                <Icon name={dark ? 'sun' : 'moon'} size={20} />
+              </button>
+              <Link className="bar-i" to="/activity" aria-label="Activity log">
+                <Icon name="bell" size={20} />
+              </Link>
+            </>
+          )}
+          <div className="bar-me">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(!menuOpen)}
+              aria-expanded={menuOpen}
+              aria-label="Your account"
+            >
+              <i>{initials(name)}</i>
+              <Icon name="chev" size={14} />
+            </button>
+            {menuOpen && (
+              <div className="bar-menu">
+                <div>
+                  <b>{name}</b>
+                  <small>{user?.email}</small>
+                  <small>{user ? roleLabel(user.role) : ''}</small>
+                </div>
+                {isItAdmin && (
+                  <>
+                    <Link to="/account">
+                      <Icon name="person" size={16} /> Account settings
+                    </Link>
+                    <button type="button" onClick={toggleTheme}>
+                      <Icon name={dark ? 'sun' : 'moon'} size={16} /> {dark ? 'Light mode' : 'Dark mode'}
+                    </button>
+                  </>
+                )}
+                <button type="button" onClick={() => void logout()}>
+                  <Icon name="power" size={16} /> Log out
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        <div className="crumbs">
+          <Icon name="home" size={18} />
+          <Link to="/dashboard">Home</Link>
+          <Icon name="right" size={14} />
+          <span>{current}</span>
+          {isItAdmin && onDashboard && (
+            <div className="range" role="group" aria-label="Chart period">
+              {RANGES.map((range) => (
+                <button
+                  key={range.days}
+                  type="button"
+                  className={range.days === days ? 'on' : ''}
+                  aria-pressed={range.days === days}
+                  onClick={() => setParams(range.days === 7 ? {} : { days: String(range.days) })}
+                >
+                  {range.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <main className="page">
+          <Outlet context={{ notify } satisfies LayoutContext} />
+        </main>
+      </div>
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
+
+export default AppLayout;

@@ -2,16 +2,27 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { queryClient } from '@/api/queryClient';
 import type { ReactNode } from 'react';
-import { fetchCurrentUser, login as loginRequest, logout as logoutRequest } from '@/api/auth';
-import type { LoginPayload } from '@/api/auth';
+import {
+  changeTemporaryPassword,
+  fetchCurrentUser,
+  isTwoFactorChallenge,
+  login as loginRequest,
+  logout as logoutRequest,
+  verifyTwoFactor as verifyTwoFactorRequest,
+} from '@/api/auth';
+import type { ChangePasswordPayload, LoginPayload, LoginResult } from '@/api/auth';
 import type { User } from '@/types';
 
 export interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (payload: LoginPayload) => Promise<User>;
+  /** Password step. Resolves to a 2FA challenge unless 2FA is disabled. */
+  login: (payload: LoginPayload) => Promise<LoginResult>;
+  /** Authenticator-code step; signs the user in on success. */
+  verifyTwoFactor: (challengeToken: string, code: string) => Promise<User>;
   logout: () => Promise<void>;
+  changePassword: (payload: ChangePasswordPayload) => Promise<User>;
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -40,9 +51,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (payload: LoginPayload) => {
-    const loggedInUser = await loginRequest(payload);
-    setUser(loggedInUser);
-    return loggedInUser;
+    const result = await loginRequest(payload);
+    // A 2FA challenge means the user is NOT signed in yet.
+    if (!isTwoFactorChallenge(result)) {
+      setUser(result.user);
+    }
+    return result;
+  }, []);
+
+  const verifyTwoFactor = useCallback(async (challengeToken: string, code: string) => {
+    const signedInUser = await verifyTwoFactorRequest(challengeToken, code);
+    setUser(signedInUser);
+    return signedInUser;
   }, []);
 
   const logout = useCallback(async () => {
@@ -51,15 +71,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const changePassword = useCallback(async (payload: ChangePasswordPayload) => {
+    const updatedUser = await changeTemporaryPassword(payload);
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       isAuthenticated: user !== null,
       isLoading,
       login,
+      verifyTwoFactor,
       logout,
+      changePassword,
     }),
-    [user, isLoading, login, logout],
+    [user, isLoading, login, verifyTwoFactor, logout, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

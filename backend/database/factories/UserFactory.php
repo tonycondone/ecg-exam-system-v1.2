@@ -20,10 +20,11 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
+            'staff_id' => fake()->unique()->numerify('ECG-#####'),
             'email_verified_at' => now(),
             'password' => 'password',
-            'role' => UserRole::Candidate,
-            'directorate_id' => null,
+            'role' => UserRole::Admin,
+            'directorate_id' => Directorate::factory(),
             'status' => 'active',
             'remember_token' => Str::random(10),
         ];
@@ -38,8 +39,10 @@ class UserFactory extends Factory
 
     public function itAdmin(): static
     {
+        // IT admins never belong to a directorate.
         return $this->state(fn (array $attributes) => [
             'role' => UserRole::ItAdmin,
+            'directorate_id' => null,
         ]);
     }
 

@@ -11,8 +11,8 @@ class DatabaseSeeder extends Seeder
 {
     /**
      * Seeds a minimal dev environment: one it-admin account and a couple
-     * of directorates so the rest of the taxonomy (job roles, training
-     * programs, subjects...) can be created through the API/UI afterwards.
+     * of directorates so the rest of the taxonomy (job roles and
+     * their subjects) can be created through the API/UI afterwards.
      */
     public function run(): void
     {
@@ -27,7 +27,12 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        $this->command?->info("Seeded it-admin user: {$itAdmin->email} / password: password");
+        // The well-known seed password must be replaced on first login.
+        if ($itAdmin->wasRecentlyCreated) {
+            $itAdmin->forceFill(['must_change_password' => true])->save();
+        }
+
+        $this->command?->info("Seeded it-admin user: {$itAdmin->email} / password: password (must be changed on first login)");
 
         $transmission = Directorate::firstOrCreate(
             ['name' => 'Transmission Directorate'],

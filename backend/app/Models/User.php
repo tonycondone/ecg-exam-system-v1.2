@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -19,6 +20,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'staff_id',
         'password',
         'role',
         'directorate_id',
@@ -28,12 +30,24 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_last_used_step',
+        'session_version',
     ];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'locked_at' => 'datetime',
+            'failed_login_attempts' => 'integer',
+            'must_change_password' => 'boolean',
+            // Encrypted at rest with APP_KEY: a database leak alone does not
+            // expose the TOTP seeds.
+            'two_factor_secret' => 'encrypted',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_last_used_step' => 'integer',
+            'session_version' => 'integer',
             // Password is hashed automatically on assignment via this cast
             // (Laravel 10+), so `Hash::make()` is never needed at the call
             // site when creating/updating users.
@@ -62,16 +76,6 @@ class User extends Authenticatable
         return $this->hasMany(Approval::class, 'reviewer_id');
     }
 
-    public function examAttempts(): HasMany
-    {
-        return $this->hasMany(ExamAttempt::class);
-    }
-
-    public function createdExams(): HasMany
-    {
-        return $this->hasMany(Exam::class, 'created_by');
-    }
-
     public function generatedSets(): HasMany
     {
         return $this->hasMany(GeneratedSet::class, 'generated_by');
@@ -82,9 +86,156 @@ class User extends Authenticatable
         return $this->hasMany(AuditLog::class);
     }
 
-    public function cohorts(): BelongsToMany
+    protected static function booted(): void
     {
-        return $this->belongsToMany(Cohort::class);
+        // Cut off every existing session and bearer token the moment an
+        // account is deactivated, locked or deleted - not just at next login.
+        // (EnsureAccountIsActive also rejects such users on each request;
+        // this makes the revocation immediate and leaves no live tokens.)
+        static::updated(function (User $user) {
+            $deactivated = $user->wasChanged('status') && $user->status !== 'active';
+            $locked = $user->wasChanged('locked_at') && $user->locked_at !== null;
+
+            if ($deactivated || $locked) {
+                $user->revokeAllAccess();
+            }
+        });
+
+        static::deleted(fn (User $user) => $user->revokeAllAccess());
+    }
+
+    /**
+     * End all of this user's API tokens and login sessions, wherever the
+     * sessions are stored: tokens are deleted, and bumping session_version
+     * makes EnsureSessionIsCurrent sign out every existing session on its
+     * next request.
+     */
+    public function revokeAllAccess(): void
+    {
+        $this->tokens()->delete();
+        $this->bumpSessionVersion();
+
+        // With database sessions, also remove the rows straight away (tidier,
+        // and nothing is left to read). Other stores rely on the version alone.
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $this->getKey())
+                ->delete();
+        }
+    }
+
+    /**
+     * Invalidate every session signed in before now. Uses a plain query (no
+     * model events) because it runs from inside the `updated` event below.
+     */
+    public function bumpSessionVersion(): int
+    {
+        DB::table($this->getTable())->where($this->getKeyName(), $this->getKey())->increment('session_version');
+
+        $version = (int) DB::table($this->getTable())->where($this->getKeyName(), $this->getKey())->value('session_version');
+        $this->setAttribute('session_version', $version);
+        $this->syncOriginalAttribute('session_version');
+
+        return $version;
+    }
+
+    /**
+     * One status for the IT admin console, most urgent first:
+     * deactivated -> locked -> pending (still on a temporary password or
+     * hasn't linked an authenticator) -> active. Mirrored in SQL by
+     * scopeWithAccountStatus() so lists can be filtered the same way.
+     */
+    public function accountStatus(): string
+    {
+        return match (true) {
+            $this->status !== 'active' => 'deactivated',
+            $this->isLocked() => 'locked',
+            $this->must_change_password || ! $this->hasTwoFactorEnabled() => 'pending',
+            default => 'active',
+        };
+    }
+
+    public function scopeWithAccountStatus(Builder $query, string $status): Builder
+    {
+        return match ($status) {
+            'deactivated' => $query->where('status', '!=', 'active'),
+            'locked' => $query->where('status', 'active')->whereNotNull('locked_at'),
+            'pending' => $query->where('status', 'active')->whereNull('locked_at')
+                ->where(fn (Builder $q) => $q->where('must_change_password', true)->orWhereNull('two_factor_confirmed_at')),
+            'active' => $query->where('status', 'active')->whereNull('locked_at')
+                ->where('must_change_password', false)->whereNotNull('two_factor_confirmed_at'),
+            default => $query,
+        };
+    }
+
+    /**
+     * Adds `last_login_at` (latest successful sign-in in the audit log) as a
+     * subquery column, so lists get it without one query per row.
+     */
+    public function scopeWithLastLogin(Builder $query): Builder
+    {
+        return $query->addSelect([
+            'last_login_at' => AuditLog::query()
+                ->select('created_at')
+                ->whereColumn('audit_logs.user_id', 'users.id')
+                ->where('action', 'auth.login')
+                ->latest('created_at')
+                ->limit(1),
+        ]);
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
+    }
+
+    /**
+     * Remove the authenticator enrolment so the user sets it up again at
+     * their next login (lost/replaced phone). Also ends every session/token.
+     */
+    public function resetTwoFactor(): void
+    {
+        $this->forceFill([
+            'two_factor_secret' => null,
+            'two_factor_confirmed_at' => null,
+            'two_factor_last_used_step' => null,
+        ])->save();
+
+        $this->revokeAllAccess();
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->locked_at !== null;
+    }
+
+    /**
+     * Record a failed login and lock the account once the consecutive
+     * failure count reaches the configured maximum. The increment is done
+     * in SQL so parallel attempts cannot both read the same old count.
+     * Returns true if this failure locked the account.
+     */
+    public function registerFailedLogin(): bool
+    {
+        $this->increment('failed_login_attempts');
+
+        // Re-read the stored count: increment() only bumps this in-memory
+        // copy, which may be stale if another attempt landed in parallel.
+        $this->failed_login_attempts = (int) static::whereKey($this->getKey())
+            ->value('failed_login_attempts');
+
+        if ($this->failed_login_attempts >= (int) config('app.login_max_attempts', 3)) {
+            $this->forceFill(['locked_at' => now()])->save();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public function clearFailedLogins(): void
+    {
+        $this->forceFill(['failed_login_attempts' => 0, 'locked_at' => null])->save();
     }
 
     public function isSuperadmin(): bool
@@ -100,10 +251,5 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;
-    }
-
-    public function isCandidate(): bool
-    {
-        return $this->role === UserRole::Candidate;
     }
 }

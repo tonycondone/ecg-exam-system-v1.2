@@ -37,7 +37,7 @@ export async function ensureCsrfCookie(): Promise<void> {
 
 function normalizeError(error: AxiosError): ApiError {
   const responseData = error.response?.data as
-    | { message?: string; errors?: Record<string, string[]> }
+    | { message?: string; errors?: Record<string, string[]>; attempts_left?: number }
     | undefined;
 
   const normalized: ApiError = Object.assign(
@@ -45,6 +45,7 @@ function normalizeError(error: AxiosError): ApiError {
     {
       status: error.response?.status,
       errors: responseData?.errors,
+      attemptsLeft: responseData?.attempts_left,
     },
   );
 
@@ -57,9 +58,22 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401) {
       // Session expired or not authenticated - send the user back to login,
       // unless we're already there to avoid redirect loops.
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      // (/login/verify handles its own 401 - an expired 2FA challenge.)
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
         window.location.href = '/login';
       }
+    }
+
+    // Backend refuses everything except /me, /me/password and /logout while
+    // the user is on a temporary password - send them to replace it.
+    const code = (error.response?.data as { code?: string } | undefined)?.code;
+    if (
+      error.response?.status === 403 &&
+      code === 'password_change_required' &&
+      typeof window !== 'undefined' &&
+      window.location.pathname !== '/change-password'
+    ) {
+      window.location.href = '/change-password';
     }
 
     return Promise.reject(normalizeError(error));

@@ -174,6 +174,10 @@ containers (MySQL 8 + Redis 7) are spun up for the backend job.
 
 ## Production hardening
 
+> **Deploying this release?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md):
+> backups, Redis setup (sessions and cache), migrations, frontend build,
+> checks and rollback, step by step.
+
 Both apps ship with secure defaults; the following MUST be verified before
 going live:
 

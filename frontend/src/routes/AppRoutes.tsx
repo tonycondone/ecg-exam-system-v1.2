@@ -2,38 +2,58 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { LoginPage } from '@/pages/LoginPage';
+import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
+import { TwoFactorPage } from '@/pages/TwoFactorPage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { QuestionsListPage } from '@/pages/QuestionsListPage';
 import { QuestionEditorPage } from '@/pages/QuestionEditorPage';
+import { QuestionImportPage } from '@/pages/QuestionImportPage';
 import { ApprovalQueuePage } from '@/pages/ApprovalQueuePage';
 import { QuestionBankPage } from '@/pages/QuestionBankPage';
-import { QuestionBankPipelinePage } from '@/pages/QuestionBankPipelinePage';
-import { ExamBlueprintBuilderPage } from '@/pages/ExamBlueprintBuilderPage';
-import { ExamGenerationPage } from '@/pages/ExamGenerationPage';
-import { CandidateExamsPage } from '@/pages/CandidateExamsPage';
-import { ExamTakingPage } from '@/pages/ExamTakingPage';
-import { ExamResultsPage } from '@/pages/ExamResultsPage';
-import { ExamsPage } from '@/pages/ExamsPage';
-import { NewExamPage } from '@/pages/NewExamPage';
+import { QuestionSetPage, QuestionSetsPage } from '@/pages/QuestionSetsPage';
 import { UsersPage } from '@/pages/UsersPage';
-import { DirectoratesPage } from '@/pages/DirectoratesPage';
 import { DepartmentPage } from '@/pages/DepartmentPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
+import { JobRolesPage } from '@/pages/admin/JobRolesPage';
+import { DirectoratesPage } from '@/pages/admin/DirectoratesPage';
+import { DirectorateFormPage, JobRoleFormPage, SubjectFormPage } from '@/pages/admin/OrganisationFormPages';
+import { ActivityLogPage, SignInHistoryPage } from '@/pages/admin/LogsPages';
+import { AccountPage } from '@/pages/admin/AccountPage';
+import { useAuth } from '@/hooks/useAuth';
+
+/** IT admins land on the account console; everyone else on their own dashboard. */
+function RoleDashboard() {
+  const { user } = useAuth();
+  return user?.role === 'it-admin' ? <AdminDashboardPage /> : <DashboardPage />;
+}
 
 /**
  * Central route table. Role-based guarding is applied per-route via
- * `ProtectedRoute`'s `allowedRoles` prop, matching the backend's
- * authorization rules:
- *  - it-admin: full access, exclusive access to Users/Directorates.
- *  - admin / superadmin: manage questions, approvals, exams.
- *  - candidate: take exams, view own results.
+ * `ProtectedRoute`'s `allowedRoles` prop:
+ *  - it-admin: the account console only (users, organisation, logs). IT
+ *    admins manage accounts and never see question content.
+ *  - admin: writes questions for their directorate and sees only their own.
+ *  - superadmin: sees every question in their directorate, approves or
+ *    rejects them, writes questions too, and draws random question sets.
  */
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/login/verify" element={<TwoFactorPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
+      <Route
+        path="/change-password"
+        element={
+          <ProtectedRoute>
+            <ChangePasswordPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         element={
@@ -43,12 +63,12 @@ export function AppRoutes() {
         }
       >
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/dashboard" element={<RoleDashboard />} />
 
         <Route
           path="/questions"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
+            <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
               <QuestionsListPage />
             </ProtectedRoute>
           }
@@ -56,15 +76,23 @@ export function AppRoutes() {
         <Route
           path="/questions/new"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
+            <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
               <QuestionEditorPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/questions/import"
+          element={
+            <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+              <QuestionImportPage />
             </ProtectedRoute>
           }
         />
         <Route
           path="/questions/:id"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
+            <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
               <QuestionEditorPage />
             </ProtectedRoute>
           }
@@ -73,78 +101,35 @@ export function AppRoutes() {
         <Route
           path="/approvals"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <ApprovalQueuePage />
             </ProtectedRoute>
           }
         />
 
-        <Route
-          path="/question-pipeline"
-          element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
-              <QuestionBankPipelinePage />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route path="/question-bank" element={<QuestionBankPage />} />
+        <Route path="/question-pipeline" element={<Navigate to="/dashboard" replace />} />
 
         <Route
-          path="/exam-blueprints"
+          path="/question-bank"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
-              <ExamBlueprintBuilderPage />
+            <ProtectedRoute allowedRoles={['superadmin']}>
+              <QuestionBankPage />
             </ProtectedRoute>
           }
         />
         <Route
-          path="/exam-generation"
+          path="/question-sets"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
-              <ExamGenerationPage />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/exams"
-          element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
-              <ExamsPage />
+            <ProtectedRoute allowedRoles={['superadmin']}>
+              <QuestionSetsPage />
             </ProtectedRoute>
           }
         />
         <Route
-          path="/exams/new"
+          path="/question-sets/:id"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin', 'it-admin']}>
-              <NewExamPage />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/my-exams"
-          element={
-            <ProtectedRoute allowedRoles={['candidate']}>
-              <CandidateExamsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/exams/:examId/take"
-          element={
-            <ProtectedRoute allowedRoles={['candidate']}>
-              <ExamTakingPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/exams/:examId/results"
-          element={
-            <ProtectedRoute allowedRoles={['candidate']}>
-              <ExamResultsPage />
+            <ProtectedRoute allowedRoles={['superadmin']}>
+              <QuestionSetPage />
             </ProtectedRoute>
           }
         />
@@ -166,11 +151,84 @@ export function AppRoutes() {
           }
         />
 
+        {/* IT admin console: accounts and organisation only. */}
         <Route
           path="/directorates"
           element={
             <ProtectedRoute allowedRoles={['it-admin']}>
               <DirectoratesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/directorates/new"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <DirectorateFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/directorates/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <DirectorateFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/job-roles/new"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <JobRoleFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/job-roles/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <JobRoleFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/subjects/new"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <SubjectFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/job-roles"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <JobRolesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/activity"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <ActivityLogPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/sign-ins"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <SignInHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/account"
+          element={
+            <ProtectedRoute allowedRoles={['it-admin']}>
+              <AccountPage />
             </ProtectedRoute>
           }
         />

@@ -13,15 +13,12 @@ class AuthTest extends TestCase
     public function test_user_can_login_with_valid_credentials(): void
     {
         $user = User::factory()->create([
-            'email' => 'candidate@ecg-exam.local',
+            'email' => 'member@ecg-exam.local',
             'password' => 'secret-password',
             'status' => 'active',
         ]);
 
-        $response = $this->postJson('/api/v1/login', [
-            'email' => $user->email,
-            'password' => 'secret-password',
-        ]);
+        $response = $this->signInWithTwoFactor($user->email, 'secret-password');
 
         $response->assertOk()
             ->assertJson(['success' => true])
@@ -36,7 +33,7 @@ class AuthTest extends TestCase
     public function test_login_fails_with_invalid_credentials(): void
     {
         $user = User::factory()->create([
-            'email' => 'candidate2@ecg-exam.local',
+            'email' => 'member2@ecg-exam.local',
             'password' => 'correct-password',
             'status' => 'active',
         ]);

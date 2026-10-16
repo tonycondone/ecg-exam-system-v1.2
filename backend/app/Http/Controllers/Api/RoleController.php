@@ -8,6 +8,7 @@ use App\Models\JobRole;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Manages `job_roles` (nested under a Directorate), e.g.
@@ -17,11 +18,11 @@ use Illuminate\Http\Request;
  */
 class RoleController extends Controller
 {
-    public function index(Directorate $directorate): JsonResponse
+    public function index(Request $request, Directorate $directorate): JsonResponse
     {
         $this->authorize('viewAny', JobRole::class);
 
-        return $this->success($directorate->jobRoles()->paginate(15));
+        return $this->success($directorate->jobRoles()->orderBy('name')->paginate($this->perPage($request, 15, self::MAX_PER_PAGE_REFERENCE)));
     }
 
     public function show(Directorate $directorate, JobRole $role): JsonResponse
@@ -37,10 +38,10 @@ class RoleController extends Controller
         $this->authorize('create', JobRole::class);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', $this->uniqueIn($directorate)],
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', 'in:active,inactive'],
-        ]);
+        ], $this->duplicateMessage($request));
 
         $data['directorate_id'] = $directorate->id;
 
@@ -57,10 +58,10 @@ class RoleController extends Controller
         $this->authorize('update', $role);
 
         $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:255'],
+            'name' => ['sometimes', 'string', 'max:255', $this->uniqueIn($directorate)->ignore($role->id)],
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', 'in:active,inactive'],
-        ]);
+        ], $this->duplicateMessage($request));
 
         $old = $role->toArray();
         $role->update($data);
@@ -75,12 +76,28 @@ class RoleController extends Controller
         $this->ensureRoleBelongsToDirectorate($directorate, $role);
         $this->authorize('delete', $role);
 
+        // Questions belong to a job role; the bank must not lose them.
+        if ($count = $role->questions()->count()) {
+            return $this->error("{$role->name} has {$count} question" . ($count === 1 ? '' : 's') . " in the bank, so it can't be deleted.", [], 422);
+        }
+
         $old = $role->toArray();
         $role->delete();
 
         AuditLogService::log($request->user(), 'job_role.deleted', $role, $old, null);
 
         return $this->success(null, 'Job role deleted.');
+    }
+
+    /** Job role names are unique within a directorate (two directorates may both have a Lineman). */
+    private function uniqueIn(Directorate $directorate): \Illuminate\Validation\Rules\Unique
+    {
+        return Rule::unique('job_roles', 'name')->where('directorate_id', $directorate->id);
+    }
+
+    private function duplicateMessage(Request $request): array
+    {
+        return ['name.unique' => trim((string) $request->input('name')) . ' already exists in this directorate.'];
     }
 
     /**

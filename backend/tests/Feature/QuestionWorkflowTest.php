@@ -8,8 +8,6 @@ use App\Models\Directorate;
 use App\Models\JobRole;
 use App\Models\Question;
 use App\Models\Subject;
-use App\Models\Topic;
-use App\Models\TrainingProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,11 +20,7 @@ class QuestionWorkflowTest extends TestCase
 
     private JobRole $jobRole;
 
-    private TrainingProgram $program;
-
     private Subject $subject;
-
-    private Topic $topic;
 
     protected function setUp(): void
     {
@@ -34,9 +28,7 @@ class QuestionWorkflowTest extends TestCase
 
         $this->directorate = Directorate::factory()->create();
         $this->jobRole = JobRole::factory()->create(['directorate_id' => $this->directorate->id]);
-        $this->program = TrainingProgram::factory()->create(['directorate_id' => $this->directorate->id]);
-        $this->subject = Subject::factory()->create(['training_program_id' => $this->program->id]);
-        $this->topic = Topic::factory()->create(['subject_id' => $this->subject->id]);
+        $this->subject = Subject::factory()->create(['job_role_id' => $this->jobRole->id]);
     }
 
     private function questionPayload(): array
@@ -44,9 +36,7 @@ class QuestionWorkflowTest extends TestCase
         return [
             'directorate_id' => $this->directorate->id,
             'job_role_id' => $this->jobRole->id,
-            'training_program_id' => $this->program->id,
             'subject_id' => $this->subject->id,
-            'topic_id' => $this->topic->id,
             'question_text' => 'What does ECG stand for in this context?',
             'question_type' => 'mcq',
             'options' => [
@@ -120,9 +110,7 @@ class QuestionWorkflowTest extends TestCase
         $question = Question::factory()->pending()->create([
             'directorate_id' => $this->directorate->id,
             'job_role_id' => $this->jobRole->id,
-            'training_program_id' => $this->program->id,
             'subject_id' => $this->subject->id,
-            'topic_id' => $this->topic->id,
             'created_by' => $admin->id,
         ]);
 
@@ -154,9 +142,7 @@ class QuestionWorkflowTest extends TestCase
         $question = Question::factory()->pending()->create([
             'directorate_id' => $this->directorate->id,
             'job_role_id' => $this->jobRole->id,
-            'training_program_id' => $this->program->id,
             'subject_id' => $this->subject->id,
-            'topic_id' => $this->topic->id,
             'created_by' => $admin->id,
         ]);
 
@@ -176,9 +162,7 @@ class QuestionWorkflowTest extends TestCase
         $question = Question::factory()->pending()->create([
             'directorate_id' => $this->directorate->id,
             'job_role_id' => $this->jobRole->id,
-            'training_program_id' => $this->program->id,
             'subject_id' => $this->subject->id,
-            'topic_id' => $this->topic->id,
             'created_by' => $admin->id,
         ]);
 
@@ -187,74 +171,5 @@ class QuestionWorkflowTest extends TestCase
 
         $response->assertStatus(403)
             ->assertJson(['success' => false]);
-    }
-
-    public function test_candidate_cannot_create_a_question(): void
-    {
-        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
-
-        $response = $this->actingAs($candidate)
-            ->postJson('/api/v1/questions', $this->questionPayload());
-
-        $response->assertStatus(403);
-    }
-
-    public function test_candidate_cannot_read_a_question_even_in_their_own_directorate(): void
-    {
-        // QuestionPolicy::view() only compared directorate_id, so a candidate
-        // could fetch a question (and with it correct_answer/explanation) for
-        // every question in their directorate.
-        $candidate = User::factory()->create([
-            'role' => UserRole::Candidate,
-            'directorate_id' => $this->directorate->id,
-        ]);
-
-        $question = Question::factory()->approved()->create([
-            'directorate_id' => $this->directorate->id,
-            'job_role_id' => $this->jobRole->id,
-            'training_program_id' => $this->program->id,
-            'subject_id' => $this->subject->id,
-            'topic_id' => $this->topic->id,
-        ]);
-
-        $response = $this->actingAs($candidate)->getJson("/api/v1/questions/{$question->id}");
-
-        $response->assertStatus(403)->assertJson(['success' => false]);
-        $this->assertStringNotContainsString('correct_answer', $response->getContent());
-    }
-
-    public function test_candidate_cannot_list_questions(): void
-    {
-        $candidate = User::factory()->create([
-            'role' => UserRole::Candidate,
-            'directorate_id' => $this->directorate->id,
-        ]);
-
-        $response = $this->actingAs($candidate)->getJson('/api/v1/questions');
-
-        $response->assertStatus(403);
-    }
-
-    public function test_admin_in_the_same_directorate_can_read_a_question(): void
-    {
-        // Guards against over-tightening: reviewers still need the answer key.
-        $admin = User::factory()->create([
-            'role' => UserRole::Admin,
-            'directorate_id' => $this->directorate->id,
-        ]);
-
-        $question = Question::factory()->approved()->create([
-            'directorate_id' => $this->directorate->id,
-            'job_role_id' => $this->jobRole->id,
-            'training_program_id' => $this->program->id,
-            'subject_id' => $this->subject->id,
-            'topic_id' => $this->topic->id,
-        ]);
-
-        $response = $this->actingAs($admin)->getJson("/api/v1/questions/{$question->id}");
-
-        $response->assertOk()
-            ->assertJsonPath('data.id', $question->id)
-            ->assertJsonPath('data.current_version.correct_answer', 'A');
     }
 }

@@ -8,69 +8,73 @@ use App\Models\User;
 use App\Services\AuditLogService;
 
 /**
- * Approve/reject are restricted to `superadmin` and additionally scoped so
- * a superadmin may only decide on questions belonging to their own
- * directorate (cross-directorate review is out of scope for this system).
+ * Who can do what with questions:
+ *
+ *  - IT admin:   nothing. IT admins manage accounts and never see a question.
+ *  - Admin:      writes questions for any job role in their one directorate,
+ *                and sees, edits and submits only the questions they wrote.
+ *  - Superadmin: sees every question in their one directorate, approves or
+ *                rejects them, can write questions too, archives/restores,
+ *                and draws random sets (GeneratedSetPolicy).
  */
 class QuestionPolicy
 {
-    /**
-     * Register a failed authorization for later audit logging.
-     */
     private static function auditFailed(User $user, string $action, Question $question): void
     {
         AuditLogService::logFailedAuthorization($user, $action, $question);
     }
 
+    private static function isAuthor(User $user, Question $question): bool
+    {
+        return (int) $question->created_by === (int) $user->id;
+    }
+
+    private static function inDirectorate(User $user, Question $question): bool
+    {
+        return $user->directorate_id !== null
+            && (int) $user->directorate_id === (int) $question->directorate_id;
+    }
+
+    /** Admins and superadmins with a directorate can work with questions at all. */
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, [UserRole::Admin, UserRole::Superadmin, UserRole::ItAdmin], true);
+        return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)
+            && $user->directorate_id !== null;
     }
 
     public function view(User $user, Question $question): bool
     {
-        if ($user->role === UserRole::ItAdmin) {
-            return true;
-        }
+        $allowed = match ($user->role) {
+            UserRole::Admin => self::isAuthor($user, $question),
+            UserRole::Superadmin => self::inDirectorate($user, $question),
+            default => false,
+        };
 
-        // Staff only. Candidates take exams through the attempt endpoints and
-        // must never fetch a question directly, because the payload carries
-        // correct_answer/explanation. This used to compare directorate_id
-        // alone, so a candidate in the same directorate could read the answer
-        // key for every question in it.
-        if (! in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)) {
+        if (! $allowed) {
             self::auditFailed($user, 'view', $question);
-
-            return false;
         }
 
-        if ($user->directorate_id !== $question->directorate_id) {
-            self::auditFailed($user, 'view', $question);
-
-            return false;
-        }
-
-        return true;
+        return $allowed;
     }
 
     public function create(User $user): bool
     {
-        return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true);
+        return $this->viewAny($user);
     }
 
+    /** Authors edit their own questions; a superadmin may edit any in their directorate. */
     public function update(User $user, Question $question): bool
     {
-        if (! in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)) {
-            return false;
-        }
-
-        return $question->created_by === $user->id || $user->role === UserRole::Superadmin;
+        return match ($user->role) {
+            UserRole::Admin => self::isAuthor($user, $question),
+            UserRole::Superadmin => self::inDirectorate($user, $question),
+            default => false,
+        };
     }
 
     public function delete(User $user, Question $question): bool
     {
-        $allowed = $user->role === UserRole::Superadmin
-            || ($user->role === UserRole::Admin && $question->created_by === $user->id);
+        $allowed = $this->update($user, $question);
 
         if (! $allowed) {
             self::auditFailed($user, 'delete', $question);
@@ -79,16 +83,16 @@ class QuestionPolicy
         return $allowed;
     }
 
+    /** Only the author sends their own question for review. */
     public function submit(User $user, Question $question): bool
     {
         return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)
-            && $question->created_by === $user->id;
+            && self::isAuthor($user, $question);
     }
 
     public function approve(User $user, Question $question): bool
     {
-        $allowed = $user->role === UserRole::Superadmin
-            && $user->directorate_id === $question->directorate_id;
+        $allowed = $user->role === UserRole::Superadmin && self::inDirectorate($user, $question);
 
         if (! $allowed) {
             self::auditFailed($user, 'approve', $question);
@@ -99,29 +103,12 @@ class QuestionPolicy
 
     public function reject(User $user, Question $question): bool
     {
-        $allowed = $user->role === UserRole::Superadmin
-            && $user->directorate_id === $question->directorate_id;
-
-        if (! $allowed) {
-            self::auditFailed($user, 'reject', $question);
-        }
-
-        return $allowed;
+        return $this->approve($user, $question);
     }
 
-    /**
-     * Archiving/restoring is the admin's pipeline control: like approval,
-     * it is a content-governing decision. it-admin is organisation-wide,
-     * superadmin/admin are scoped to their own directorate; candidates
-     * never get here (they are already excluded from viewAny/view).
-     */
+    /** Taking questions in and out of the bank is a superadmin decision. */
     public function archive(User $user, Question $question): bool
     {
-        if ($user->role === UserRole::ItAdmin) {
-            return true;
-        }
-
-        return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)
-            && $user->directorate_id === $question->directorate_id;
+        return $user->role === UserRole::Superadmin && self::inDirectorate($user, $question);
     }
 }

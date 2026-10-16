@@ -1,0 +1,249 @@
+# Deploying to production
+
+Step-by-step for putting this release on the production server. Work through
+it top to bottom; each step says what to run and how to check it worked.
+
+This release turns the system into a **question bank** (no exams, no
+candidates), adds two-factor sign-in for everyone, caches the organisation
+tree, adds database indexes, and moves login sessions to Redis.
+
+> The security settings that must always be right in production (APP_DEBUG,
+> HTTPS cookies, CORS, trusted proxies, ...) are listed in the README under
+> **Production hardening**. This guide assumes those are in place and covers
+> what this release adds or changes.
+
+---
+
+## 0. What the server needs
+
+| Component | Version | Notes |
+|---|---|---|
+| PHP | 8.2+ | Extensions: `pdo_mysql`, `redis` (phpredis), `mbstring`, `openssl`, `fileinfo`, `tokenizer`, `xml`, `ctype`, `bcmath` |
+| MySQL | 8.0+ | |
+| Redis | 7+ | Holds sessions (db 0) and the cache (db 1) |
+| Node.js | 20+ | Only to build the frontend; not needed at runtime |
+| HTTPS | required | Session cookies are `Secure`; sign-in will not work over plain HTTP |
+
+The server must be able to reach `https://api.pwnedpasswords.com` (outbound
+HTTPS). New passwords are checked against known data breaches; only the
+first 5 characters of a hash are sent. If it can't be reached, passwords are
+still accepted (the check is skipped, never blocking). To turn it off
+deliberately: `PASSWORD_BREACH_CHECK=false`.
+
+---
+
+## 1. Back up first
+
+This release contains a migration that **permanently deletes exam data and
+changes every candidate into a deactivated admin** (see step 4). Take both
+backups before doing anything else:
+
+```bash
+mysqldump --single-transaction -u <user> -p <database> > ecg-before-question-bank-$(date +%F).sql
+cp backend/.env backend/.env.before-question-bank
+```
+
+Check the dump is not empty (`ls -lh`) and keep it somewhere off the server.
+
+---
+
+## 2. Set up Redis
+
+Edit the Redis config (usually `/etc/redis/redis.conf`), then restart Redis.
+
+```conf
+# Only this server may connect; never expose Redis to the network.
+bind 127.0.0.1 ::1
+protected-mode yes
+
+# Require a password (put the same value in REDIS_PASSWORD, step 3).
+requirepass <a-long-random-password>
+
+# Save to disk, so a Redis restart does NOT sign everybody out.
+appendonly yes
+appendfsync everysec
+
+# Leave headroom; sessions and cache entries all expire on their own.
+maxmemory 512mb
+maxmemory-policy volatile-lru
+```
+
+```bash
+sudo systemctl restart redis
+redis-cli -a '<password>' ping          # → PONG
+redis-cli -a '<password>' config get appendonly   # → appendonly yes
+```
+
+`maxmemory` of 512 MB is generous for this system (a session is a few KB). If
+Redis ever fills up, the oldest entries are evicted, which signs those users
+out; watch memory with `redis-cli -a '<password>' info memory`.
+
+---
+
+## 3. Update `backend/.env`
+
+Change or add these lines (leave everything else as it is):
+
+```dotenv
+# Sessions in Redis (database 0). Cache stays in Redis database 1, so
+# `php artisan cache:clear` never signs anyone out.
+SESSION_DRIVER=redis
+CACHE_STORE=redis
+
+REDIS_CLIENT=phpredis
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+REDIS_PASSWORD=<the requirepass value from step 2>
+REDIS_DB=0
+REDIS_CACHE_DB=1
+
+# Two-factor sign-in (Microsoft Authenticator). Required for every account.
+TWO_FACTOR_ENABLED=true
+TWO_FACTOR_CHALLENGE_TTL=300
+
+# No queued jobs exist in this release; work runs immediately.
+QUEUE_CONNECTION=sync
+```
+
+> **Never change `APP_KEY` on a live system.** It encrypts every user's
+> authenticator secret. A new key makes all of them unreadable, so every
+> person, IT admins included, has to be reset with `user:reset-2fa` and
+> enrol again. It also signs everyone out.
+
+---
+
+## 4. Deploy the backend
+
+```bash
+cd backend
+php artisan down --retry=60
+
+git pull                       # or copy the release in
+composer install --no-dev --optimize-autoloader
+
+php artisan migrate --force
+php artisan optimize:clear
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+
+sudo systemctl reload php8.2-fpm   # your PHP-FPM service name may differ
+php artisan up
+```
+
+The migrations in this release, in order:
+
+| Migration | What it does | Reversible |
+|---|---|---|
+| `000027_replace_programs_with_job_roles` | Directorate → Job role → Subject structure; removes training programs, topics and cohorts | Structure yes, removed data no |
+| `000028_remove_exams_and_candidates` | **Drops all exam, blueprint and attempt tables.** Changes every `candidate` into an `admin` with status `inactive` and no job role | **No**: restore from the step 1 backup |
+| `000029_add_query_indexes` | Adds 8 indexes on questions, audit log and question sets | Yes |
+| `000030_add_session_version_to_users` | Adds `users.session_version`, used to sign out every device after a password or authenticator reset | Yes |
+
+On a large `audit_logs` table, migration `000029` can take a minute while
+MySQL builds the indexes; that's why the site is in maintenance mode.
+
+After migrating, review the former candidates (Users page → filter
+"Deactivated"). They can't sign in until an IT admin gives each one a
+directorate and reactivates them, or deletes them.
+
+---
+
+## 5. Build and publish the frontend
+
+```bash
+cd frontend
+npm ci
+npm install --save-dev @types/node     # one-off: the build's type check needs it
+```
+
+Create `frontend/.env.production`:
+
+```dotenv
+VITE_API_BASE_URL=https://<your-backend-domain>/api/v1
+VITE_APP_NAME="ECG Exam System"
+```
+
+```bash
+npm run build        # type-checks, then writes the site into frontend/dist
+```
+
+Upload `frontend/dist/` to the web server that serves the frontend (replace
+the old files completely). Make sure the server sends `index.html` for any
+unknown path, so links like `/question-sets/12` work on refresh.
+
+The frontend's address must be listed in `SANCTUM_STATEFUL_DOMAINS` and
+`CORS_ALLOWED_ORIGINS` in `backend/.env`, or sign-in will fail.
+
+---
+
+## 6. Tell people what to expect
+
+- **Everyone is signed out once.** Their sessions were in MySQL and are now in
+  Redis; old ones aren't carried over. They just sign in again.
+- **First sign-in after this release asks everyone to link Microsoft
+  Authenticator** (scan a QR code, enter the 6-digit code). After that, every
+  sign-in asks for a code from the app.
+- If someone loses their phone, an IT admin uses **Users → ⋯ → Reset
+  authenticator**, and they enrol again at their next sign-in.
+
+---
+
+## 7. Check it worked
+
+Work through these on the live site:
+
+1. **Sign in** as an IT admin: password, then authenticator code. The console
+   dashboard opens.
+2. **Sessions are in Redis:**
+   ```bash
+   redis-cli -a '<password>' -n 0 --scan --pattern '*session*' | head
+   ```
+   One key per signed-in browser.
+3. **Organisation cache works:** open **Directorates**, then:
+   ```bash
+   redis-cli -a '<password>' -n 1 --scan --pattern '*organisation.tree*'
+   ```
+   One key. Add a job role and reload the page: it appears immediately (the
+   cache is rebuilt on every change).
+4. **Resets sign out other devices:** sign in as a test user in a second
+   browser. As IT admin, reset that user's password. In the second browser,
+   click anything: it's sent back to sign-in with *"You were signed out
+   because your password or authenticator was reset."*
+5. **Indexes are in place:**
+   ```sql
+   SHOW INDEX FROM questions WHERE Key_name LIKE 'questions_%status%';
+   SHOW INDEX FROM audit_logs WHERE Key_name LIKE 'audit_logs_%created%';
+   ```
+6. **Roles behave:** an admin sees only questions they wrote; a superadmin sees
+   their directorate's, can approve or reject, and can draw question sets.
+
+---
+
+## 8. If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| Nobody can stay signed in | Check Redis is running and `REDIS_PASSWORD` matches `requirepass`. To fall back temporarily: `SESSION_DRIVER=database`, then `php artisan config:cache` |
+| Sign-in fails with a CSRF or 419 error | The frontend's domain is missing from `SANCTUM_STATEFUL_DOMAINS`, or the site isn't on HTTPS |
+| Directorates or job roles look out of date | Someone edited the database directly (which skips the automatic cache refresh). Run `php artisan cache:clear` |
+| The only IT admin is locked out | `php artisan user:unlock <email>` |
+| The only IT admin lost their phone | `php artisan user:reset-2fa <email>`, then they enrol again |
+| Need to undo the indexes or session versions | `php artisan migrate:rollback --step=2` |
+| Need exam data or candidates back | Not possible by rollback: restore the step 1 `mysqldump` |
+
+Both break-glass commands are recorded in the activity log.
+
+---
+
+## 9. Keeping it healthy
+
+- **Audit log growth.** Every sign-in, failed attempt and change adds a row.
+  The indexes keep it fast, but plan to archive rows older than a year or two
+  (export, then delete) once it reaches millions of rows.
+- **Redis memory.** Check `info memory` now and then; raise `maxmemory` if it
+  gets near the limit.
+- **Backups.** Keep the nightly MySQL dump. Redis needs no backup of its own:
+  losing it only signs people out and empties the cache, which rebuilds itself.
+- **Direct database edits** (fixing a row by hand) bypass the automatic cache
+  refresh; follow them with `php artisan cache:clear`.

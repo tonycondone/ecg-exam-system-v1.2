@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { Button } from '@/components/Button';
-import { FormField } from '@/components/FormField';
-import { inputClassName } from '@/utils/ui';
+import { isTwoFactorChallenge } from '@/api/auth';
+import { Icon } from '@/components/Icon';
+import logo from '@/assets/ecg-logo.png';
 import type { ApiError } from '@/types';
 
 const loginSchema = z.object({
@@ -21,6 +21,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [apiError, setApiError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -34,10 +35,26 @@ export function LoginPage() {
   const onSubmit = async (values: LoginFormValues) => {
     setApiError(null);
     try {
-      await login(values);
-      const redirectTo =
-        (location.state as { from?: { pathname: string } } | null)?.from?.pathname ??
-        '/dashboard';
+      const result = await login(values);
+      const from = (location.state as { from?: { pathname: string } } | null)?.from;
+
+      if (isTwoFactorChallenge(result)) {
+        // Password OK, but not signed in until the authenticator code is
+        // verified. The challenge lives only in router state (memory).
+        navigate('/login/verify', {
+          replace: true,
+          state: {
+            challengeToken: result.challenge_token,
+            setupRequired: result.setup_required,
+            from,
+          },
+        });
+        return;
+      }
+
+      const redirectTo = result?.user.must_change_password
+        ? '/change-password'
+        : (from?.pathname ?? '/dashboard');
       navigate(redirectTo, { replace: true });
     } catch (error) {
       const err = error as ApiError;
@@ -46,47 +63,88 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-sm rounded-lg bg-white p-8 shadow-md">
-        <h1 className="mb-1 text-center text-2xl font-bold text-gray-900">ECG Exam System</h1>
-        <p className="mb-6 text-center text-sm text-gray-500">Sign in to your account</p>
-
-        {apiError && (
-          <div
-            role="alert"
-            className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
-          >
-            {apiError}
+    <main className="login">
+      <section className="login-form">
+        <div>
+          <div className="brand">
+            <img src={logo} alt="Electricity Company of Ghana" />
+            <div>
+              <b>Exam system</b>
+              <span>ECG Training Centre</span>
+            </div>
           </div>
-        )}
+          <h1>Welcome back!</h1>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-          <FormField label="Email" htmlFor="email" error={errors.email?.message}>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              className={`${inputClassName} focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500`}
-              {...register('email')}
-            />
-          </FormField>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate>
+            {apiError && (
+              <p className="notice" role="alert">
+                {apiError}
+              </p>
+            )}
 
-          <FormField label="Password" htmlFor="password" error={errors.password?.message}>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              className={`${inputClassName} focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500`}
-              {...register('password')}
-            />
-          </FormField>
+            <div className="field">
+              <label htmlFor="email">
+                Email <i aria-hidden="true">*</i>
+              </label>
+              <input
+                id="email"
+                className="input"
+                type="email"
+                autoComplete="username"
+                placeholder="Enter your work email"
+                aria-invalid={errors.email ? true : undefined}
+                {...register('email')}
+              />
+              {errors.email && (
+                <p className="error-text" role="alert">
+                  {errors.email.message}
+                </p>
+              )}
+            </div>
 
-          <Button type="submit" isLoading={isSubmitting} className="mt-2 w-full">
-            Sign in
-          </Button>
-        </form>
-      </div>
-    </div>
+            <div className="field">
+              <label htmlFor="password">
+                Password <i aria-hidden="true">*</i>
+              </label>
+              <div className="control">
+                <input
+                  id="password"
+                  className="input"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Enter password"
+                  aria-invalid={errors.password ? true : undefined}
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  className="toggle"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  <Icon name={showPassword ? 'eye' : 'eyeOff'} />
+                </button>
+              </div>
+              {errors.password && (
+                <p className="error-text" role="alert">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+
+            <div className="row">
+              <span />
+              <Link to="/forgot-password">Forgot your password?</Link>
+            </div>
+
+            <button type="submit" className="btn block" disabled={isSubmitting}>
+              {isSubmitting ? 'Checking...' : 'Log in'}
+            </button>
+          </form>
+        </div>
+      </section>
+      <div className="login-art" aria-hidden="true" />
+    </main>
   );
 }
 

@@ -1,41 +1,19 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  useApprovalQueue,
-  useApproveQuestion,
-  useRejectQuestion,
-} from '@/features/approvals/useApprovals';
+import { useApprovalQueue } from '@/features/approvals/useApprovals';
+import { ReviewActions } from '@/features/approvals/ReviewActions';
 import { PageHeader } from '@/components/PageHeader';
+import { Pager } from '@/components/Pager';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
-import { Button } from '@/components/Button';
-import { Modal } from '@/components/Modal';
+import { usePagination } from '@/hooks/usePagination';
 import { formatDate } from '@/utils/formatDate';
 
-import { truncateText, inputClassName } from '@/utils/ui';
+import { truncateText } from '@/utils/ui';
 import type { Question } from '@/types';
 
 export function ApprovalQueuePage() {
-  const [page] = useState(1);
-  const { data, isLoading } = useApprovalQueue(page);
-  const approveMutation = useApproveQuestion();
-  const rejectMutation = useRejectQuestion();
-
-  const [rejectTarget, setRejectTarget] = useState<Question | null>(null);
-  const [rejectComment, setRejectComment] = useState('');
-
-  const closeRejectModal = () => {
-    setRejectTarget(null);
-    setRejectComment('');
-  };
-
-  const confirmReject = () => {
-    if (!rejectTarget) return;
-    rejectMutation.mutate(
-      { id: rejectTarget.id, comment: rejectComment },
-      { onSuccess: closeRejectModal },
-    );
-  };
+  const { listRef, page, setPage, pageSize } = usePagination({ rowHeight: 58 });
+  const { data, isLoading } = useApprovalQueue(page, pageSize);
 
   const columns: TableColumn<Question>[] = [
     {
@@ -47,72 +25,30 @@ export function ApprovalQueuePage() {
         </Link>
       ),
     },
+    { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? '—' },
     { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? row.subject_id },
-    { key: 'author', header: 'Author', render: (row) => row.author?.name ?? '—' },
-    { key: 'created_at', header: 'Submitted', render: (row) => formatDate(row.created_at) },
+    { key: 'author', header: 'Written by', render: (row) => row.author?.name ?? '—' },
+    { key: 'submitted_at', header: 'Submitted', render: (row) => formatDate(row.submitted_at ?? row.created_at) },
     {
       key: 'actions',
       header: 'Actions',
-      render: (row) => (
-        <div className="flex gap-2">
-          <Button
-            variant="primary"
-            isLoading={approveMutation.isPending && approveMutation.variables === row.id}
-            onClick={() => approveMutation.mutate(row.id)}
-          >
-            Approve
-          </Button>
-          <Button variant="danger" onClick={() => setRejectTarget(row)}>
-            Reject
-          </Button>
-        </div>
-      ),
+      render: (row) => <ReviewActions questionId={row.id} layout="menu" />,
     },
   ];
 
   return (
     <div>
       <PageHeader title="Approval queue" />
-      <Table
-        columns={columns}
-        data={data?.data ?? []}
-        rowKey={(row) => row.id}
-        isLoading={isLoading}
-        emptyMessage="No questions are awaiting review."
-      />
-
-      <Modal
-        isOpen={rejectTarget !== null}
-        title="Reject question"
-        onClose={closeRejectModal}
-        footer={
-          <>
-            <Button variant="secondary" onClick={closeRejectModal}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              isLoading={rejectMutation.isPending}
-              disabled={rejectComment.trim().length === 0}
-              onClick={confirmReject}
-            >
-              Confirm rejection
-            </Button>
-          </>
-        }
-      >
-        <label htmlFor="reject-comment" className="mb-1 block text-sm font-medium text-gray-700">
-          Reason for rejection
-        </label>
-        <textarea
-          id="reject-comment"
-          rows={3}
-          value={rejectComment}
-          onChange={(event) => setRejectComment(event.target.value)}
-          className={`w-full ${inputClassName}`}
-          placeholder="Explain what needs to change before this question can be approved…"
+      <div ref={listRef}>
+        <Table
+          columns={columns}
+          data={data?.data ?? []}
+          rowKey={(row) => row.id}
+          isLoading={isLoading}
+          emptyMessage="No questions are waiting for review. Questions appear here once their author submits them."
         />
-      </Modal>
+        <Pager page={page} pageSize={pageSize} total={data?.meta.total ?? 0} onPage={setPage} noun="questions" />
+      </div>
     </div>
   );
 }

@@ -8,10 +8,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Represents an organisational/exam category (e.g. "Power Systems
- * Engineer"), backed by the `job_roles` table. Named `JobRole` (rather than
- * `Role`) to avoid confusion with the `users.role` RBAC enum - see the
- * comment in the `job_roles` migration for the full rationale.
+ * A job role (designation) within a directorate, e.g. "Power Systems
+ * Engineer". Questions are written for a job role (Directorate -> Job role
+ * -> Subject -> Question) and random question sets are drawn per job role.
+ * Backed by the `job_roles` table. Named `JobRole` (rather than `Role`) to
+ * avoid confusion with the `users.role` RBAC enum - see the comment in the
+ * `job_roles` migration for the full rationale.
  */
 class JobRole extends Model
 {
@@ -31,11 +33,17 @@ class JobRole extends Model
         return $this->belongsTo(Directorate::class);
     }
 
+    public function subjects(): HasMany
+    {
+        return $this->hasMany(Subject::class);
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class);
     }
 
+    /** Random question sets drawn for this job role. */
     public function generatedSets(): HasMany
     {
         return $this->hasMany(GeneratedSet::class);

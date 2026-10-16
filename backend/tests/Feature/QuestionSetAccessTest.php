@@ -4,20 +4,17 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\Directorate;
-use App\Models\GeneratedSet;
-use App\Models\GeneratedSetQuestion;
 use App\Models\JobRole;
 use App\Models\Question;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Regression tests for the question-set answer-key leak (C3):
- *  - the endpoints had no authorization at all, so any authenticated user
- *    (including candidates) could list and read generated sets, and
- *  - `show` serialized the nested QuestionVersion model raw, exposing
- *    `correct_answer` / `explanation` to callers.
+ * Random question sets: only a superadmin draws them, only from approved
+ * questions in their own directorate, and only they can see them (with the
+ * answer key, as frozen when the set was drawn).
  */
 class QuestionSetAccessTest extends TestCase
 {
@@ -27,7 +24,9 @@ class QuestionSetAccessTest extends TestCase
 
     private JobRole $jobRole;
 
-    private GeneratedSet $set;
+    private Subject $safety;
+
+    private User $superadmin;
 
     protected function setUp(): void
     {
@@ -35,88 +34,178 @@ class QuestionSetAccessTest extends TestCase
 
         $this->directorate = Directorate::factory()->create();
         $this->jobRole = JobRole::factory()->create(['directorate_id' => $this->directorate->id]);
+        $this->safety = Subject::factory()->create(['job_role_id' => $this->jobRole->id]);
+        $this->superadmin = User::factory()->create([
+            'role' => UserRole::Superadmin,
+            'directorate_id' => $this->directorate->id,
+        ]);
+    }
 
-        $question = Question::factory()->approved()->create([
+    private function approvedQuestions(int $count, array $attributes = []): void
+    {
+        Question::factory()->approved()->count($count)->create(array_merge([
             'directorate_id' => $this->directorate->id,
             'job_role_id' => $this->jobRole->id,
-        ]);
+            'subject_id' => $this->safety->id,
+        ], $attributes));
+    }
 
-        $this->set = GeneratedSet::create([
+    private function draw(User $user, array $payload = [])
+    {
+        return $this->actingAs($user)->postJson('/api/v1/question-sets/generate', array_merge([
+            'job_role_id' => $this->jobRole->id,
+            'count' => 3,
+        ], $payload));
+    }
+
+    public function test_superadmin_draws_a_random_set_of_approved_questions(): void
+    {
+        $this->approvedQuestions(5);
+        Question::factory()->count(4)->create([ // drafts are never drawn
             'directorate_id' => $this->directorate->id,
             'job_role_id' => $this->jobRole->id,
-            'generated_by' => User::factory()->create(['role' => UserRole::Superadmin])->id,
-            'question_count' => 1,
-            'generated_at' => now(),
+            'subject_id' => $this->safety->id,
         ]);
 
-        GeneratedSetQuestion::create([
-            'generated_set_id' => $this->set->id,
-            'question_id' => $question->id,
-            'question_version_id' => $question->current_version_id,
-            'position' => 1,
+        $response = $this->draw($this->superadmin)->assertCreated();
+
+        $questions = $response->json('data.questions');
+        $this->assertCount(3, $questions);
+        $this->assertCount(3, array_unique(array_column($questions, 'question_id')));
+        $approvedIds = Question::where('status', 'approved')->pluck('id')->all();
+        foreach ($questions as $question) {
+            $this->assertContains($question['question_id'], $approvedIds);
+            $this->assertSame('A', $question['correct_answer']); // marking scheme included
+        }
+        $this->assertDatabaseHas('audit_logs', ['action' => 'question_set.generated']);
+    }
+
+    public function test_a_set_can_be_narrowed_to_one_subject(): void
+    {
+        $this->approvedQuestions(2);
+        $electrical = Subject::factory()->create(['job_role_id' => $this->jobRole->id]);
+        $this->approvedQuestions(3, ['subject_id' => $electrical->id]);
+
+        $questions = $this->draw($this->superadmin, ['subject_id' => $electrical->id])
+            ->assertCreated()
+            ->json('data.questions');
+
+        $electricalIds = Question::where('subject_id', $electrical->id)->pluck('id')->all();
+        $this->assertEqualsCanonicalizing($electricalIds, array_column($questions, 'question_id'));
+    }
+
+    public function test_drawing_more_than_the_bank_holds_is_refused_with_the_count(): void
+    {
+        $this->approvedQuestions(2);
+
+        $this->draw($this->superadmin, ['count' => 5])
+            ->assertStatus(422)
+            ->assertJsonPath('message', "Only 2 approved questions are available for {$this->jobRole->name}, so a set of 5 can't be drawn.");
+    }
+
+    public function test_only_superadmins_can_draw_or_list_sets(): void
+    {
+        $this->approvedQuestions(3);
+
+        foreach ([User::factory()->itAdmin()->create(), User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id])] as $user) {
+            $this->draw($user)->assertStatus(403);
+            $this->actingAs($user)->getJson('/api/v1/question-sets')->assertStatus(403);
+        }
+    }
+
+    public function test_superadmins_draw_only_from_their_own_directorate(): void
+    {
+        $other = User::factory()->create(['role' => UserRole::Superadmin]); // another directorate
+        $this->approvedQuestions(3);
+
+        $this->draw($other)->assertStatus(422)->assertJsonValidationErrors([
+            'job_role_id' => 'Choose a job role from your directorate.',
         ]);
     }
 
-    public function test_candidate_cannot_list_question_sets(): void
+    public function test_sets_are_private_to_their_directorates_superadmins(): void
     {
-        $candidate = User::factory()->create(['role' => UserRole::Candidate]);
+        $this->approvedQuestions(3);
+        $setId = $this->draw($this->superadmin)->json('data.id');
 
-        $response = $this->actingAs($candidate)->getJson('/api/v1/question-sets');
+        $this->actingAs($this->superadmin)->getJson("/api/v1/question-sets/{$setId}")->assertOk();
+        $this->actingAs($this->superadmin)->getJson('/api/v1/question-sets')->assertOk()->assertJsonPath('data.0.id', $setId);
 
-        $response->assertStatus(403)->assertJson(['success' => false]);
+        $outsider = User::factory()->create(['role' => UserRole::Superadmin]);
+        $this->actingAs($outsider)->getJson("/api/v1/question-sets/{$setId}")->assertStatus(403);
+        $this->actingAs($outsider)->getJson('/api/v1/question-sets')->assertOk()->assertJsonCount(0, 'data');
     }
 
-    public function test_candidate_cannot_read_a_question_set(): void
+    public function test_a_set_downloads_as_a_word_paper_with_the_answer_key_on_its_own_page(): void
     {
-        $candidate = User::factory()->create([
-            'role' => UserRole::Candidate,
-            'directorate_id' => $this->directorate->id,
-        ]);
+        $this->approvedQuestions(2);
+        $set = $this->draw($this->superadmin, ['count' => 2])->json('data');
 
-        $response = $this->actingAs($candidate)->getJson("/api/v1/question-sets/{$this->set->id}");
+        $response = $this->actingAs($this->superadmin)->get("/api/v1/question-sets/{$set['id']}/export")->assertOk();
+        $this->assertSame(
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            $response->headers->get('Content-Type'),
+        );
+        $this->assertStringContainsString("question-set-{$set['id']}.docx", $response->headers->get('Content-Disposition'));
 
-        $response->assertStatus(403)->assertJson(['success' => false]);
+        // Read the document back.
+        $path = tempnam(sys_get_temp_dir(), 'set');
+        file_put_contents($path, $response->getContent());
+        $lines = array_column(\App\Services\QuestionImport\Docx::paragraphs($path), 'text');
+        $text = implode("\n", $lines);
+
+        $first = $set['questions'][0];
+        $this->assertStringContainsString("{$this->jobRole->name} question paper", $text);
+        $this->assertStringContainsString('1. '.$first['question_text'], $text);
+        $this->assertStringContainsString('Staff ID:', $text);
+
+        // The answer key comes after the questions, starting on a new page.
+        $keyAt = array_search('Answer key', $lines, true);
+        $this->assertNotFalse($keyAt);
+        $this->assertGreaterThan(array_search('1. '.$first['question_text'].'  (1 mark)', $lines, true), $keyAt);
+        $this->assertStringContainsString('<w:pageBreakBefore/>', $this->documentXml($response->getContent()));
+        $this->assertContains('1. A. '.$first['options'][0]['text'], array_slice($lines, $keyAt));
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'question_set.exported', 'entity_id' => $set['id']]);
     }
 
-    public function test_admin_can_read_a_question_set_without_the_answer_key(): void
+    public function test_only_the_directorates_superadmins_can_download_a_set(): void
     {
-        $admin = User::factory()->create([
-            'role' => UserRole::Admin,
-            'directorate_id' => $this->directorate->id,
-        ]);
+        $this->approvedQuestions(1);
+        $setId = $this->draw($this->superadmin, ['count' => 1])->json('data.id');
 
-        $response = $this->actingAs($admin)->getJson("/api/v1/question-sets/{$this->set->id}");
-
-        $response->assertOk()->assertJsonPath('data.id', $this->set->id);
-
-        $questionText = $response->json('data.questions.0.question_text');
-        $this->assertIsString($questionText);
-        $this->assertNotSame('', $questionText);
-
-        // The answer key and rationale must never appear anywhere in the payload.
-        $response->assertJsonMissingPath('data.questions.0.correct_answer');
-        $response->assertJsonMissingPath('data.questions.0.explanation');
-        $this->assertStringNotContainsString('correct_answer', $response->getContent());
+        $this->actingAs(User::factory()->create(['role' => UserRole::Superadmin]))
+            ->getJson("/api/v1/question-sets/{$setId}/export")->assertStatus(403);
+        $this->actingAs(User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]))
+            ->getJson("/api/v1/question-sets/{$setId}/export")->assertStatus(403);
     }
 
-    public function test_admin_from_another_directorate_cannot_read_the_set(): void
+    /** The raw document XML (stored entries, as our writer produces). */
+    private function documentXml(string $docx): string
     {
-        $outsider = User::factory()->create([
-            'role' => UserRole::Admin,
-            'directorate_id' => Directorate::factory()->create()->id,
-        ]);
+        $start = strpos($docx, '<w:document');
 
-        $response = $this->actingAs($outsider)->getJson("/api/v1/question-sets/{$this->set->id}");
-
-        $response->assertStatus(403);
+        return substr($docx, $start, strpos($docx, '</w:document>', $start) - $start);
     }
 
-    public function test_it_admin_can_read_any_question_set(): void
+    public function test_a_set_keeps_the_question_version_it_was_drawn_with(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $this->approvedQuestions(1);
+        $set = $this->draw($this->superadmin, ['count' => 1])->json('data');
+        $original = $set['questions'][0]['question_text'];
 
-        $response = $this->actingAs($itAdmin)->getJson("/api/v1/question-sets/{$this->set->id}");
+        // Editing the question afterwards creates a new version...
+        $question = Question::find($set['questions'][0]['question_id']);
+        $this->actingAs($this->superadmin)->putJson("/api/v1/questions/{$question->id}", [
+            'question_text' => 'Rewritten after the set was drawn',
+            'question_type' => 'essay',
+            'marks' => 1,
+            'difficulty' => 'easy',
+        ])->assertOk();
 
-        $response->assertOk()->assertJsonPath('data.id', $this->set->id);
+        // ...but the set still shows what was drawn.
+        $this->actingAs($this->superadmin)->getJson("/api/v1/question-sets/{$set['id']}")
+            ->assertOk()
+            ->assertJsonPath('data.questions.0.question_text', $original);
     }
 }

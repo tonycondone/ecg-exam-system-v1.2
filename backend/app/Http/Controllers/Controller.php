@@ -6,6 +6,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Validation\ValidatesRequests;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 abstract class Controller
@@ -56,6 +57,25 @@ abstract class Controller
         $payload['message'] = $message;
 
         return response()->json($payload, $status);
+    }
+
+    /** The most rows a list returns in one page, whatever the client asks for. */
+    public const MAX_PER_PAGE = 100;
+
+    /**
+     * Short reference lists (directorates, job roles, subjects) fill whole
+     * dropdowns in one request, so they allow more.
+     */
+    public const MAX_PER_PAGE_REFERENCE = 500;
+
+    /**
+     * Rows per page for a list: the client's ?per_page= (the SPA sizes pages
+     * to fit the screen), kept between 1 and $max so nobody can ask for a
+     * whole table in one request.
+     */
+    protected function perPage(Request $request, int $default = 15, int $max = self::MAX_PER_PAGE): int
+    {
+        return max(1, min($max, $request->integer('per_page', $default)));
     }
 
     /**

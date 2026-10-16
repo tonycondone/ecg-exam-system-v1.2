@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { listQuestions } from '@/api/questions';
 import { PageHeader } from '@/components/PageHeader';
+import { Pager } from '@/components/Pager';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { Badge } from '@/components/Badge';
+import { usePagination } from '@/hooks/usePagination';
 import { debounce } from '@/utils/debounce';
 import { inputClassName } from '@/utils/ui';
 import type { DifficultyLevel, Question } from '@/types';
@@ -24,23 +26,30 @@ export function QuestionBankPage() {
     [],
   );
 
+  const { listRef, page, setPage, pageSize } = usePagination({
+    rowHeight: 56,
+    resetOn: [debouncedSearch, difficulty],
+  });
+
+  // Search and difficulty are filtered on the server, so they cover every
+  // page of the bank, not just the rows already loaded.
   const { data, isLoading } = useQuery({
-    queryKey: ['question-bank', debouncedSearch, difficulty],
+    queryKey: ['question-bank', debouncedSearch, difficulty, page, pageSize],
     queryFn: () =>
       listQuestions({
         status: 'approved',
         search: debouncedSearch || undefined,
+        difficulty: difficulty === 'all' ? undefined : difficulty,
+        page,
+        per_page: pageSize,
       }),
+    placeholderData: keepPreviousData,
   });
-
-  const filteredData = (data?.data ?? []).filter(
-    (question) => difficulty === 'all' || question.difficulty === difficulty,
-  );
 
   const columns: TableColumn<Question>[] = [
     { key: 'question_text', header: 'Question', render: (row) => row.question_text ?? '—' },
     { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? row.subject_id },
-    { key: 'topic', header: 'Topic', render: (row) => row.topic?.name ?? row.topic_id },
+    { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? row.job_role_id },
     {
       key: 'difficulty',
       header: 'Difficulty',
@@ -57,6 +66,7 @@ export function QuestionBankPage() {
         <input
           type="search"
           placeholder="Search approved questions…"
+          aria-label="Search approved questions"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -66,6 +76,7 @@ export function QuestionBankPage() {
         />
         <select
           value={difficulty}
+          aria-label="Difficulty"
           onChange={(event) => setDifficulty(event.target.value as DifficultyLevel | 'all')}
           className={inputClassName}
         >
@@ -77,13 +88,16 @@ export function QuestionBankPage() {
         </select>
       </div>
 
-      <Table
-        columns={columns}
-        data={filteredData}
-        rowKey={(row) => row.id}
-        isLoading={isLoading}
-        emptyMessage="No approved questions match your filters."
-      />
+      <div ref={listRef}>
+        <Table
+          columns={columns}
+          data={data?.data ?? []}
+          rowKey={(row) => row.id}
+          isLoading={isLoading}
+          emptyMessage="No approved questions match your filters."
+        />
+        <Pager page={page} pageSize={pageSize} total={data?.meta.total ?? 0} onPage={setPage} noun="questions" />
+      </div>
     </div>
   );
 }

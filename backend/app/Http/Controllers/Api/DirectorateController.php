@@ -14,7 +14,7 @@ class DirectorateController extends Controller
     {
         $this->authorize('viewAny', Directorate::class);
 
-        return $this->success(Directorate::query()->paginate($request->integer('per_page', 15)));
+        return $this->success(Directorate::query()->paginate($this->perPage($request, 15, self::MAX_PER_PAGE_REFERENCE)));
     }
 
     public function show(Directorate $directorate): JsonResponse

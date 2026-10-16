@@ -10,6 +10,10 @@ import { inputClassName } from '@/utils/ui';
 import { Button } from '@/components/Button';
 import { Spinner } from '@/components/Spinner';
 import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
+import { ReviewActions } from '@/features/approvals/ReviewActions';
+import { useArchiveQuestion, useRestoreQuestion } from '@/features/questions/useQuestionPipeline';
+import { useDirectorates, useJobRoles, useSubjects } from '@/features/taxonomy/useTaxonomy';
 import type { ApiError, DifficultyLevel, QuestionType } from '@/types';
 
 const optionSchema = z.object({
@@ -19,11 +23,9 @@ const optionSchema = z.object({
 
 const questionSchema = z
   .object({
-    directorate_id: z.coerce.number().min(1, 'Directorate is required'),
-    job_role_id: z.coerce.number().min(1, 'Job role is required'),
-    training_program_id: z.coerce.number().min(1, 'Training program is required'),
-    subject_id: z.coerce.number().min(1, 'Subject is required'),
-    topic_id: z.coerce.number().min(1, 'Topic is required'),
+    directorate_id: z.coerce.number().min(1, 'Choose a directorate'),
+    job_role_id: z.coerce.number().min(1, 'Choose a job role'),
+    subject_id: z.coerce.number().min(1, 'Choose a subject'),
     question_text: z.string().min(1, 'Question text is required'),
     question_type: z.enum(['mcq', 'true_false', 'essay']),
     options: z.array(optionSchema),
@@ -45,6 +47,7 @@ const DIFFICULTIES: DifficultyLevel[] = ['easy', 'medium', 'hard'];
 export function QuestionEditorPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const permissions = usePermissions();
   const isEditing = Boolean(id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -62,15 +65,14 @@ export function QuestionEditorPage() {
     watch,
     reset,
     setError,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<QuestionFormValues>({
     resolver: zodResolver(questionSchema),
     defaultValues: {
       directorate_id: user?.directorate_id ?? 0,
-      job_role_id: user?.job_role_id ?? 0,
-      training_program_id: user?.training_program_id ?? 0,
+      job_role_id: 0,
       subject_id: 0,
-      topic_id: 0,
       question_text: '',
       question_type: 'mcq',
       options: [
@@ -87,15 +89,21 @@ export function QuestionEditorPage() {
   const { fields, append, remove } = useFieldArray({ control, name: 'options' });
   const questionType = watch('question_type');
 
+  // Directorate -> Job role -> Subject: each list depends on the one before.
+  const directorateId = Number(watch('directorate_id')) || null;
+  const jobRoleId = Number(watch('job_role_id')) || null;
+  const { data: directorates = [] } = useDirectorates();
+  const { data: jobRoles = [], isFetching: loadingJobRoles } = useJobRoles(directorateId);
+  const { data: subjects = [], isFetching: loadingSubjects } = useSubjects(jobRoleId);
+  // Admins and superadmins write questions for their own directorate only.
+  const directorateFixed = !!user?.directorate_id;
+
   useEffect(() => {
     if (existingQuestion) {
       reset({
         directorate_id: existingQuestion.directorate_id ?? user?.directorate_id ?? 0,
-        job_role_id: existingQuestion.job_role_id ?? user?.job_role_id ?? 0,
-        training_program_id:
-          existingQuestion.training_program_id ?? user?.training_program_id ?? 0,
+        job_role_id: existingQuestion.job_role_id ?? 0,
         subject_id: existingQuestion.subject_id,
-        topic_id: existingQuestion.topic_id,
         question_text: existingQuestion.question_text ?? '',
         question_type: existingQuestion.question_type ?? 'mcq',
         options: existingQuestion.options ?? [],
@@ -131,6 +139,9 @@ export function QuestionEditorPage() {
     },
   });
 
+  const archiveMutation = useArchiveQuestion();
+  const restoreMutation = useRestoreQuestion();
+
   const onSubmit = (values: QuestionFormValues) => {
     saveMutation.mutate(values);
   };
@@ -139,67 +150,116 @@ export function QuestionEditorPage() {
     return <Spinner label="Loading question…" />;
   }
 
+  const awaitingMyReview = existingQuestion?.status === 'pending' && permissions.canApprove();
+  const isAuthor = existingQuestion?.created_by === user?.id;
+  const canArchive = isEditing && permissions.isSuperadmin();
+  const lifecycleError = (archiveMutation.error ?? restoreMutation.error) as ApiError | null;
+
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-6 text-2xl font-bold text-gray-900">
         {isEditing ? 'Edit question' : 'New question'}
       </h1>
 
+      {awaitingMyReview && existingQuestion && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+          <p className="text-sm text-yellow-900">
+            <b>Waiting for your review.</b>{' '}
+            {existingQuestion.author?.name ? `Written by ${existingQuestion.author.name}.` : ''}
+          </p>
+          <ReviewActions questionId={existingQuestion.id} onDone={() => navigate('/approvals')} />
+        </div>
+      )}
+
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <FormField
-            label="Directorate ID"
+            label="Directorate"
             htmlFor="directorate_id"
             error={errors.directorate_id?.message}
           >
-            <input
+            <select
               id="directorate_id"
-              type="number"
-              className={`${inputClassName}`}
-              {...register('directorate_id')}
-            />
+              className={inputClassName}
+              {...(directorateFixed || isEditing
+                ? { disabled: true, value: directorateId ?? 0 }
+                : register('directorate_id', {
+                    onChange: () => {
+                      setValue('job_role_id', 0);
+                      setValue('subject_id', 0);
+                    },
+                  }))}
+            >
+              <option value={0}>Choose a directorate</option>
+              {directorates.map((directorate) => (
+                <option key={directorate.id} value={directorate.id}>
+                  {directorate.name}
+                </option>
+              ))}
+            </select>
           </FormField>
-          <FormField label="Job Role ID" htmlFor="job_role_id" error={errors.job_role_id?.message}>
-            <input
+          <FormField label="Job role" htmlFor="job_role_id" error={errors.job_role_id?.message}>
+            <select
               id="job_role_id"
-              type="number"
-              className={`${inputClassName}`}
-              {...register('job_role_id')}
-            />
+              className={inputClassName}
+              {...(!directorateId || isEditing
+                ? { disabled: true, value: jobRoleId ?? 0 }
+                : register('job_role_id', { onChange: () => setValue('subject_id', 0) }))}
+            >
+              <option value={0}>
+                {!directorateId
+                  ? 'Choose a directorate first'
+                  : loadingJobRoles
+                    ? 'Loading…'
+                    : jobRoles.length === 0
+                      ? 'No job roles yet'
+                      : 'Choose a job role'}
+              </option>
+              {jobRoles.map((jobRole) => (
+                <option key={jobRole.id} value={jobRole.id}>
+                  {jobRole.name}
+                </option>
+              ))}
+            </select>
           </FormField>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            label="Training Program ID"
-            htmlFor="training_program_id"
-            error={errors.training_program_id?.message}
-          >
-            <input
-              id="training_program_id"
-              type="number"
-              className={`${inputClassName}`}
-              {...register('training_program_id')}
-            />
-          </FormField>
-          <FormField label="Subject ID" htmlFor="subject_id" error={errors.subject_id?.message}>
-            <input
+          <FormField label="Subject" htmlFor="subject_id" error={errors.subject_id?.message}>
+            <select
               id="subject_id"
-              type="number"
-              className={`${inputClassName}`}
-              {...register('subject_id')}
-            />
+              className={inputClassName}
+              {...(!jobRoleId || isEditing
+                ? { disabled: true, value: Number(watch('subject_id')) || 0 }
+                : register('subject_id'))}
+            >
+              <option value={0}>
+                {!jobRoleId
+                  ? 'Choose a job role first'
+                  : loadingSubjects
+                    ? 'Loading…'
+                    : subjects.length === 0
+                      ? 'No subjects yet'
+                      : 'Choose a subject'}
+              </option>
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
           </FormField>
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <FormField label="Topic ID" htmlFor="topic_id" error={errors.topic_id?.message}>
-            <input
-              id="topic_id"
-              type="number"
-              className={`${inputClassName}`}
-              {...register('topic_id')}
-            />
-          </FormField>
-        </div>
+        {isEditing ? (
+          <p className="-mt-2 text-xs text-gray-500">
+            A question stays filed under the directorate, job role and subject it was created in.
+          </p>
+        ) : (
+          jobRoleId &&
+          !loadingSubjects &&
+          subjects.length === 0 && (
+            <p className="-mt-2 text-xs text-gray-500">
+              This job role has no subjects yet. An IT admin adds them on the Job roles page.
+            </p>
+          )
+        )}
 
         <FormField
           label="Question text"
@@ -319,8 +379,41 @@ export function QuestionEditorPage() {
           </FormField>
         </div>
 
-        <div className="mt-4 flex justify-end gap-2">
-          {isEditing && existingQuestion?.status === 'draft' && (
+        {lifecycleError && (
+          <p className="text-sm text-red-700" role="alert">
+            {lifecycleError.message}
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          {/* Superadmins take reviewed questions out of the bank, or put them back. */}
+          {canArchive && (existingQuestion?.status === 'approved' || existingQuestion?.status === 'rejected') && (
+            <Button
+              type="button"
+              variant="danger"
+              className="mr-auto"
+              isLoading={archiveMutation.isPending}
+              onClick={() => {
+                if (window.confirm('Archive this question? It leaves the bank and can no longer be drawn into question sets. You can restore it later.')) {
+                  archiveMutation.mutate(Number(id));
+                }
+              }}
+            >
+              Archive
+            </Button>
+          )}
+          {canArchive && existingQuestion?.status === 'archived' && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="mr-auto"
+              isLoading={restoreMutation.isPending}
+              onClick={() => restoreMutation.mutate(Number(id))}
+            >
+              Restore
+            </Button>
+          )}
+          {/* Only the author sends their own draft for review. */}
+          {isEditing && existingQuestion?.status === 'draft' && isAuthor && (
             <Button
               type="button"
               variant="secondary"

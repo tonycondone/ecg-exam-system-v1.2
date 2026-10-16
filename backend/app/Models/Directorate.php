@@ -27,11 +27,6 @@ class Directorate extends Model
         return $this->hasMany(JobRole::class);
     }
 
-    public function trainingPrograms(): HasMany
-    {
-        return $this->hasMany(TrainingProgram::class);
-    }
-
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class);
