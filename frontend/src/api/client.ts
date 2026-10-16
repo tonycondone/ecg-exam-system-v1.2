@@ -12,7 +12,7 @@ import type { ApiError } from '@/types';
  *   which is what Sanctum expects for CSRF protection.
  */
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1',
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api/v1',
   withCredentials: true,
   withXSRFToken: true,
   xsrfCookieName: 'XSRF-TOKEN',
@@ -28,10 +28,7 @@ export const apiClient = axios.create({
  * receives the `XSRF-TOKEN` cookie before any state-changing request.
  */
 export async function ensureCsrfCookie(): Promise<void> {
-  const sanctumBase = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1').replace(
-    /\/api\/v1\/?$/,
-    '',
-  );
+  const sanctumBase = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/api\/v1\/?$/, '');
   await axios.get(`${sanctumBase}/sanctum/csrf-cookie`, { withCredentials: true });
 }
 
