@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { setTheme as setUi5Theme } from '@ui5/webcomponents-base/dist/config/Theme.js';
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -72,11 +73,13 @@ export function AppLayout() {
 
   useEffect(() => saveSetting('sidebar', mini ? 'mini' : 'full'), [mini]);
 
-  // Dark mode belongs to the IT admin console, whose screens all use the
-  // theme tokens; other roles' pages are light-only for now.
-  const dark = isItAdmin && theme === 'dark';
+  // Dark mode for every role. The console uses the theme tokens; the question
+  // pages' light Tailwind colours are mapped to dark ones in ecg-theme.css,
+  // and UI5 dialogs switch to SAP's own dark theme.
+  const dark = theme === 'dark';
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    void setUi5Theme(dark ? 'sap_horizon_dark' : 'sap_horizon');
     saveSetting('theme', theme);
   }, [dark, theme]);
 
@@ -175,20 +178,18 @@ export function AppLayout() {
             <img src={logo} alt="" />
             Exam system
           </span>
+          <button
+            type="button"
+            className="bar-i theme"
+            onClick={toggleTheme}
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            <Icon name={dark ? 'sun' : 'moon'} size={20} />
+          </button>
           {isItAdmin && (
-            <>
-              <button
-                type="button"
-                className="bar-i theme"
-                onClick={toggleTheme}
-                aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-              >
-                <Icon name={dark ? 'sun' : 'moon'} size={20} />
-              </button>
-              <Link className="bar-i" to="/activity" aria-label="Activity log">
-                <Icon name="bell" size={20} />
-              </Link>
-            </>
+            <Link className="bar-i" to="/activity" aria-label="Activity log">
+              <Icon name="bell" size={20} />
+            </Link>
           )}
           <div className="bar-me">
             <button
@@ -208,15 +209,13 @@ export function AppLayout() {
                   <small>{user ? roleLabel(user.role) : ''}</small>
                 </div>
                 {isItAdmin && (
-                  <>
-                    <Link to="/account">
-                      <Icon name="person" size={16} /> Account settings
-                    </Link>
-                    <button type="button" onClick={toggleTheme}>
-                      <Icon name={dark ? 'sun' : 'moon'} size={16} /> {dark ? 'Light mode' : 'Dark mode'}
-                    </button>
-                  </>
+                  <Link to="/account">
+                    <Icon name="person" size={16} /> Account settings
+                  </Link>
                 )}
+                <button type="button" onClick={toggleTheme}>
+                  <Icon name={dark ? 'sun' : 'moon'} size={16} /> {dark ? 'Light mode' : 'Dark mode'}
+                </button>
                 <button type="button" onClick={() => void logout()}>
                   <Icon name="power" size={16} /> Log out
                 </button>

@@ -33,7 +33,9 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
   6-digit code entry that accepts paste.
 - **IT admin console**: dashboard (sign-ins chart, account totals, setup
   progress, recent activity, locked accounts), Users, Directorates, Job roles,
-  Activity log, Sign-in history, Account settings, and a dark mode.
+  Activity log, Sign-in history and Account settings.
+- **Dark mode for every role** (moon button in the top bar or the account
+  menu), covering the question pages, menus and dialogs; remembered per browser.
 
 ## 3. Organisation structure
 

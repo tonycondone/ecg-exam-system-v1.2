@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { setTheme as setUi5Theme } from '@ui5/webcomponents-base/dist/config/Theme.js';
 import { AppLayout } from '@/components/AppLayout';
+
+// UI5's theme switch loads theme files; the test only checks it is asked to switch.
+vi.mock('@ui5/webcomponents-base/dist/config/Theme.js', () => ({ setTheme: vi.fn().mockResolvedValue(undefined) }));
 import { AuthContext } from '@/context/AuthContext';
 import type { AuthContextValue } from '@/context/AuthContext';
 import type { User, UserRole } from '@/types';
@@ -86,6 +90,20 @@ describe('AppLayout', () => {
       expect(nav.queryByRole('link', { name: label })).not.toBeInTheDocument();
     }
     expect(screen.queryByRole('group', { name: 'Chart period' })).not.toBeInTheDocument();
+  });
+
+  it('lets every role switch to dark mode', async () => {
+    for (const role of ['admin', 'superadmin', 'it-admin'] as UserRole[]) {
+      localStorage.setItem('theme', 'light');
+      renderLayout(role);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      expect(setUi5Theme).toHaveBeenLastCalledWith('sap_horizon_dark');
+      cleanup();
+    }
+    localStorage.removeItem('theme');
+    document.documentElement.dataset.theme = 'light';
   });
 
   it('gives superadmins review, the bank and question sets', () => {
