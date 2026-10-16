@@ -41,7 +41,9 @@ return new class extends Migration
         });
     }
 
-    /** Restores the columns and an empty exam schema; data removed by up() is not recoverable. */
+    /**
+     * Restores the columns and an empty exam schema; data removed by up() is not recoverable.
+     */
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {

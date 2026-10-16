@@ -1,16 +1,12 @@
-# ECG Training Centre Question Bank & Examination System — Frontend
+# ECG Training Centre Question Bank — Frontend
 
 A React + TypeScript single-page application that talks to the Laravel API
 backend using Laravel Sanctum SPA (cookie-based) authentication.
 
-> **Note on how this project was created:** every file in this project —
-> `package.json`, Vite/TypeScript/Tailwind/ESLint config, and all source
-> files — was hand-written to match what a real
-> `npm create vite@latest -- --template react-ts` scaffold plus the listed
-> dependencies would produce. **No `npm`/`node`/`vite` commands were run**
-> to generate or verify this project, because Node.js/npm are not available
-> in the environment that built it. See "Getting started" below for what
-> you need to do once Node is available.
+> **Verified:** this app is built and checked with real npm tooling —
+> `npm ci`, `npm run lint` (0 warnings), `npx tsc -b`, `npm run test`
+> (51 tests / 11 files) and `npm run build` all pass on 2026-10-16, and the
+> login → 2FA → dashboard flow was driven end-to-end in a headless browser.
 
 ## Tech stack
 
@@ -21,20 +17,28 @@ backend using Laravel Sanctum SPA (cookie-based) authentication.
 - **Axios 1.7** for HTTP, configured for Sanctum cookie auth + CSRF
 - **React Hook Form 7** + **Zod 3** (`@hookform/resolvers`) for forms/validation
 - **Tailwind CSS 3** for styling
+- **SAPUI5 / OpenUI5 Web Components 2.27** for Fiori-styled controls
+  (see “UI5 integration” below)
 - **Vitest 2** + **Testing Library** for unit tests
 - **ESLint** (`typescript-eslint`) + **Prettier** for linting/formatting
+
+Exact pinned versions: [`requirements.txt`](../requirements.txt) /
+[`requirements.md`](../requirements.md).
 
 ## Folder structure
 
 ```
 src/
   api/          Axios instance (client.ts) + per-resource API modules
-                (auth.ts, questions.ts, exams.ts, users.ts) + queryClient.ts
-  components/   Reusable UI: Button, Table, Modal, FormField, Spinner,
-                Badge, AppLayout, ProtectedRoute
-  pages/        One component per route (see "Pages" below)
-  features/     Domain-specific hooks grouped by feature:
-                questions/, approvals/, exams/, users/
+                (auth.ts, questions.ts, users.ts, departments.ts,
+                 taxonomy.ts, admin.ts) + error.ts + queryClient.ts
+  components/   Reusable UI: Button, Table, Modal (ui5-dialog), FormField,
+                Pager, Spinner, Badge, AppLayout (UI5 shell controls),
+                ProtectedRoute
+  pages/        One component per route (see “Routes” below)
+  pages/admin/  IT-admin console pages (AdminDashboardPage, DirectoratesPage,
+                JobRolesPage, OrganisationFormPages, LogsPages, AccountPage)
+  features/     Domain-specific hooks grouped by feature: questions/
   hooks/        useAuth, usePermissions
   routes/       AppRoutes.tsx - the central route table with role guards
   context/      AuthContext.tsx
@@ -42,7 +46,8 @@ src/
   utils/        formatDate, formatDateTime, formatCountdown, debounce
   App.tsx       Provider composition (QueryClientProvider > BrowserRouter >
                 AuthProvider > AppRoutes)
-  main.tsx      React 18 root bootstrap with StrictMode
+  main.tsx      React 18 root bootstrap: UI5 Assets.js + styles.css,
+                ThemeProvider(staticCssInjected), StrictMode
 ```
 
 ## Authentication model
@@ -55,92 +60,133 @@ auth:
   automatically echoed back as the `X-XSRF-TOKEN` header on every
   state-changing request.
 - `src/api/auth.ts` calls `GET /sanctum/csrf-cookie` (on the app domain,
-  not under `/api/v1`) before `POST /auth/login`, as Sanctum requires.
-- `AuthContext` fetches `GET /auth/me` on mount to restore the session,
-  and exposes `user`, `isAuthenticated`, `login()`, `logout()`.
+  not under `/api/v1`) before `POST /login`, as Sanctum requires.
+- Sign-in is two-step: `POST /login` with credentials returns either the
+  user (never in practice — 2FA is mandatory) or a short-lived
+  `challenge_token`; `POST /login/two-factor` (code from the authenticator
+  app) completes the sign-in, and a first-time user enrols via
+  `POST /login/two-factor/setup` (QR code + secret).
+- `AuthContext` fetches `GET /me` on mount to restore the session, and
+  exposes `user`, `isAuthenticated`, `login()`, `logout()`.
 - A 401 response from any request redirects the browser to `/login`.
+- Users on a temporary password are forced to `/change-password`
+  (`POST /me/password`); everything else answers
+  `403 password_change_required` until it is replaced.
+- “Forgot password?” is informational only: recovery is admin-driven
+  (an IT admin issues a temporary password) because no mail service is
+  configured.
 
 ## Role-based access control
 
-`UserRole = 'it-admin' | 'admin' | 'superadmin' | 'candidate'`.
+`UserRole = 'it-admin' | 'admin' | 'superadmin'` (this release has no
+candidates).
 
 `usePermissions()` centralizes role checks (`canApprove`, `canManageUsers`,
-`canManageQuestions`, `canManageExams`, `isCandidate`, etc.) so pages never
-compare `user.role` strings directly. `ProtectedRoute` (in
+`canManageQuestions`, `canDrawSets`, `isItAdmin`, …) so pages never compare
+`user.role` strings directly. `ProtectedRoute` (in
 `src/components/ProtectedRoute.tsx`) wraps routes with an optional
 `allowedRoles` prop, redirecting to `/login` (unauthenticated) or
 `/unauthorized` (wrong role). See `src/routes/AppRoutes.tsx` for the full
-mapping of routes to roles.
+mapping of routes to roles; the backend enforces the same rules in
+`backend/app/Policies/` — the hook must stay a mirror of those policies.
 
-## Pages
+## Routes
 
-| Page | Route | Notes |
+| Route | Page | Roles |
 | --- | --- | --- |
-| LoginPage | `/login` | Zod-validated email/password form |
-| DashboardPage | `/dashboard` | Role-aware summary cards |
-| QuestionsListPage | `/questions` | Status-filter tabs: draft/pending/approved/rejected |
-| QuestionEditorPage | `/questions/new`, `/questions/:id` | Dynamic MCQ options via `useFieldArray` |
-| ApprovalQueuePage | `/approvals` | Approve / reject-with-comment modal |
-| QuestionBankPage | `/question-bank` | Approved questions only, search + difficulty filter |
-| ExamBlueprintBuilderPage | `/exam-blueprints` | Dynamic distribution rows, validate before save |
-| ExamGenerationPage | `/exam-generation` | Generate exam from a validated blueprint |
-| CandidateExamsPage | `/my-exams` | Candidate's assigned exams |
-| ExamTakingPage | `/exams/:examId/take` | Timer, autosave, nav sidebar — see Security notes |
-| ExamResultsPage | `/exams/:examId/results` | Score/percentage/pass-fail |
-| UsersPage | `/users` | it-admin only |
-| DirectoratesPage | `/directorates` | it-admin only |
-| UnauthorizedPage | `/unauthorized` | 403 message |
-| NotFoundPage | `*` | 404 message |
+| `/login` | LoginPage | public |
+| `/login/verify` | TwoFactorPage (6-digit TOTP entry) | public (challenge token) |
+| `/forgot-password` | ForgotPasswordPage (informational) | public |
+| `/change-password` | ChangePasswordPage | any signed-in user |
+| `/dashboard` | it-admin → AdminDashboardPage, otherwise DashboardPage | any signed-in user |
+| `/questions` | QuestionsListPage (status tabs incl. archived) | admin, superadmin |
+| `/questions/new`, `/questions/:id` | QuestionEditorPage | admin, superadmin |
+| `/questions/import` | QuestionImportPage (Word upload: preview → confirm) | admin, superadmin |
+| `/approvals` | ApprovalQueuePage (approve / reject-with-comment) | superadmin |
+| `/question-bank` | QuestionBankPage (approved questions, search + difficulty) | superadmin |
+| `/question-sets`, `/question-sets/:id` | QuestionSetsPage / QuestionSetPage (draw + export to Word) | superadmin |
+| `/users` | UsersPage | it-admin |
+| `/departments` | DepartmentPage | it-admin |
+| `/directorates` (+ `/new`, `/:id/edit`) | DirectoratesPage / DirectorateFormPage | it-admin |
+| `/job-roles` (+ `/new`, `/:id/edit`) | JobRolesPage / JobRoleFormPage | it-admin |
+| `/subjects/new` | SubjectFormPage | it-admin |
+| `/activity`, `/sign-ins` | ActivityLogPage, SignInHistoryPage | it-admin |
+| `/account` | AccountPage | it-admin |
+| `/unauthorized` | UnauthorizedPage (403 message) | any |
+| `*` | NotFoundPage (404) | any |
+
+`/question-pipeline` redirects to `/dashboard` (the pipeline board now lives
+on the dashboard as a single `/questions/pipeline` request).
 
 ## Security notes (implemented, not just commented)
 
-- **Candidates never receive the correct answer.** `src/types/exam-taking.ts`
-  defines `CandidateExamQuestion`, a type with **no** `correct_answer` or
-  `explanation` fields — distinct from the admin-only `Question` /
-  `QuestionVersion` types in `src/types/question.ts`. `ExamTakingPage` only
-  ever imports and renders `CandidateExamQuestion`, so even if a future
-  change to the admin types added more admin-only fields, the exam-taking
-  UI has no code path that can reference them.
-- CSRF protection is handled via Sanctum's `XSRF-TOKEN` cookie / 
+- **Correct answers never leave the server for anyone who may not see them.**
+  `src/types/question.ts` notes that `Question` / `QuestionVersion` carry
+  `correct_answer` and `explanation`, and the API only serves them to the
+  question's author and their directorate's superadmins — the same rule the
+  backend `QuestionPolicy` enforces (403 otherwise, audit-logged). IT admins
+  cannot read question content at all.
+- CSRF protection is handled via Sanctum's `XSRF-TOKEN` cookie /
   `X-XSRF-TOKEN` header convention, configured once in `src/api/client.ts`.
-- All session state lives in httpOnly cookies managed by the browser/Sanctum
-  — no auth tokens are stored in `localStorage`/`sessionStorage`.
+- All session state lives in httpOnly cookies managed by the
+  browser/Sanctum — no auth tokens are stored in
+  `localStorage`/`sessionStorage`.
+- Route guards are UX only; every permission decision is re-checked by the
+  API (policies + `role:`/`active`/`session.current`/`password.changed`
+  middleware).
 
-## Getting started (once Node.js/npm are available)
+## UI5 integration
 
-This project was **not** built with `npm create vite@latest` and no
-`npm`/`node` commands have been run against it. Before it will run, you
-need to:
+`src/main.tsx` imports `@ui5/webcomponents/dist/Assets.js` and
+`@ui5/webcomponents-react/styles.css`, and wraps the app in
+`<ThemeProvider staticCssInjected>` (required — without it the controls have
+no theme). Integration points: `src/components/Modal.tsx` (a `ui5-dialog`
+with the same props the old modal had) and `src/components/AppLayout.tsx`
+(UI5 controls in the app chrome). In component tests that render these
+without `main.tsx`, Vitest may log `[LocaleData] Falling back to loading "en"
+locale data from CDN` — a test-harness artifact, not app behavior.
+
+## Getting started
 
 ```bash
 cd frontend
-npm install
-cp .env.example .env.local   # adjust VITE_API_BASE_URL if needed
-npm run dev
+npm ci
+npm run dev        # http://localhost:3000 (strict port)
 ```
 
-Other scripts once dependencies are installed:
+The dev server proxies `/api` and `/sanctum` to `http://127.0.0.1:8000`
+(`vite.config.ts`), so the default relative `VITE_API_BASE_URL=/api/v1`
+works with the backend's `php artisan serve` and keeps the browser
+same-origin for Sanctum cookies. To point the SPA somewhere else, create
+`.env.local` with `VITE_API_BASE_URL=<backend-url>/api/v1` (no trailing
+slash) — see `.env.example`.
+
+Other scripts:
 
 ```bash
 npm run build      # type-check + production build
-npm run lint        # ESLint
-npm run test        # Vitest (run once)
-npm run test:watch  # Vitest (watch mode)
-npm run format       # Prettier --write
+npm run lint       # ESLint, fails on any warning (CI mode)
+npm run test       # Vitest (run once)
+npm run test:watch # Vitest (watch mode)
+npm run format     # Prettier --write
 ```
 
 ## Tests
 
-Two Vitest + Testing Library suites are included:
+11 Vitest + Testing Library suites, **51 tests**, all passing:
 
-- `src/pages/__tests__/LoginPage.test.tsx` — asserts required-field and
-  email-format validation errors render, and that `login()` is called with
-  the submitted credentials.
-- `src/hooks/__tests__/usePermissions.test.tsx` — asserts role-check helpers
-  (`canApprove`, `canManageUsers`, `isSuperadmin`, etc.) return correct
-  values for each `UserRole`.
+| Suite | Covers |
+| --- | --- |
+| `pages/__tests__/LoginPage.test.tsx` | required-field + email-format errors render, `login()` called with submitted credentials |
+| `pages/__tests__/TwoFactorPage.test.tsx` | QR code for first-time setup, six-digit entry/paste, verify call, attempts-left + lockout messages |
+| `pages/__tests__/ChangePasswordPage.test.tsx` | temporary-password gate, password rules, confirmation mismatch, submit |
+| `pages/__tests__/QuestionImportPage.test.tsx` | Word document preview, only ready questions sent for approval, unreadable-document errors |
+| `pages/admin/__tests__/DirectoratesPage.test.tsx` | directorate rows + missing-superadmin flag, search |
+| `pages/admin/__tests__/JobRolesPage.test.tsx` | job-role list, subjects dropdown with counts, filters/preselection |
+| `hooks/__tests__/usePermissions.test.tsx` | role-check helpers per `UserRole`, unauthenticated defaults |
+| `features/questions/__tests__/QuestionPipeline.test.tsx` | stage counts, stage browsing, approve/reject + archive visibility per role |
+| `components/__tests__/Modal.test.tsx` | `ui5-dialog` mounts with title/content/footer; renders nothing closed |
+| `components/__tests__/AppLayout.test.tsx` | role-correct menu per role (console vs workspace), dark-mode toggle |
+| `components/__tests__/Pager.test.tsx` | page position/size, filter resets, out-of-range page handling |
 
-These were written against standard Vitest/Testing Library conventions but
-have **not been executed**, since Node.js/npm are unavailable in the
-environment that authored them. Run `npm run test` once dependencies are
-installed to verify.
+Run them with `npm run test` (CI runs the same with `--coverage`).

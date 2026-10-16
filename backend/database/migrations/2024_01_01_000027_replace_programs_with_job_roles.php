@@ -147,7 +147,9 @@ return new class extends Migration
         $this->dropForeignColumn('subjects', 'job_role_id');
     }
 
-    /** Foreign key, then its index, then the column (order matters on MySQL and SQLite). */
+    /**
+     * Foreign key, then its index, then the column (order matters on MySQL and SQLite).
+     */
     private function dropForeignColumn(string $table, string $column): void
     {
         Schema::table($table, function (Blueprint $t) use ($column) {
@@ -161,7 +163,9 @@ return new class extends Migration
         });
     }
 
-    /** Fill job_role_id for existing rows using the given lookup. */
+    /**
+     * Fill job_role_id for existing rows using the given lookup.
+     */
     private function backfill(string $table, string $key, callable $jobRoleFor): void
     {
         DB::table($table)->whereNull('job_role_id')->orderBy($key)->pluck($key)

@@ -7,16 +7,32 @@ newer. The API is versioned under `/api/v1`; the Laravel health endpoint is
 
 ## Local development
 
-Install Composer dependencies, copy `.env.example` to `.env`, configure a
-local database and cache, then generate a local application key:
+Install Composer dependencies, copy `.env.example` to `.env`, adjust it for
+local development, then generate a local application key:
 
-```powershell
+```bash
 composer install
-Copy-Item .env.example .env
+cp .env.example .env
+# The template is production-shaped (MySQL placeholders, CACHE_STORE=redis,
+# APP_ENV=production, SESSION_SECURE_COOKIE=true, production-only CORS/Sanctum
+# domains). For a zero-install local run, change at least:
+#   APP_ENV=local, APP_DEBUG=true, APP_URL=http://localhost:8000
+#   DB_CONNECTION=sqlite, DB_DATABASE=database/database.sqlite
+#   CACHE_STORE=file, QUEUE_CONNECTION=sync, SESSION_DRIVER=file
+#   SESSION_SECURE_COOKIE=false
+#   SANCTUM_STATEFUL_DOMAINS=localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1
+#   CORS_ALLOWED_ORIGINS=http://localhost:3000
+#   PASSWORD_BREACH_CHECK=false
 php artisan key:generate
+touch database/database.sqlite
 php artisan migrate --seed
 php artisan serve
 ```
+
+Full table of local values and why each matters:
+[`requirements.md` §4](../requirements.md#4-runtime-configuration-requirements-local-development).
+Running with a missing `.env` breaks the test suite in a misleading way —
+see `TROUBLESHOOTING.md` #17.
 
 The local seeder creates demo directorates and an IT-admin account using the
 development-only credentials `it-admin@ecg-exam.local` / `password`. The
@@ -31,9 +47,12 @@ without putting the password in shell history. The account must change its
 password and enroll in 2FA at sign-in. The command refuses to create another
 IT-admin when one already exists.
 
-The feature suite uses in-memory SQLite as configured in `phpunit.xml`:
+The feature suite uses in-memory SQLite as configured in `phpunit.xml`
+(156 tests / 683 assertions as of 2026-10-16). `phpunit.xml` also pins
+`SANCTUM_STATEFUL_DOMAINS` to the localhost dev hosts so session tests do not
+depend on the `.env` that happens to be on disk (see `TROUBLESHOOTING.md` #18):
 
-```powershell
+```bash
 php artisan test
 vendor/bin/pint --test
 composer audit

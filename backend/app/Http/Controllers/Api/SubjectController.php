@@ -83,7 +83,9 @@ class SubjectController extends Controller
         return $this->success(null, 'Subject deleted.');
     }
 
-    /** Subject names are unique within a job role. */
+    /**
+     * Subject names are unique within a job role.
+     */
     private function uniqueIn(int $jobRoleId): \Illuminate\Validation\Rules\Unique
     {
         return Rule::unique('subjects', 'name')->where('job_role_id', $jobRoleId);

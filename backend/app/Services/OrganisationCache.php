@@ -24,13 +24,17 @@ class OrganisationCache
 
     private const TTL_SECONDS = 3600;
 
-    /** The tree, from the cache when it's there, built and stored when it isn't. */
+    /**
+     * The tree, from the cache when it's there, built and stored when it isn't.
+     */
     public function get(): array
     {
         return Cache::remember(self::KEY, self::TTL_SECONDS, fn () => $this->build());
     }
 
-    /** Clear the cached tree and store a freshly built one in its place. */
+    /**
+     * Clear the cached tree and store a freshly built one in its place.
+     */
     public function refresh(): void
     {
         Cache::forget(self::KEY);

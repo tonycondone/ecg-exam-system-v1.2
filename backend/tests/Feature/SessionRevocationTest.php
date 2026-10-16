@@ -12,7 +12,7 @@ use Tests\TestCase;
  * replacing a temporary password signs out every other device - whatever
  * the session store is. (Tests use the array session driver, not the
  * database one, which is exactly the point: nothing here depends on a
- * `sessions` table, so it holds for Redis in production too.)
+ * `sessions` table, so it holds for Redis in production too.).
  */
 class SessionRevocationTest extends TestCase
 {

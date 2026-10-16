@@ -10,6 +10,7 @@ use BaconQrCode\Writer;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
+use JsonException;
 use PragmaRX\Google2FA\Google2FA;
 
 /**
@@ -58,7 +59,7 @@ class TwoFactorService
 
         try {
             $payload = json_decode(Crypt::decryptString($challenge), true, flags: JSON_THROW_ON_ERROR);
-        } catch (DecryptException|\JsonException) {
+        } catch (DecryptException|JsonException) {
             return null;
         }
 
@@ -105,7 +106,7 @@ class TwoFactorService
      */
     public function qrCodeDataUri(string $otpauthUrl): string
     {
-        $svg = (new Writer(new ImageRenderer(new RendererStyle(220, 1), new SvgImageBackEnd())))
+        $svg = (new Writer(new ImageRenderer(new RendererStyle(220, 1), new SvgImageBackEnd)))
             ->writeString($otpauthUrl);
 
         return 'data:image/svg+xml;base64,' . base64_encode($svg);

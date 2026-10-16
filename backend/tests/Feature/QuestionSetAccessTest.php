@@ -156,15 +156,15 @@ class QuestionSetAccessTest extends TestCase
 
         $first = $set['questions'][0];
         $this->assertStringContainsString("{$this->jobRole->name} question paper", $text);
-        $this->assertStringContainsString('1. '.$first['question_text'], $text);
+        $this->assertStringContainsString('1. ' . $first['question_text'], $text);
         $this->assertStringContainsString('Staff ID:', $text);
 
         // The answer key comes after the questions, starting on a new page.
         $keyAt = array_search('Answer key', $lines, true);
         $this->assertNotFalse($keyAt);
-        $this->assertGreaterThan(array_search('1. '.$first['question_text'].'  (1 mark)', $lines, true), $keyAt);
+        $this->assertGreaterThan(array_search('1. ' . $first['question_text'] . '  (1 mark)', $lines, true), $keyAt);
         $this->assertStringContainsString('<w:pageBreakBefore/>', $this->documentXml($response->getContent()));
-        $this->assertContains('1. A. '.$first['options'][0]['text'], array_slice($lines, $keyAt));
+        $this->assertContains('1. A. ' . $first['options'][0]['text'], array_slice($lines, $keyAt));
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'question_set.exported', 'entity_id' => $set['id']]);
     }
@@ -180,7 +180,9 @@ class QuestionSetAccessTest extends TestCase
             ->getJson("/api/v1/question-sets/{$setId}/export")->assertStatus(403);
     }
 
-    /** The raw document XML (stored entries, as our writer produces). */
+    /**
+     * The raw document XML (stored entries, as our writer produces).
+     */
     private function documentXml(string $docx): string
     {
         $start = strpos($docx, '<w:document');

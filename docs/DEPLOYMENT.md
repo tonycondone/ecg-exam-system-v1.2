@@ -154,8 +154,10 @@ directorate and reactivates them, or deletes them.
 ```bash
 cd frontend
 npm ci
-npm install --save-dev @types/node     # one-off: the build's type check needs it
 ```
+
+(`npm run build` type-checks with the dependencies already declared in
+`package.json` — no extra `@types/node` install is needed.)
 
 Create `frontend/.env.production`:
 

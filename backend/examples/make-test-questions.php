@@ -3,12 +3,12 @@
 // Builds test-files/ecg-test-questions.docx (10 questions) and checks it reads cleanly.
 // Run from the backend folder:  php examples/make-test-questions.php
 
-require __DIR__.'/../vendor/autoload.php';
+require __DIR__ . '/../vendor/autoload.php';
 
 use App\Services\QuestionImport\Docx;
 use App\Services\QuestionImport\QuestionDocumentParser;
 
-$out = __DIR__.'/../../test-files/ecg-test-questions.docx';
+$out = __DIR__ . '/../../test-files/ecg-test-questions.docx';
 @mkdir(dirname($out), 0777, true);
 
 file_put_contents($out, Docx::build([
@@ -79,7 +79,7 @@ foreach ($questions as $q) {
         mb_strimwidth((string) $q['correct_answer'], 0, 6, '…'),
         $q['marks'],
         $q['difficulty'],
-        $q['errors'] ? 'PROBLEMS: '.implode(' ', $q['errors']) : 'ready',
+        $q['errors'] ? 'PROBLEMS: ' . implode(' ', $q['errors']) : 'ready',
     );
 }
-echo PHP_EOL.'Saved '.realpath($out).PHP_EOL;
+echo PHP_EOL . 'Saved ' . realpath($out) . PHP_EOL;

@@ -30,8 +30,8 @@ class QuestionSetDocument
             ['text' => "{$jobRole} question paper", 'bold' => true, 'size' => 16, 'space_after' => 4],
             ['text' => collect([
                 $set->jobRole?->directorate?->name,
-                count($questions).' '.Str::plural('question', count($questions)).', '.$totalMarks.' '.Str::plural('mark', $totalMarks),
-            ])->filter()->implode('. ').'.', 'size' => 10, 'space_after' => 14],
+                count($questions) . ' ' . Str::plural('question', count($questions)) . ', ' . $totalMarks . ' ' . Str::plural('mark', $totalMarks),
+            ])->filter()->implode('. ') . '.', 'size' => 10, 'space_after' => 14],
             ['text' => 'Name: ________________________________    Staff ID: ________________', 'space_after' => 6],
             ['text' => 'Answer all questions.', 'space_after' => 14],
         ];
@@ -45,7 +45,7 @@ class QuestionSetDocument
             $marks = (int) $v->marks;
 
             $p[] = [
-                'text' => "{$number}. {$v->question_text}  ({$marks} ".Str::plural('mark', $marks).')',
+                'text' => "{$number}. {$v->question_text}  ({$marks} " . Str::plural('mark', $marks) . ')',
                 'space_after' => 4,
             ];
 
@@ -72,7 +72,7 @@ class QuestionSetDocument
             "{$jobRole} question paper",
             $drawn ? "drawn {$drawn}" : null,
             $set->generator ? "by {$set->generator->name}" : null,
-        ])->filter()->implode(', ').'. Remove this page before giving the paper to candidates.', 'size' => 10, 'space_after' => 12];
+        ])->filter()->implode(', ') . '. Remove this page before giving the paper to candidates.', 'size' => 10, 'space_after' => 12];
 
         foreach ($questions as $index => $item) {
             $v = $item->questionVersion;
@@ -84,7 +84,7 @@ class QuestionSetDocument
             $answer = match ($v->question_type->value) {
                 'mcq' => $this->optionAnswer($v->options ?? [], (string) $v->correct_answer),
                 'true_false' => $v->correct_answer === 'true' ? 'True' : 'False',
-                default => 'Model answer: '.($v->correct_answer ?: 'marked by the examiner'),
+                default => 'Model answer: ' . ($v->correct_answer ?: 'marked by the examiner'),
             };
 
             $p[] = ['text' => "{$number}. {$answer}", 'space_after' => $v->explanation ? 2 : 6];
@@ -96,7 +96,9 @@ class QuestionSetDocument
         return Docx::build($p);
     }
 
-    /** "B. Test the line to confirm it is dead" */
+    /**
+     * "B. Test the line to confirm it is dead".
+     */
     private function optionAnswer(array $options, string $key): string
     {
         foreach ($options as $option) {
@@ -108,9 +110,11 @@ class QuestionSetDocument
         return $key;
     }
 
-    /** e.g. lineman-question-set-12.docx */
+    /**
+     * e.g. lineman-question-set-12.docx.
+     */
     public function fileName(GeneratedSet $set): string
     {
-        return Str::slug(($set->jobRole?->name ?? 'question').' question set '.$set->id).'.docx';
+        return Str::slug(($set->jobRole?->name ?? 'question') . ' question set ' . $set->id) . '.docx';
     }
 }

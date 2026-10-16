@@ -43,7 +43,9 @@ class JobRole extends Model
         return $this->hasMany(Question::class);
     }
 
-    /** Random question sets drawn for this job role. */
+    /**
+     * Random question sets drawn for this job role.
+     */
     public function generatedSets(): HasMany
     {
         return $this->hasMany(GeneratedSet::class);
