@@ -1,13 +1,77 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\AuditLogService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('user:create-first-it-admin', function () {
+    if (User::withTrashed()->where('role', UserRole::ItAdmin->value)->exists()) {
+        $this->error('An IT-admin account already exists. Use the admin console to manage accounts.');
+
+        return 1;
+    }
+
+    $name = $this->ask('Full name');
+    $email = $this->ask('Work email');
+    $input = ['name' => $name, 'email' => $email];
+    $validator = Validator::make($input, [
+        'name' => ['required', 'string', 'max:255'],
+        'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+    ]);
+
+    if ($validator->fails()) {
+        foreach ($validator->errors()->all() as $error) {
+            $this->error($error);
+        }
+
+        return 1;
+    }
+
+    $password = $this->secret('Temporary password');
+    $confirmation = $this->secret('Confirm temporary password');
+    if ($password === false || $password === '' || $password !== $confirmation) {
+        $this->error('Passwords must be provided and match.');
+
+        return 1;
+    }
+
+    $passwordValidator = Validator::make(['password' => $password], [
+        'password' => ['required', 'string', Password::defaults()],
+    ]);
+    if ($passwordValidator->fails()) {
+        foreach ($passwordValidator->errors()->all() as $error) {
+            $this->error($error);
+        }
+
+        return 1;
+    }
+
+    $user = User::create([
+        ...$input,
+        'password' => $password,
+        'role' => UserRole::ItAdmin,
+        'directorate_id' => null,
+        'status' => 'active',
+    ]);
+    $user->forceFill(['must_change_password' => true])->save();
+
+    AuditLogService::log(null, 'user.created', $user, null, [
+        'role' => UserRole::ItAdmin->value,
+        'via' => 'artisan',
+    ]);
+
+    $this->info("Created the first IT-admin account for {$user->email}. It must change its password and enroll in 2FA at sign-in.");
+
+    return 0;
+})->purpose('Interactively create the first IT-admin without exposing its password in shell history');
 
 // Break-glass unlock for whoever runs the server - e.g. when the only
 // it-admin has locked themselves out and nobody can use the in-app Unlock.
