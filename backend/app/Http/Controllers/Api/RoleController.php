@@ -89,7 +89,9 @@ class RoleController extends Controller
         return $this->success(null, 'Job role deleted.');
     }
 
-    /** Job role names are unique within a directorate (two directorates may both have a Lineman). */
+    /**
+     * Job role names are unique within a directorate (two directorates may both have a Lineman).
+     */
     private function uniqueIn(Directorate $directorate): \Illuminate\Validation\Rules\Unique
     {
         return Rule::unique('job_roles', 'name')->where('directorate_id', $directorate->id);

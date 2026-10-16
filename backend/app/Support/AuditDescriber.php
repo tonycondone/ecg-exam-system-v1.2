@@ -52,7 +52,8 @@ class AuditDescriber
     ];
 
     /**
-     * @param  Collection<int, AuditLog>  $logs
+     * @param Collection<int, AuditLog> $logs
+     *
      * @return Collection<int, array<string, mixed>>
      */
     public static function activity(Collection $logs): Collection
@@ -75,7 +76,8 @@ class AuditDescriber
     }
 
     /**
-     * @param  Collection<int, AuditLog>  $logs
+     * @param Collection<int, AuditLog> $logs
+     *
      * @return Collection<int, array<string, mixed>>
      */
     public static function signIns(Collection $logs): Collection
@@ -106,7 +108,9 @@ class AuditDescriber
             : $base;
     }
 
-    /** Everyone referenced by these rows (actors and subjects), deleted ones included. */
+    /**
+     * Everyone referenced by these rows (actors and subjects), deleted ones included.
+     */
     private static function people(Collection $logs): Collection
     {
         $ids = $logs->pluck('user_id')

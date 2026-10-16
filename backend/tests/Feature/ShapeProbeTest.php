@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\QuestionStatus;
-use App\Enums\UserRole;
 use App\Models\Question;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;

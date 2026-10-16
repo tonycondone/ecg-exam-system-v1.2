@@ -26,7 +26,9 @@ enum UserRole: string
         };
     }
 
-    /** IT admins never belong to a directorate; the other roles must. */
+    /**
+     * IT admins never belong to a directorate; the other roles must.
+     */
     public function needsDirectorate(): bool
     {
         return $this !== self::ItAdmin;

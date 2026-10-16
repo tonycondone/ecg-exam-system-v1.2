@@ -6,7 +6,6 @@
  *
  * Run from the backend folder:  php examples/index-demo.php
  */
-
 $db = new PDO('sqlite::memory:');
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 

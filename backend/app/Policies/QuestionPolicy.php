@@ -35,7 +35,9 @@ class QuestionPolicy
             && (int) $user->directorate_id === (int) $question->directorate_id;
     }
 
-    /** Admins and superadmins with a directorate can work with questions at all. */
+    /**
+     * Admins and superadmins with a directorate can work with questions at all.
+     */
     public function viewAny(User $user): bool
     {
         return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)
@@ -62,7 +64,9 @@ class QuestionPolicy
         return $this->viewAny($user);
     }
 
-    /** Authors edit their own questions; a superadmin may edit any in their directorate. */
+    /**
+     * Authors edit their own questions; a superadmin may edit any in their directorate.
+     */
     public function update(User $user, Question $question): bool
     {
         return match ($user->role) {
@@ -83,7 +87,9 @@ class QuestionPolicy
         return $allowed;
     }
 
-    /** Only the author sends their own question for review. */
+    /**
+     * Only the author sends their own question for review.
+     */
     public function submit(User $user, Question $question): bool
     {
         return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)
@@ -106,7 +112,9 @@ class QuestionPolicy
         return $this->approve($user, $question);
     }
 
-    /** Taking questions in and out of the bank is a superadmin decision. */
+    /**
+     * Taking questions in and out of the bank is a superadmin decision.
+     */
     public function archive(User $user, Question $question): bool
     {
         return $user->role === UserRole::Superadmin && self::inDirectorate($user, $question);
