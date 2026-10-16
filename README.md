@@ -27,9 +27,7 @@ frontend/  React + TypeScript SPA — admin portal and candidate exam portal
 
 ### Prerequisites
 
-Full, version-pinned dependency list: **[`requirements.md`](requirements.md)**
-(prose + verification) and **[`requirements.txt`](requirements.txt)** (plain
-`name==version` pins for tooling, Composer and npm packages).
+Version pins for tooling, Composer and npm packages: **[`requirements.txt`](requirements.txt)**.
 
 - PHP 8.2+ with extensions: `mbstring`, `bcmath`, `openssl`, `pdo_mysql`,
   `curl`, `dom`, `fileinfo`, `xml`, `zip` — plus `pdo_sqlite`/`sqlite3` for
@@ -43,7 +41,7 @@ Full, version-pinned dependency list: **[`requirements.md`](requirements.md)**
 
 > If `php.ini` needs admin rights to edit, load this repo's extension
 > override instead: set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before running
-> any PHP/Composer/artisan command (see [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)).
+> any PHP/Composer/artisan command.
 
 ### Backend setup
 
@@ -58,7 +56,10 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Default seeded credentials: `it-admin@ecg-exam.local` / `password`.
+On a **local** machine the seeder creates `it-admin@ecg-exam.local` / `password`,
+which must be changed at first sign-in. The seeder does nothing outside
+local/testing; on a real server create the first IT admin with
+`php artisan user:create-first-it-admin` (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 ### Frontend setup (separate terminal)
 
@@ -75,8 +76,7 @@ Frontend dev server runs on <http://localhost:3000> (configured in
 
 ## Setup mistakes (quick reference)
 
-Everything below was actually hit — full symptom/cause/fix write-ups with the
-verification commands are in **[`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)**.
+Everything below was actually hit during the first local setup.
 
 | # | Mistake | Fix |
 | --- | --- | --- |
@@ -89,13 +89,13 @@ verification commands are in **[`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)**.
 | 7 | `.env` was the raw template: placeholder DB user, `APP_ENV=production`, `CACHE_STORE=redis` without phpredis/Redis | Local `.env` values (SQLite + `CACHE_STORE=file`), `migrate --seed` |
 | 8 | Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local` | Renamed to `.env.local.bak-codebuff` — Laravel loads `.env.{APP_ENV}` |
 | 9 | npm 11 blocked the `esbuild` postinstall script | Warning only — `npm install-scripts approve esbuild` if a build ever fails |
-| 10 | README claimed Laravel 11 and a required `redis` PHP extension | Corrected here; see `requirements.md` |
+| 10 | README claimed Laravel 11 and a required `redis` PHP extension | Corrected here |
 | 11 | This folder is not a Git repository (`git toplevel` = home dir) | `git init`/clone before committing anything |
 
 Verified end-to-end after the fixes: `composer install`, Pint, 42 backend
 tests, ESLint + `tsc -b` + 8 frontend tests + production build, then
 `POST /api/v1/login` → 200, `GET /api/v1/me` → 200, CORS preflight from
-`http://localhost:3000` → 204. Versions and commands: [`requirements.md`](requirements.md).
+`http://localhost:3000` → 204.
 
 ### UI5 (SAPUI5) Web Components in the React app
 
@@ -213,9 +213,10 @@ responses.
 
 ### Frontend
 
-`frontend/index.html` ships with the following `<meta>`-level security
-headers (for the full SPA response; also add matching HTTP response
-headers on your production web server / CDN for defense in depth):
+The Vite dev and preview servers send these headers (`securityHeaders` in
+`frontend/vite.config.ts`). **In production the built site is served by your
+web server or CDN, which must send the same headers itself**; `index.html`
+no longer carries them (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), step 5):
 
 - X-Content-Type-Options: nosniff
 - X-Frame-Options: DENY

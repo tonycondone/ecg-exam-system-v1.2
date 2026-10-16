@@ -174,6 +174,45 @@ Upload `frontend/dist/` to the web server that serves the frontend (replace
 the old files completely). Make sure the server sends `index.html` for any
 unknown path, so links like `/question-sets/12` work on refresh.
 
+**The web server must send the security headers.** `index.html` doesn't carry
+them any more; during development the Vite server adds them (`securityHeaders`
+in `frontend/vite.config.ts`), but in production nothing does unless the web
+server is told to. Without them the site loses its protection against
+clickjacking and injected scripts. For nginx, inside the frontend's `server`
+block:
+
+```nginx
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()" always;
+
+location / {
+    try_files $uri /index.html;
+}
+```
+
+Keep these values identical to `securityHeaders` in `vite.config.ts`. The
+`sha256-…` value allows the one inline script in `index.html`; if that script
+changes, the hash in both places must change with it, or the page won't load.
+Check with your browser's developer tools (Network → the page → Response
+headers) that all five headers arrive.
+
+### First IT admin (new installations only)
+
+The database seeder only creates demo accounts on local and test machines; it
+does nothing in production. On a fresh server, create the first IT admin
+interactively (the password is typed, never left in shell history):
+
+```bash
+cd backend
+php artisan user:create-first-it-admin
+```
+
+It refuses if an IT admin already exists. The new account must change its
+temporary password and link Microsoft Authenticator at first sign-in.
+
 The frontend's address must be listed in `SANCTUM_STATEFUL_DOMAINS` and
 `CORS_ALLOWED_ORIGINS` in `backend/.env`, or sign-in will fail.
 

@@ -109,7 +109,20 @@ Three roles. Candidates were turned into deactivated admins.
   dropdown lists).
 - **Sessions ready for Redis** in production (see the deployment guide).
 
-## 8. Database migrations in this round
+## 8. Security audit (pull request #1, Tony Condone)
+
+- `php artisan user:create-first-it-admin` creates the first IT admin on a new
+  server, asking for the password interactively so it never lands in shell
+  history.
+- The database seeder only creates demo accounts on local and test machines.
+- Security headers moved out of `index.html` into the Vite server settings; in
+  production the web server must send them (see the deployment guide, step 5).
+- The frontend's API address defaults to `/api/v1`.
+- Removed setup scripts, the troubleshooting and requirements write-ups, and a
+  committed settings backup (`backend/.env.sqlite.bak`, an old development key
+  and placeholder mail settings only).
+
+## 9. Database migrations in this round
 
 | Migration | Change |
 |---|---|
@@ -124,13 +137,13 @@ Three roles. Candidates were turned into deactivated admins.
 | `000031` | Removes marks from questions (values are not kept) |
 | `000032` | **Deletes essay questions**, fixing question sets that used them. Not reversible: back up first |
 
-## 9. Checks
+## 10. Checks
 
 - Backend: 156 feature tests. Frontend: 50 tests, lint and type checks clean.
 - `backend/examples/` has small demo scripts (index speed demo, test question
   generator, sample set export); `test-files/` has sample Word documents.
 
-## 10. Known follow-ups
+## 11. Known follow-ups
 
 - `npm run build` needs `npm install --save-dev @types/node` once (the dev
   server isn't affected).
