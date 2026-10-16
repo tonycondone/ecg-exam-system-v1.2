@@ -30,11 +30,3 @@ dist-ssr
 
 # Coverage
 coverage
-
-# tsc -b (tsconfig.node.json is composite) emits these next to vite.config.ts.
-# They must never be tracked: Vite resolves vite.config.js BEFORE
-# vite.config.ts, so a stale compiled copy would silently shadow real config
-# edits (proxy, CSP, strictPort) until the next typecheck.
-vite.config.js
-vite.config.d.ts
-*.tsbuildinfo

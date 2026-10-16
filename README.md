@@ -91,27 +91,27 @@ sign-in sessions from hosts listed in `SANCTUM_STATEFUL_DOMAINS`.
 Everything below was actually hit — full symptom/cause/fix write-ups with the
 verification commands are in **[`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)**.
 
-| #  | Mistake                                                                                 | Fix                                                                                                 |
-| -- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 1  | `composer install` died on `ext-fileinfo` (`ext-zip` disabled too)                | Enable both in `php.ini`, or set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` (no admin needed)      |
-| 2  | Composer ran with TLS disabled +`curl error 60` (self-signed cert on the network)     | Re-enable TLS/`secure-http` globally and trust the corporate CA                                   |
-| 3  | `composer` and `mysql` not on `PATH`                                              | Add their `bin` directories to `PATH`                                                           |
-| 4  | Pint failed on `QuestionPolicy` (unused import)                                       | `./vendor/bin/pint` → PASS                                                                       |
-| 5  | **2 tests failed:** `Class "App\Policies\AuditLogService" not found`            | Missing `use` statement in `QuestionPolicy`                                                     |
-| 6  | Every backend request 500:*No application encryption key has been specified*          | `php artisan key:generate`                                                                        |
-| 7  | `.env` was the raw template (placeholder DB, production mode, Redis without phpredis) | Local `.env` values (SQLite + `CACHE_STORE=file`) — see Quick start above                      |
-| 8  | Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local`          | Rename it away — Laravel loads `.env.{APP_ENV}`                                                  |
-| 9  | npm 11 blocked the `esbuild` postinstall script                                       | Warning only —`npm install-scripts approve esbuild` if a build ever fails                        |
-| 10 | README claimed Laravel 11 and a required `redis` PHP extension                        | Corrected; see `requirements.md`                                                                  |
-| 11 | Folder was not a Git repository                                                         | Fixed — repo now on branch `v.2`                                                                 |
-| 12 | UI5 controls unstyled / locale data from CDN                                            | `ThemeProvider` + `Assets.js` + `styles.css` wired in `main.tsx`                            |
-| 13 | Migration used MySQL-only `NOW()`/`CONCAT()` → failed on SQLite tests              | Driver-aware backfills branching on `getDriverName()`                                             |
-| 14 | Backend 422 field error `setError`'d but rendered nowhere                             | Every `setError` target gets a visible `<FormField error=…>` sink + test                       |
-| 15 | **Fresh clone 500s everywhere:** *Please provide a valid cache path*            | Storage skeleton (`storage/framework/{sessions,views}`…) was untracked — placeholders committed |
-| 16 | `php artisan test` exit 2: `tests/Unit` not found                                   | Stale Unit suite removed from `phpunit.xml`                                                       |
-| 17 | All 156 tests reported as "warnings" (exit 0!) with a missing `.env`                  | Create `.env` like CI does; the warnings were masking real failures                               |
-| 18 | `.env.example`'s `SANCTUM_STATEFUL_DOMAINS` broke 5 session tests (and CI)          | Pinned localhost domains in `phpunit.xml`                                                         |
-| 19 | Pint failed on 145 files (CRLF line endings + docblock rules)                           | `./vendor/bin/pint` → PASS (145 files)                                                           |
+| # | Mistake | Fix |
+| --- | --- | --- |
+| 1 | `composer install` died on `ext-fileinfo` (`ext-zip` disabled too) | Enable both in `php.ini`, or set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` (no admin needed) |
+| 2 | Composer ran with TLS disabled + `curl error 60` (self-signed cert on the network) | Re-enable TLS/`secure-http` globally and trust the corporate CA |
+| 3 | `composer` and `mysql` not on `PATH` | Add their `bin` directories to `PATH` |
+| 4 | Pint failed on `QuestionPolicy` (unused import) | `./vendor/bin/pint` → PASS |
+| 5 | **2 tests failed:** `Class "App\Policies\AuditLogService" not found` | Missing `use` statement in `QuestionPolicy` |
+| 6 | Every backend request 500: *No application encryption key has been specified* | `php artisan key:generate` |
+| 7 | `.env` was the raw template (placeholder DB, production mode, Redis without phpredis) | Local `.env` values (SQLite + `CACHE_STORE=file`) — see Quick start above |
+| 8 | Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local` | Rename it away — Laravel loads `.env.{APP_ENV}` |
+| 9 | npm 11 blocked the `esbuild` postinstall script | Warning only — `npm install-scripts approve esbuild` if a build ever fails |
+| 10 | README claimed Laravel 11 and a required `redis` PHP extension | Corrected; see `requirements.md` |
+| 11 | Folder was not a Git repository | Fixed — repo now on branch `v.2` |
+| 12 | UI5 controls unstyled / locale data from CDN | `ThemeProvider` + `Assets.js` + `styles.css` wired in `main.tsx` |
+| 13 | Migration used MySQL-only `NOW()`/`CONCAT()` → failed on SQLite tests | Driver-aware backfills branching on `getDriverName()` |
+| 14 | Backend 422 field error `setError`'d but rendered nowhere | Every `setError` target gets a visible `<FormField error=…>` sink + test |
+| 15 | **Fresh clone 500s everywhere:** *Please provide a valid cache path* | Storage skeleton (`storage/framework/{sessions,views}`…) was untracked — placeholders committed |
+| 16 | `php artisan test` exit 2: `tests/Unit` not found | Stale Unit suite removed from `phpunit.xml` |
+| 17 | All 156 tests reported as "warnings" (exit 0!) with a missing `.env` | Create `.env` like CI does; the warnings were masking real failures |
+| 18 | `.env.example`'s `SANCTUM_STATEFUL_DOMAINS` broke 5 session tests (and CI) | Pinned localhost domains in `phpunit.xml` |
+| 19 | Pint failed on 145 files (CRLF line endings + docblock rules) | `./vendor/bin/pint` → PASS (145 files) |
 
 Verified end-to-end after this audit (2026-10-16): `composer install`, Pint,
 **156 backend tests**, `composer audit`, ESLint + `tsc -b --force` +
@@ -126,7 +126,8 @@ IT-admin dashboard, zero unexpected console errors). Versions and commands:
 The SPA mixes Tailwind with SAPUI5 controls. Three things are required for
 UI5 to work, all already wired up:
 
-1. `npm install @ui5/webcomponents-react @ui5/webcomponents @ui5/webcomponents-base @ui5/webcomponents-fiori @ui5/webcomponents-icons`
+1. `npm install @ui5/webcomponents-react @ui5/webcomponents
+   @ui5/webcomponents-base @ui5/webcomponents-fiori @ui5/webcomponents-icons`
    (pinned at 2.27.2 — the React package pins its peers to `~2.27.0`).
 2. `src/main.tsx` imports `@ui5/webcomponents/dist/Assets.js` (theme
    parameters, i18n, icons — without it UI5 falls back to fetching locale
@@ -186,41 +187,15 @@ npm run build
 npm run preview         # Serve the built dist/ locally
 ```
 
-### One-shot local CI
-
-```bash
-./tools/verify.ps1              # PowerShell: Pint + backend tests + lint/tsc/test/build
-./tools/verify.ps1 -BackendOnly # backend checks only
-```
-
-It mirrors the GitHub Actions jobs, prints one pass/fail table and exits 1
-if anything failed. (Like the test suite, it runs the backend against
-in-memory SQLite — CI additionally covers MySQL + Redis.)
-
-### Sample Word documents
-
-`test-files/*.docx` are **generated, not hand-made**, and therefore not
-tracked (see `.gitignore`). Regenerate them with:
-
-```bash
-cd backend
-php examples/make-test-questions.php   # 10-question import fixture + parser check
-php examples/sample-set-export.php     # sample question-set export
-php examples/index-demo.php            # standalone .docx reader demo (no Laravel boot)
-```
-
-They double as the manual upload fixture for **Questions → Import** in the
-SPA.
-
 ## Continuous Integration (GitHub Actions)
 
 Three workflows ship with this repo:
 
-| Workflow file                      | Trigger                                 | What it runs                                                                                                                                 |
-| ---------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/backend.yml`  | Push/PR touching `backend/**`         | `composer install` → `cp .env.example .env` + `key:generate` → Laravel Pint (`--test`) → PHPUnit with coverage → Artifact upload |
-| `.github/workflows/frontend.yml` | Push/PR touching `frontend/**`        | `npm ci` → ESLint (`--max-warnings 0`) → `tsc -b` → Vitest with coverage → `npm run build` → dist + coverage artifacts          |
-| `.github/workflows/ci.yml`       | Push/PR to `main`, or manual dispatch | Runs both backend.yml + frontend.yml in parallel and reports a combined summary                                                              |
+| Workflow file | Trigger | What it runs |
+| --- | --- | --- |
+| `.github/workflows/backend.yml` | Push/PR touching `backend/**` | `composer install` → `cp .env.example .env` + `key:generate` → Laravel Pint (`--test`) → PHPUnit with coverage → Artifact upload |
+| `.github/workflows/frontend.yml` | Push/PR touching `frontend/**` | `npm ci` → ESLint (`--max-warnings 0`) → `tsc -b` → Vitest with coverage → `npm run build` → dist + coverage artifacts |
+| `.github/workflows/ci.yml` | Push/PR to `main`, or manual dispatch | Runs both backend.yml + frontend.yml in parallel and reports a combined summary |
 
 All workflows cache composer/npm dependencies respectively. Service
 containers (MySQL 8 + Redis 7) are spun up for the backend job.
@@ -327,18 +302,18 @@ The SPA (`frontend/src/routes/AppRoutes.tsx`) splits by role:
 `users.role` enum: `it-admin` → `superadmin` → `admin`. Key policy rules
 (from `backend/app/Policies/`, mirrored in `frontend/src/hooks/usePermissions.ts`):
 
-| Action                                           | it-admin |  superadmin  |     admin     |
-| ------------------------------------------------ | :------: | :-----------: | :-----------: |
-| Create/edit users, unlock, reset password/2FA    |    ✅    |      ❌      |      ❌      |
-| View users list                                  |    ✅    |      ✅      |      ✅      |
-| Create/edit directorates + job roles             |    ✅    |      ✅      |      ❌      |
-| Delete directorates, job roles, subjects         |    ✅    |      ❌      |      ❌      |
-| Create/edit subjects                             |    ✅    |      ✅      |      ❌      |
-| Create/edit questions                            |    ❌    | ✅ (own dir.) | ✅ (own only) |
-| Submit question for review                       |    ❌    |      ✅      |   ✅ (own)   |
-| **Approve / reject / archive question**    |    ❌    | ✅ (own dir.) |      ❌      |
-| Draw question sets                               |    ❌    | ✅ (own dir.) |      ❌      |
-| IT admin console (dashboard, logs, organisation) |    ✅    |      ❌      |      ❌      |
+| Action | it-admin | superadmin | admin |
+| --- | :-: | :-: | :-: |
+| Create/edit users, unlock, reset password/2FA | ✅ | ❌ | ❌ |
+| View users list | ✅ | ✅ | ✅ |
+| Create/edit directorates + job roles | ✅ | ✅ | ❌ |
+| Delete directorates, job roles, subjects | ✅ | ❌ | ❌ |
+| Create/edit subjects | ✅ | ✅ | ❌ |
+| Create/edit questions | ❌ | ✅ (own dir.) | ✅ (own only) |
+| Submit question for review | ❌ | ✅ | ✅ (own) |
+| **Approve / reject / archive question** | ❌ | ✅ (own dir.) | ❌ |
+| Draw question sets | ❌ | ✅ (own dir.) | ❌ |
+| IT admin console (dashboard, logs, organisation) | ✅ | ❌ | ❌ |
 
 Viewing lists of directorates/job roles/subjects is allowed to every
 authenticated role (they feed dropdowns); mutation is restricted as above.
@@ -365,14 +340,14 @@ even though the underlying model/table is `JobRole` / `job_roles`.
 
 ## Documentation map
 
-| File                                                                        | What it covers                                |
-| --------------------------------------------------------------------------- | --------------------------------------------- |
-| [`PUBLISH.txt`](PUBLISH.txt)                                                 | Overview, current state, go-live checklist    |
-| [`requirements.md`](requirements.md) / [`requirements.txt`](requirements.txt) | Pinned dependencies + verification results    |
-| [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)                                   | 19 real mistakes hit in this repo, with fixes |
-| [`backend/README.md`](backend/README.md)                                     | Backend setup, auth, deployment detail        |
-| [`frontend/README.md`](frontend/README.md)                                   | Frontend structure, routes, security notes    |
-| [`docs/api-reference.md`](docs/api-reference.md)                             | Every `/api/v1` endpoint + response shapes  |
-| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)                                   | Step-by-step production deployment            |
-| [`docs/claude-dev-prompt.md`](docs/claude-dev-prompt.md)                     | Original build prompt (archived spec)         |
-| [`docs/erd.mmd`](docs/erd.mmd)                                               | Entity-relationship diagram (Mermaid)         |
+| File | What it covers |
+| --- | --- |
+| [`PUBLISH.txt`](PUBLISH.txt) | Overview, current state, go-live checklist |
+| [`requirements.md`](requirements.md) / [`requirements.txt`](requirements.txt) | Pinned dependencies + verification results |
+| [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | 19 real mistakes hit in this repo, with fixes |
+| [`backend/README.md`](backend/README.md) | Backend setup, auth, deployment detail |
+| [`frontend/README.md`](frontend/README.md) | Frontend structure, routes, security notes |
+| [`docs/api-reference.md`](docs/api-reference.md) | Every `/api/v1` endpoint + response shapes |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Step-by-step production deployment |
+| [`docs/claude-dev-prompt.md`](docs/claude-dev-prompt.md) | Original build prompt (archived spec) |
+| [`docs/erd.mmd`](docs/erd.mmd) | Entity-relationship diagram (Mermaid) |
