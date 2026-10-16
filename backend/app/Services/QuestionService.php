@@ -214,7 +214,6 @@ class QuestionService
             'question_type' => $data['question_type'],
             'options' => $data['options'] ?? null,
             'correct_answer' => $data['correct_answer'] ?? null,
-            'marks' => $data['marks'] ?? 1,
             'difficulty' => $data['difficulty'] ?? 'medium',
             'explanation' => $data['explanation'] ?? null,
             'created_by' => $author->id,

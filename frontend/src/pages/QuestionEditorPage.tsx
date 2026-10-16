@@ -27,11 +27,10 @@ const questionSchema = z
     job_role_id: z.coerce.number().min(1, 'Choose a job role'),
     subject_id: z.coerce.number().min(1, 'Choose a subject'),
     question_text: z.string().min(1, 'Question text is required'),
-    question_type: z.enum(['mcq', 'true_false', 'essay']),
+    question_type: z.enum(['mcq', 'true_false']),
     options: z.array(optionSchema),
     correct_answer: z.string().min(1, 'Correct answer is required'),
     explanation: z.string().optional(),
-    marks: z.coerce.number().min(1, 'Marks must be at least 1'),
     difficulty: z.enum(['easy', 'medium', 'hard']),
   })
   .refine(
@@ -41,7 +40,9 @@ const questionSchema = z
 
 type QuestionFormValues = z.infer<typeof questionSchema>;
 
-const QUESTION_TYPES: QuestionType[] = ['mcq', 'true_false', 'essay'];
+// Multiple choice and true/false only; written-answer (essay) questions aren't used.
+const QUESTION_TYPES: QuestionType[] = ['mcq', 'true_false'];
+const QUESTION_TYPE_LABELS: Record<QuestionType, string> = { mcq: 'Multiple choice', true_false: 'True or false' };
 const DIFFICULTIES: DifficultyLevel[] = ['easy', 'medium', 'hard'];
 
 export function QuestionEditorPage() {
@@ -81,7 +82,6 @@ export function QuestionEditorPage() {
       ],
       correct_answer: '',
       explanation: '',
-      marks: 1,
       difficulty: 'medium',
     },
   });
@@ -109,7 +109,6 @@ export function QuestionEditorPage() {
         options: existingQuestion.options ?? [],
         correct_answer: existingQuestion.correct_answer ?? '',
         explanation: existingQuestion.explanation ?? '',
-        marks: existingQuestion.marks ?? 1,
         difficulty: existingQuestion.difficulty ?? 'medium',
       });
     }
@@ -286,7 +285,7 @@ export function QuestionEditorPage() {
           >
             {QUESTION_TYPES.map((type) => (
               <option key={type} value={type}>
-                {type}
+                {QUESTION_TYPE_LABELS[type]}
               </option>
             ))}
           </select>
@@ -334,9 +333,7 @@ export function QuestionEditorPage() {
           hint={
             questionType === 'mcq'
               ? 'Enter the key of the correct option (e.g. A)'
-              : questionType === 'true_false'
-                ? 'Enter "true" or "false"'
-                : 'Enter a model answer for grading reference'
+              : 'Enter "true" or "false"'
           }
         >
           <input
@@ -356,14 +353,6 @@ export function QuestionEditorPage() {
         </FormField>
 
         <div className="grid grid-cols-2 gap-4">
-          <FormField label="Marks" htmlFor="marks" error={errors.marks?.message}>
-            <input
-              id="marks"
-              type="number"
-              className={`${inputClassName}`}
-              {...register('marks')}
-            />
-          </FormField>
           <FormField label="Difficulty" htmlFor="difficulty" error={errors.difficulty?.message}>
             <select
               id="difficulty"

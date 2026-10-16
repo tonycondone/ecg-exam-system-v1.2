@@ -139,6 +139,8 @@ The migrations in this release, in order:
 | `000028_remove_exams_and_candidates` | **Drops all exam, blueprint and attempt tables.** Changes every `candidate` into an `admin` with status `inactive` and no job role | **No**: restore from the step 1 backup |
 | `000029_add_query_indexes` | Adds 8 indexes on questions, audit log and question sets | Yes |
 | `000030_add_session_version_to_users` | Adds `users.session_version`, used to sign out every device after a password or authenticator reset | Yes |
+| `000031_remove_marks_from_questions` | Drops the marks column from questions; their values are lost | Column yes, values no: restore from the step 1 backup |
+| `000032_delete_essay_questions` | **Deletes every essay (written-answer) question** with its versions and approvals; question sets that used one are renumbered, and a set left empty is removed. One audit log entry lists what was deleted | **No**: restore from the step 1 backup |
 
 On a large `audit_logs` table, migration `000029` can take a minute while
 MySQL builds the indexes; that's why the site is in maintenance mode.

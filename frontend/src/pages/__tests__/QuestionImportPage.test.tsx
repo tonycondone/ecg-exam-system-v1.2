@@ -51,7 +51,6 @@ const preview: ImportPreview = {
         { key: 'B', text: 'Nothing' },
       ],
       correct_answer: 'A',
-      marks: 1,
       difficulty: 'medium',
       explanation: null,
       errors: [],
@@ -62,7 +61,6 @@ const preview: ImportPreview = {
       question_type: 'true_false',
       options: [],
       correct_answer: 'true',
-      marks: 1,
       difficulty: 'medium',
       explanation: null,
       errors: [],
@@ -70,10 +68,9 @@ const preview: ImportPreview = {
     {
       number: 3,
       question_text: 'Name one item of PPE.',
-      question_type: 'essay',
+      question_type: 'mcq',
       options: [],
       correct_answer: null,
-      marks: 1,
       difficulty: 'medium',
       explanation: null,
       errors: ['No answer found. Add a line like "Answer: True", or the options and "Answer: B".'],
@@ -122,7 +119,7 @@ describe('QuestionImportPage', () => {
     await actor.click(read);
 
     expect(previewQuestionImport).toHaveBeenCalledWith(
-      { job_role_id: 7, subject_id: 3, marks: 1, difficulty: 'medium' },
+      { job_role_id: 7, subject_id: 3, difficulty: 'medium' },
       file,
     );
 

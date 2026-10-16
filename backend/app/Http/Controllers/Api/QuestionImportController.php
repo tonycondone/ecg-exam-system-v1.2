@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\QuestionType;
 use App\Http\Controllers\Controller;
 use App\Models\JobRole;
 use App\Models\Question;
@@ -47,7 +48,6 @@ class QuestionImportController extends Controller
                     $fail('Upload a Word document saved as .docx.');
                 }
             }],
-            'marks' => ['required', 'integer', 'min:1', 'max:100'],
             'difficulty' => ['required', 'in:easy,medium,hard'],
         ], $this->messages());
 
@@ -57,7 +57,7 @@ class QuestionImportController extends Controller
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         }
 
-        $items = $this->parser->parse($paragraphs, ['marks' => (int) $data['marks'], 'difficulty' => $data['difficulty']]);
+        $items = $this->parser->parse($paragraphs, ['difficulty' => $data['difficulty']]);
 
         if ($items === []) {
             throw ValidationException::withMessages([
@@ -87,8 +87,8 @@ class QuestionImportController extends Controller
             'file_name' => ['nullable', 'string', 'max:255'],
             'questions' => ['required', 'array', 'min:1', 'max:'.QuestionDocumentParser::MAX_QUESTIONS],
             'questions.*.question_text' => ['required', 'string'],
-            'questions.*.question_type' => ['required', 'in:mcq,true_false,essay'],
-            // Options only matter for multiple choice; true/false and written ones have none.
+            'questions.*.question_type' => ['required', Rule::in(QuestionType::creatable())],
+            // Options only matter for multiple choice; true/false questions have none.
             'questions.*.options' => ['exclude_unless:questions.*.question_type,mcq', 'required', 'array', 'min:2'],
             'questions.*.options.*.key' => ['required', 'string', 'max:2'],
             'questions.*.options.*.text' => ['required', 'string'],
@@ -103,7 +103,6 @@ class QuestionImportController extends Controller
                     $fail('Question '.($index + 1).': a true/false answer must be true or false.');
                 }
             }],
-            'questions.*.marks' => ['required', 'integer', 'min:1', 'max:100'],
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'questions.*.explanation' => ['nullable', 'string'],
         ], $this->messages());
@@ -124,7 +123,6 @@ class QuestionImportController extends Controller
                     'question_type' => $item['question_type'],
                     'options' => $item['question_type'] === 'mcq' ? array_values($item['options']) : null,
                     'correct_answer' => $item['correct_answer'],
-                    'marks' => $item['marks'],
                     'difficulty' => $item['difficulty'],
                     'explanation' => $item['explanation'] ?? null,
                 ], $user);
@@ -171,14 +169,15 @@ class QuestionImportController extends Controller
             'A. 230 V',
             'B. 11,000 V *',
             'C. 400 V',
-            'Marks: 2',
             'Difficulty: medium',
             '',
-            '4. Explain why a line must be earthed before work begins.',
-            'Answer: Earthing discharges stored energy and protects the worker if the line is re-energised by mistake.',
-            'Marks: 5',
+            '4. Why must a line be earthed at the work site after it is switched off?',
+            'A. To make the line easier to climb',
+            'B. To discharge stored energy and protect against accidental re-energising',
+            'C. To measure the voltage',
+            'Answer: B',
             'Difficulty: hard',
-            'Explanation: Reviewers mark this answer against the points above.',
+            'Explanation: Stored or induced charge can remain after switching off.',
         ]);
 
         return response($docx, 200, [

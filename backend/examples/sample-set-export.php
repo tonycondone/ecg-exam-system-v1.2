@@ -19,7 +19,7 @@ use App\Services\QuestionImport\QuestionDocumentParser;
 use App\Services\QuestionSetDocument;
 
 $source = __DIR__.'/../../test-files/ecg-test-questions.docx';
-$parsed = (new QuestionDocumentParser)->parse(Docx::paragraphs($source), ['marks' => 1, 'difficulty' => 'medium']);
+$parsed = (new QuestionDocumentParser)->parse(Docx::paragraphs($source), ['difficulty' => 'medium']);
 
 // An unsaved set, wired up in memory.
 $jobRole = (new JobRole(['name' => 'Lineman']))->setRelation('directorate', new Directorate(['name' => 'Distribution Directorate']));
@@ -33,7 +33,7 @@ $set->setRelation('setQuestions', collect($parsed)->map(function (array $q, int 
         'question_type' => $q['question_type'],
         'options' => $q['options'],
         'correct_answer' => $q['correct_answer'],
-        'marks' => $q['marks'],
+        'difficulty' => $q['difficulty'],
         'explanation' => $q['explanation'],
     ]);
 

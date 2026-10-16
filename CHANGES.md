@@ -65,6 +65,10 @@ Three roles. Candidates were turned into deactivated admins.
 
 ## 5. Questions
 
+- **Two types only: multiple choice and true/false.** Essay (written-answer)
+  questions were removed: they can't be written, edited into or uploaded, and the
+  ones that existed were deleted (sets that used one were renumbered, and a set
+  left empty was removed).
 - **Dashboard** for admins and superadmins: five stage cards (Draft, Pending
   review, Approved, Rejected, Archived) in the console style, with the list for
   the chosen stage underneath. The stage needing attention turns red.
@@ -82,9 +86,16 @@ Three roles. Candidates were turned into deactivated admins.
 ## 6. Question sets (superadmins)
 
 - Draw a random set of approved questions for a job role, optionally one
-  subject. A set keeps the questions exactly as they were when drawn.
-- **Download Word document**: the question paper (name and staff ID line, marks
-  per question, options, writing lines) with the answer key on its own page.
+  subject, choosing **how many of each difficulty** (e.g. 30 easy, 15 medium,
+  5 hard). The page shows how many approved questions each difficulty has, and
+  refuses, naming every short difficulty, if the bank can't fill the request.
+  The set runs easy first, then medium, then hard, and keeps the questions
+  exactly as they were when drawn.
+- **Download Word document**: the question paper (name and staff ID line,
+  options, or True / False) with the answer key on its own page.
+- **Questions have no marks.** Each question keeps a difficulty (easy, medium,
+  hard), which is what sets are balanced by. Old Word uploads that still say
+  "Marks: 2" are accepted; the line is skipped.
 
 ## 7. Speed and growth
 
@@ -110,6 +121,8 @@ Three roles. Candidates were turned into deactivated admins.
 | `000028` | **Removes exams, blueprints and attempts; converts candidates. Not reversible: back up first** |
 | `000029` | Query indexes |
 | `000030` | Session version (sign-out after resets) |
+| `000031` | Removes marks from questions (values are not kept) |
+| `000032` | **Deletes essay questions**, fixing question sets that used them. Not reversible: back up first |
 
 ## 9. Checks
 

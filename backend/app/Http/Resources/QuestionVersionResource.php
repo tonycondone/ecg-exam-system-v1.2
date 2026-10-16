@@ -19,7 +19,6 @@ class QuestionVersionResource extends JsonResource
             // Only authors and reviewers ever reach this resource (see
             // QuestionPolicy), so the answer key is included.
             'correct_answer' => $this->correct_answer,
-            'marks' => $this->marks,
             'difficulty' => $this->difficulty->value,
             'explanation' => $this->explanation,
             'created_by' => $this->created_by,

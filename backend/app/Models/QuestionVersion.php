@@ -20,7 +20,6 @@ class QuestionVersion extends Model
         'question_type',
         'options',
         'correct_answer',
-        'marks',
         'difficulty',
         'explanation',
         'created_by',
@@ -32,7 +31,6 @@ class QuestionVersion extends Model
             'options' => 'array',
             'question_type' => QuestionType::class,
             'difficulty' => Difficulty::class,
-            'marks' => 'integer',
             'version_number' => 'integer',
         ];
     }

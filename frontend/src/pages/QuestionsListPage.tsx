@@ -56,7 +56,6 @@ export function QuestionsListPage() {
       : []),
     { key: 'question_type', header: 'Type', render: (row) => row.question_type ?? '—' },
     { key: 'difficulty', header: 'Difficulty', render: (row) => row.difficulty ?? '—' },
-    { key: 'marks', header: 'Marks', render: (row) => row.marks ?? 0 },
     {
       key: 'status',
       header: 'Status',

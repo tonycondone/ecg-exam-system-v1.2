@@ -93,7 +93,7 @@ class QuestionAccessTest extends TestCase
 
         $this->actingAs($ama)->getJson("/api/v1/questions/{$theirs->id}")->assertStatus(403);
         $this->actingAs($ama)->putJson("/api/v1/questions/{$theirs->id}", [
-            'question_text' => 'Hijacked', 'question_type' => 'essay', 'marks' => 1, 'difficulty' => 'easy',
+            'question_text' => 'Hijacked', 'question_type' => 'true_false', 'correct_answer' => 'true', 'difficulty' => 'easy',
         ])->assertStatus(403);
 
         $pipeline = $this->actingAs($ama)->getJson('/api/v1/questions/pipeline')->assertOk()->json('data');

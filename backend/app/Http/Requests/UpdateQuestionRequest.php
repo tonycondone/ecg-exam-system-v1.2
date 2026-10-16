@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\QuestionType;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateQuestionRequest extends FormRequest
 {
@@ -15,12 +17,11 @@ class UpdateQuestionRequest extends FormRequest
     {
         return [
             'question_text' => ['required', 'string'],
-            'question_type' => ['required', 'in:mcq,true_false,essay'],
+            'question_type' => ['required', Rule::in(QuestionType::creatable())],
             'options' => ['nullable', 'array', 'required_if:question_type,mcq'],
             'options.*.key' => ['required_with:options', 'string'],
             'options.*.text' => ['required_with:options', 'string'],
             'correct_answer' => ['nullable', 'string'],
-            'marks' => ['required', 'integer', 'min:1'],
             'difficulty' => ['required', 'in:easy,medium,hard'],
             'explanation' => ['nullable', 'string'],
         ];

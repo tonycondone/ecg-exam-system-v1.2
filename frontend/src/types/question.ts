@@ -7,7 +7,8 @@ import type { User } from './user';
  * only a question's author and their directorate's superadmins can load them.
  */
 
-export type QuestionType = 'mcq' | 'true_false' | 'essay';
+/** Multiple choice or true/false; written-answer (essay) questions aren't used. */
+export type QuestionType = 'mcq' | 'true_false';
 
 // 'archived' exists in the backend enum (migrations 000008) and is used by
 // the admin pipeline page; lists simply never returned it before.
@@ -37,7 +38,6 @@ export interface QuestionVersion {
   question_type: QuestionType;
   options: QuestionOption[] | null;
   correct_answer: string;
-  marks: number;
   difficulty: DifficultyLevel;
   explanation: string | null;
   created_by: number;
@@ -60,7 +60,6 @@ export interface Question {
   question_type?: QuestionType | null;
   options?: QuestionOption[] | null;
   correct_answer?: string | null;
-  marks?: number | null;
   difficulty?: DifficultyLevel | null;
   explanation?: string | null;
 
@@ -93,7 +92,6 @@ export interface GeneratedSetQuestion {
   options: QuestionOption[] | null;
   correct_answer: string | null;
   explanation: string | null;
-  marks: number;
   difficulty: DifficultyLevel;
 }
 
@@ -123,6 +121,5 @@ export interface QuestionFormInput {
   options: QuestionOption[];
   correct_answer: string;
   explanation?: string;
-  marks: number;
   difficulty: DifficultyLevel;
 }

@@ -133,9 +133,8 @@ export interface ImportedQuestion {
   question_text: string;
   question_type: QuestionType;
   options: QuestionOption[];
-  /** The option key, "true"/"false", or a written model answer; null when none was found. */
+  /** The option key, or "true"/"false"; null when none was found. */
   correct_answer: string | null;
-  marks: number;
   difficulty: DifficultyLevel;
   explanation: string | null;
   /** Empty when the question is ready to send. */
@@ -154,13 +153,12 @@ export interface ImportPlacement {
 
 /** Read a Word document and show what was understood. Saves nothing. */
 export async function previewQuestionImport(
-  placement: ImportPlacement & { marks: number; difficulty: DifficultyLevel },
+  placement: ImportPlacement & { difficulty: DifficultyLevel },
   file: File,
 ): Promise<ImportPreview> {
   const form = new FormData();
   form.append('job_role_id', String(placement.job_role_id));
   form.append('subject_id', String(placement.subject_id));
-  form.append('marks', String(placement.marks));
   form.append('difficulty', placement.difficulty);
   form.append('file', file);
   const { data } = await apiClient.post<ApiSuccessResponse<ImportPreview>>('/questions/import/preview', form);
@@ -174,12 +172,11 @@ export async function importQuestions(
 ): Promise<{ created: number; message: string }> {
   const { data } = await apiClient.post<ApiSuccessResponse<{ created: number }>>('/questions/import', {
     ...placement,
-    questions: questions.map(({ question_text, question_type, options, correct_answer, marks, difficulty, explanation }) => ({
+    questions: questions.map(({ question_text, question_type, options, correct_answer, difficulty, explanation }) => ({
       question_text,
       question_type,
       options,
       correct_answer,
-      marks,
       difficulty,
       explanation,
     })),
@@ -213,11 +210,22 @@ export function downloadQuestionSet(id: number): Promise<void> {
   return saveDownload(`/question-sets/${id}/export`, `question-set-${id}.docx`);
 }
 
+/** How many questions of each difficulty, e.g. 30 easy, 15 medium, 5 hard. */
+export type DifficultyCounts = Record<DifficultyLevel, number>;
+
 export interface DrawQuestionSetInput {
   job_role_id: number;
   /** Optional: only draw from one subject of the job role. */
   subject_id?: number | null;
-  count: number;
+  counts: DifficultyCounts;
+}
+
+/** Approved questions of each difficulty a job role (or one subject) has. */
+export async function getAvailableForSet(jobRoleId: number, subjectId?: number | null): Promise<DifficultyCounts> {
+  const { data } = await apiClient.get<ApiSuccessResponse<DifficultyCounts>>('/question-sets/available', {
+    params: { job_role_id: jobRoleId, subject_id: subjectId ?? undefined },
+  });
+  return data.data;
 }
 
 /**

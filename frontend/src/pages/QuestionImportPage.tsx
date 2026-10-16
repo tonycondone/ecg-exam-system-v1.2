@@ -18,7 +18,6 @@ const labelClassName = 'mb-1 block text-sm font-medium text-gray-700';
 const TYPE_LABELS: Record<ImportedQuestion['question_type'], string> = {
   mcq: 'Multiple choice',
   true_false: 'True or false',
-  essay: 'Written answer',
 };
 
 const EXAMPLE = `1. What must you wear when working at height?
@@ -43,7 +42,6 @@ export function QuestionImportPage() {
 
   const [jobRoleId, setJobRoleId] = useState<number | null>(null);
   const [subjectId, setSubjectId] = useState<number | null>(null);
-  const [marks, setMarks] = useState('1');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('medium');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -55,7 +53,7 @@ export function QuestionImportPage() {
   const read = useMutation({
     mutationFn: () =>
       previewQuestionImport(
-        { job_role_id: jobRoleId as number, subject_id: subjectId as number, marks: Number(marks), difficulty },
+        { job_role_id: jobRoleId as number, subject_id: subjectId as number, difficulty },
         file as File,
       ),
     onSuccess: (result) => {
@@ -80,7 +78,7 @@ export function QuestionImportPage() {
 
   const template = useMutation({ mutationFn: downloadImportTemplate });
 
-  const canRead = jobRoleId !== null && subjectId !== null && file !== null && Number(marks) >= 1;
+  const canRead = jobRoleId !== null && subjectId !== null && file !== null;
   const readError = read.error as ApiError | null;
 
   const onRead = (event: FormEvent) => {
@@ -164,20 +162,6 @@ export function QuestionImportPage() {
               </select>
             </div>
             <div>
-              <label htmlFor="imp-marks" className={labelClassName}>
-                Marks per question
-              </label>
-              <input
-                id="imp-marks"
-                type="number"
-                min={1}
-                max={100}
-                className={`w-full ${inputClassName}`}
-                value={marks}
-                onChange={(event) => setMarks(event.target.value)}
-              />
-            </div>
-            <div>
               <label htmlFor="imp-difficulty" className={labelClassName}>
                 Difficulty
               </label>
@@ -192,9 +176,8 @@ export function QuestionImportPage() {
                 <option value="hard">Hard</option>
               </select>
             </div>
-            <p className="text-xs text-gray-500 sm:col-span-2">
-              Marks and difficulty apply to every question unless the document sets them for a question
-              (&quot;Marks: 2&quot;, &quot;Difficulty: hard&quot;).
+            <p className="self-end text-xs text-gray-500">
+              Applies to every question unless the document sets one for a question (&quot;Difficulty: hard&quot;).
             </p>
             <div className="sm:col-span-2">
               <label htmlFor="imp-file" className={labelClassName}>
@@ -235,7 +218,7 @@ export function QuestionImportPage() {
                 <li>
                   No options and <b>Answer: True</b> or <b>False</b> makes a true-or-false question.
                 </li>
-                <li>No options and any other answer makes a written question; the answer guides reviewers.</li>
+                <li>Questions are multiple choice or true-or-false only; written answers can't be uploaded.</li>
                 <li>Up to 200 questions per document.</li>
               </ul>
             </div>
@@ -337,9 +320,6 @@ function ImportedQuestionCard({ question }: { question: ImportedQuestion }) {
         <b className="text-sm text-gray-900">{question.number}.</b>
         <span>{TYPE_LABELS[question.question_type]}</span>
         <Badge tone="blue">{question.difficulty}</Badge>
-        <span>
-          {question.marks} {question.marks === 1 ? 'mark' : 'marks'}
-        </span>
         {hasProblems ? <Badge tone="red">Needs fixing</Badge> : <Badge tone="green">Ready</Badge>}
       </div>
 
@@ -360,14 +340,9 @@ function ImportedQuestionCard({ question }: { question: ImportedQuestion }) {
         </ul>
       )}
 
-      {question.question_type !== 'mcq' && question.correct_answer && (
+      {question.question_type === 'true_false' && question.correct_answer && (
         <p className="mt-2 text-sm text-green-700">
-          <b>{question.question_type === 'true_false' ? 'Answer:' : 'Model answer:'}</b>{' '}
-          {question.question_type === 'true_false'
-            ? question.correct_answer === 'true'
-              ? 'True'
-              : 'False'
-            : question.correct_answer}
+          <b>Answer:</b> {question.correct_answer === 'true' ? 'True' : 'False'}
         </p>
       )}
 

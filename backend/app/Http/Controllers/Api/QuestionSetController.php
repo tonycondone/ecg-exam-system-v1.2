@@ -13,6 +13,7 @@ use App\Services\QuestionSetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 
 /** Superadmins: randomly selected sets of approved questions from their directorate's bank. */
@@ -60,7 +61,32 @@ class QuestionSetController extends Controller
         ]);
     }
 
-    /** Draw N approved questions at random for a job role (optionally one subject). */
+    /**
+     * How many approved questions of each difficulty a job role (optionally
+     * one subject) has, so the page can show what can be drawn.
+     */
+    public function available(Request $request): JsonResponse
+    {
+        $this->authorize('create', GeneratedSet::class);
+
+        $data = $request->validate([
+            'job_role_id' => [
+                'required',
+                Rule::exists('job_roles', 'id')->where('directorate_id', $request->user()->directorate_id),
+            ],
+            'subject_id' => [
+                'nullable',
+                Rule::exists('subjects', 'id')->where('job_role_id', $request->input('job_role_id')),
+            ],
+        ], ['job_role_id.exists' => 'Choose a job role from your directorate.']);
+
+        return $this->success($this->sets->available(
+            JobRole::findOrFail($data['job_role_id']),
+            isset($data['subject_id']) ? (int) $data['subject_id'] : null,
+        ));
+    }
+
+    /** Draw approved questions at random: so many easy, medium and hard, for a job role. */
     public function generate(GenerateQuestionSetRequest $request): JsonResponse
     {
         $jobRole = JobRole::findOrFail($request->validated('job_role_id'));
@@ -68,7 +94,7 @@ class QuestionSetController extends Controller
         try {
             $set = $this->sets->generate(
                 $jobRole,
-                (int) $request->validated('count'),
+                $request->counts(),
                 $request->user(),
                 $request->validated('subject_id') ? (int) $request->validated('subject_id') : null,
             );

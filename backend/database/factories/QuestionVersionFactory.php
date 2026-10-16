@@ -30,7 +30,6 @@ class QuestionVersionFactory extends Factory
                 ['key' => 'D', 'text' => fake()->word()],
             ],
             'correct_answer' => 'A',
-            'marks' => fake()->numberBetween(1, 5),
             'difficulty' => fake()->randomElement(Difficulty::cases()),
             'explanation' => fake()->sentence(),
             'created_by' => User::factory(),
