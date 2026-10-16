@@ -43,28 +43,28 @@ function Invoke-Step {
         [Parameter(Mandatory)][string]$Title,
         [Parameter(Mandatory)][string]$WorkingDir,
         [Parameter(Mandatory)][string]$Command,
-        [Parameter(Mandatory)][string[]]$Args
+        [Parameter(Mandatory)][string[]]$CommandArgs
     )
 
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     Write-Host "`n============================================================" -ForegroundColor Cyan
     Write-Host " STEP: $Title" -ForegroundColor Cyan
     Write-Host " DIR : $WorkingDir" -ForegroundColor DarkGray
-    Write-Host " CMD : $Command $($Args -join ' ')" -ForegroundColor DarkGray
+    Write-Host " CMD : $Command $($CommandArgs -join ' ')" -ForegroundColor DarkGray
     Write-Host "============================================================" -ForegroundColor Cyan
 
     Push-Location $WorkingDir
     try {
-        & $Command @Args
+        & $Command @CommandArgs
         $code = $LASTEXITCODE
     } finally { Pop-Location }
 
     $sw.Stop()
     if ($code -eq 0) {
-        Write-Host "`n✔  $Title — PASSED  ($($sw.Elapsed.ToString('s\.fff')s))" -ForegroundColor Green
+        Write-Host "`n[PASS] $Title ($($sw.Elapsed.ToString('s\.fff'))s)" -ForegroundColor Green
     } else {
-        Write-Host "`n✖  $Title — FAILED (exit code $code, $($sw.Elapsed.ToString('s\.fff')s))" -ForegroundColor Red
-        throw "Step '$Title' failed — stopping pipeline."
+        Write-Host "`n[FAIL] $Title (exit code $code, $($sw.Elapsed.ToString('s\.fff'))s)" -ForegroundColor Red
+        throw "Step '$Title' failed - stopping pipeline."
     }
 }
 
@@ -76,18 +76,18 @@ try {
         Write-Host "############################################################" -ForegroundColor Magenta
 
         if (-not (Test-Path (Join-Path $BackendDir 'vendor\autoload.php'))) {
-            throw "backend\vendor\autoload.php not found — run .\setup-backend.ps1 first."
+            throw "backend\vendor\autoload.php not found - run .\setup-backend.ps1 first."
         }
 
         Invoke-Step -Title 'Laravel Pint (code style, dry-run)' `
                     -WorkingDir $BackendDir `
                     -Command (Join-Path $BackendDir 'vendor\bin\pint') `
-                    -Args @('--test', '--ansi')
+                    -CommandArgs @('--test', '--ansi')
 
         Invoke-Step -Title 'PHPUnit test suite' `
                     -WorkingDir $BackendDir `
                     -Command 'php' `
-                    -Args @('artisan', 'test', '--ansi')
+                    -CommandArgs @('artisan', 'test', '--ansi')
     }
 
     # ---------------------------- FRONTEND ----------------------------
@@ -97,39 +97,39 @@ try {
         Write-Host "############################################################" -ForegroundColor Magenta
 
         if (-not (Test-Path (Join-Path $FrontendDir 'node_modules'))) {
-            throw "frontend\node_modules not found — run .\setup-frontend.ps1 first."
+            throw "frontend\node_modules not found - run .\setup-frontend.ps1 first."
         }
 
         Invoke-Step -Title 'ESLint (--max-warnings 0)' `
                     -WorkingDir $FrontendDir `
                     -Command 'npm' `
-                    -Args @('run', 'lint', '--', '--max-warnings', '0')
+                    -CommandArgs @('run', 'lint', '--', '--max-warnings', '0')
 
         Invoke-Step -Title 'TypeScript: tsc -b (strict)' `
                     -WorkingDir $FrontendDir `
                     -Command 'npx' `
-                    -Args @('--no-install', 'tsc', '-b', '--pretty', 'false')
+                    -CommandArgs @('--no-install', 'tsc', '-b', '--pretty', 'false')
 
         Invoke-Step -Title 'Vitest (run once, CI mode)' `
                     -WorkingDir $FrontendDir `
                     -Command 'npm' `
-                    -Args @('run', 'test', '--', '--reporter=verbose', '--run')
+                    -CommandArgs @('run', 'test', '--', '--reporter=verbose', '--run')
 
         Invoke-Step -Title 'Vite production build (dist)' `
                     -WorkingDir $FrontendDir `
                     -Command 'npm' `
-                    -Args @('run', 'build')
+                    -CommandArgs @('run', 'build')
     }
 
     $elapsed = (Get-Date) - $overallStart
     Write-Host "`n============================================================" -ForegroundColor Green
-    Write-Host "  🏁  ALL CHECKS PASSED  —  total time: $($elapsed.ToString('m\:ss'))"  -ForegroundColor Green
+    Write-Host "  ALL CHECKS PASSED - total time: $($elapsed.ToString('m\:ss'))"  -ForegroundColor Green
     Write-Host "============================================================" -ForegroundColor Green
     $exitCode = 0
 
 } catch {
     Write-Host "`n============================================================" -ForegroundColor Red
-    Write-Host "  💥  CI PIPELINE ABORTED: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "  CI PIPELINE ABORTED: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host "============================================================" -ForegroundColor Red
     $exitCode = 1
 }

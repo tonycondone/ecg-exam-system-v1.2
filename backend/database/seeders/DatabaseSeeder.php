@@ -16,6 +16,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (! app()->environment('local', 'testing')) {
+            $this->command?->warn('Skipping demo accounts and organisation data outside local/testing.');
+
+            return;
+        }
+
         $itAdmin = User::firstOrCreate(
             ['email' => 'it-admin@ecg-exam.local'],
             [
@@ -32,7 +38,7 @@ class DatabaseSeeder extends Seeder
             $itAdmin->forceFill(['must_change_password' => true])->save();
         }
 
-        $this->command?->info("Seeded it-admin user: {$itAdmin->email} / password: password (must be changed on first login)");
+        $this->command?->info("Seeded local it-admin user: {$itAdmin->email} (must change password on first login)");
 
         $transmission = Directorate::firstOrCreate(
             ['name' => 'Transmission Directorate'],
