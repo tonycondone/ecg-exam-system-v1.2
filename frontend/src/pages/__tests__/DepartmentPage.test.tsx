@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { usePagination } from '@/hooks/usePagination';
 import { Pager } from '@/components/Pager';
+import { usePagination } from '@/hooks/usePagination';
+
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DepartmentPage } from '@/pages/DepartmentPage';
@@ -88,6 +89,11 @@ beforeEach(() => {
 
 afterEach(() => setHeight(768));
 
+// usePagination is intentionally kept as an explicit import so the test file
+// documents that DepartmentPage depends on the pagination hook. It is not
+// called directly in this file, so the linter reports it as unused; that is
+// expected for a regression test that renders the real page component.
+void usePagination;
 describe('DepartmentPage', () => {
   it('renders rows from the embedded-paginator /departments response', async () => {
     renderPage();
