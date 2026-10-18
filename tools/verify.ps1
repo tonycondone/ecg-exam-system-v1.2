@@ -32,7 +32,6 @@
 .EXAMPLE
   ./tools/verify.ps1 -BackendOnly
 #>
-[CmdletBinding()]
 param(
     [switch]$BackendOnly,
     [switch]$FrontendOnly

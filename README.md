@@ -1,299 +1,412 @@
 # ECG Training Centre — Question Bank System
 
-A platform for the ECG Training Centre to manage examination content:
-question creation, review/approval, and generation of exam papers from a
-trusted, approved question bank.
+A platform for ECG Training Centre to manage examination content: authoring
+questions, routing them through review and approval, and generating exam papers
+from a trusted, approved question bank.
 
-This repository is a monorepo with two independently deployable apps:
+This repository is a monorepo with two independently deployable applications:
 
 ```
-backend/   Laravel (PHP) REST API — auth, business logic, data, policies
-frontend/  React + TypeScript SPA — admin console + author/reviewer workspace
+backend/   Laravel 12 (PHP 8.2+) REST API — auth, RBAC, business logic
+frontend/  React 18 + TypeScript SPA — admin console + author/reviewer workspace
 ```
 
-> This release is a **question bank** — the exam-taking/candidate portal from
-> the original spec was removed on purpose (migrations
-> `2024_01_01_000027` / `000028`). Question sets are drawn from the bank and
-> exported to Word; candidate exams/attempts no longer exist.
-> See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for what that release changes.
+> This release is a **question bank**. The exam-taking portal, candidates,
+> cohorts and blueprints from the original spec were removed on purpose by
+> migrations `2024_01_01_000027` / `000028`. Question sets are drawn from the
+> approved bank and exported to Word; there are no online candidate attempts.
+> What changed in that release is documented in [docs/deployment.md](docs/deployment.md).
 
-## Stack
+Recommended reading order:
 
-- **Frontend:** React 18 + TypeScript, Vite, React Router, TanStack Query,
-  React Hook Form + Zod, Tailwind CSS, Axios (Sanctum SPA auth),
-  **SAPUI5 / OpenUI5 Web Components** (`@ui5/webcomponents-react`) for
-  Fiori-styled controls rendered inside the React app.
-- **Backend:** Laravel 12 (PHP 8.2+), Sanctum, Eloquent, MySQL (SQLite for
-  local dev and tests), Redis (cache/sessions in production).
-- **CI/CD:** GitHub Actions workflows in `.github/workflows/` — backend tests
-  + Pint, frontend lint/typecheck/test/build, and a combined full-CI pipeline.
+1. This file — what the system is and how to run it
+2. [docs/deployment.md](docs/deployment.md) — production deployment runbook
+3. [docs/api-reference.md](docs/api-reference.md) — every `/api/v1` endpoint
+4. `backend/README.md` — backend setup, auth and deployment detail
+5. `frontend/README.md` — frontend structure, routes and security notes
 
-## Quick start
+## What the system does
 
-### Prerequisites
+Content lifecycle: questions are drafted, submitted to an approval queue,
+approved or rejected with full versioning, then drawn into random question sets
+(frozen version snapshots) and exported to Word as exam papers. Every state
+change is audit-logged.
 
-Full, version-pinned dependency list: **[`requirements.md`](requirements.md)**
-(prose + verification) and **[`requirements.txt`](requirements.txt)**
-(plain `name==version` pins for tooling, Composer and npm packages).
+- **Auth** — Sanctum SPA cookie sessions with CSRF, plus bearer-token fallback
+  for non-browser clients. Sign-in is two-step: password, then a TOTP code from
+  an authenticator app (mandatory for every account). Login is throttled and
+  repeated failures lock the account until an IT admin unlocks it. Temporary
+  passwords must be replaced before anything else is reachable; password and
+  2FA resets sign the user out on every other device.
+- **RBAC** — roles are `it-admin`, `superadmin` and `admin`. Rules are enforced
+  server-side in `backend/app/Policies/` and mirrored in the SPA route guards
+  (`frontend/src/hooks/usePermissions.ts`). IT admins manage accounts and
+  organisation data and never see question content.
+- **Question bank** — draft → pending → approved/rejected with versioning.
+  Every edit creates a new `question_versions` row. Archive/restore are
+  admin controls. Questions can be bulk-imported from Word (preview → confirm
+  → pending).
+- **Question sets** — superadmins draw random sets from approved questions
+  (a clear 422 when the pool is too small). Each drawn row freezes the
+  `question_version_id` used at draw time, then the set exports to Word as a
+  paper plus answer key.
+- **Admin console** — dashboard with sign-in/activity series, audit-log feed,
+  sign-in history and an organisation tree (directorates → job roles → subjects
+  with counts only).
+- **Taxonomy** — directorate → job role → subject, plus departments. Managed by
+  IT admins; superadmins may add subjects and job roles within their own
+  directorate.
+- **UI** — Tailwind plus SAPUI5 / OpenUI5 web components for Fiori-styled
+  controls (`Modal`, `AppLayout`). Dark mode is available to admins and
+  superadmins.
 
-- PHP 8.2+ with extensions: `mbstring`, `bcmath`, `openssl`, `pdo_mysql`,
-  `curl`, `dom`, `fileinfo`, `xml`, `zip` — plus `pdo_sqlite`/`sqlite3` for
-  the test suite. The `redis` extension is **optional** (only needed when
-  `CACHE_STORE=redis`).
-- Composer 2.x
-- Node.js 18+ (20 LTS recommended) with npm 9+
-- MySQL 8.0+ (or MariaDB 10.5+), **or** SQLite for a zero-install local run
-- Redis 7+ (production cache + sessions; optional locally)
+## Repository layout
 
-> If `php.ini` needs admin rights to edit, load this repo's extension
-> override instead: set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before running
-> any PHP/Composer/artisan command (see [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)).
+```
+backend/
+  app/             Models, controllers, policies, services, form requests
+  database/        Migrations, seeders, factories
+  routes/api.php   All /api/v1 endpoints
+  tests/Feature    PHPUnit feature suite
+  storage/         Runtime dirs (sessions, views, cache) — gitignored, placeholders tracked
+  .env             Local config — gitignored; copy from .env.example
+frontend/
+  src/
+    api/           Axios client + per-resource API modules
+    components/    Reusable UI (Button, Table, Modal, Pager, AppLayout …)
+    pages/         One component per route
+    pages/admin/   IT-admin console pages
+    features/      Domain hooks grouped by feature (questions/)
+    hooks/         useAuth, usePermissions
+    routes/        AppRoutes.tsx — central route table with role guards
+    types/         TypeScript interfaces matching backend entities
+  dist/            Production build output — gitignored
+  node_modules/    npm dependencies — gitignored
+docs/
+  api-reference.md   Endpoint reference
+  deployment.md      Production deployment runbook
+  claude-dev-prompt.md  Archived original build prompt (read-only history)
+tools/
+  php-ini/        Extension override used when the system php.ini needs admin rights
+  verify.ps1      Repo-wide local verification script (Pint + PHPUnit + ESLint + tsc + Vitest + build)
+```
 
-### Backend setup
+## Prerequisites
+
+Exact pinned versions and the verification results behind them are in
+[docs/deployment.md](docs/deployment.md) and `requirements.txt` at the repo root.
+
+- **PHP** 8.2+ with `mbstring`, `bcmath`, `openssl`, `pdo_mysql`, `pdo_sqlite`,
+  `sqlite3`, `curl`, `dom`, `fileinfo`, `xml`, `tokenizer`, `zip`. The `redis`
+  extension is optional — only needed when `CACHE_STORE=redis`.
+- **Composer** 2.x.
+- **Node.js** 18+ (20 LTS recommended) with npm 9+.
+- **MySQL** 8.0+ (or MariaDB 10.5+), or SQLite for a zero-install local run.
+- **Redis** 7+ for production cache and sessions; optional locally.
+- **Git** to clone and update the repo.
+
+> If `php.ini` needs admin rights to edit, load this repo's extension override
+> instead: set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before running any PHP,
+> Composer or artisan command.
+
+## Clone and install
+
+```bash
+git clone <repo>
+cd <repo>
+```
+
+### Backend
 
 ```bash
 cd backend
 composer install
 cp .env.example .env
-# Edit .env for LOCAL development — the template is production-shaped:
-#   APP_ENV=local, APP_DEBUG=true, APP_URL=http://localhost:8000
-#   DB_CONNECTION=sqlite, DB_DATABASE=database/database.sqlite
-#   CACHE_STORE=file, QUEUE_CONNECTION=sync, SESSION_DRIVER=file
-#   SESSION_SECURE_COOKIE=false          # cookies over plain http://localhost
-#   SANCTUM_STATEFUL_DOMAINS=localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1
-#   CORS_ALLOWED_ORIGINS=http://localhost:3000
-#   PASSWORD_BREACH_CHECK=false          # offline-friendly
 php artisan key:generate
-touch database/database.sqlite
-php artisan migrate --seed
-php artisan serve                        # http://127.0.0.1:8000
 ```
 
-Default seeded credentials: `it-admin@ecg-exam.local` / `password`
-(first sign-in must change the password and enrol an authenticator app;
-demo data is seeded only in `local`/`testing` environments).
+For a zero-install local run, edit `.env` for local development. The template is
+production-shaped (MySQL placeholders, `CACHE_STORE=redis`, production-only
+CORS/Sanctum domains). The minimum local changes are:
 
-### Frontend setup (separate terminal)
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://localhost:8000
+
+DB_CONNECTION=sqlite
+DB_DATABASE=database/database.sqlite
+
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
+SESSION_DRIVER=file
+SESSION_SECURE_COOKIE=false
+
+SANCTUM_STATEFUL_DOMAINS=localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1
+CORS_ALLOWED_ORIGINS=http://localhost:3000
+
+PASSWORD_BREACH_CHECK=false
+```
+
+For the full local `.env` table and why each value matters, see
+[docs/deployment.md](docs/deployment.md).
+
+> A missing `.env` breaks the test suite in a misleading way — all 156 tests
+> report as "warnings" and exit 0 while masking real failures. Create `.env` as
+> CI does before running tests. Full write-up in `backend/README.md`.
+
+```bash
+touch database/database.sqlite
+php artisan migrate --seed
+php artisan serve
+```
+
+The local seeder creates demo directorates and an IT-admin account using the
+development-only credentials `it-admin@ecg-exam.local` / `password`. The account
+is marked to require a password change at sign-in and to enrol an authenticator
+app. **The seeder skips all demo data outside `local` and `testing`. Never use
+these credentials outside a local development environment.**
+
+To bootstrap the first IT admin in a deployed environment, run
+`php artisan user:create-first-it-admin` in an authenticated deployment console.
+It prompts for name, email and a confirmed temporary password without putting the
+password in shell history. The command refuses to create another IT admin when
+one already exists.
+
+### Frontend (separate terminal)
 
 ```bash
 cd frontend
 npm ci
-npm run dev                              # http://localhost:3000
+npm run dev
 ```
 
 The Vite dev server proxies `/api` and `/sanctum` to `127.0.0.1:8000`
-(see `frontend/vite.config.ts`), so no `.env.local` is needed for the default
-local flow. Port 3000 is `strictPort` on purpose — the backend only accepts
-sign-in sessions from hosts listed in `SANCTUM_STATEFUL_DOMAINS`.
+(`frontend/vite.config.ts`), so no `.env.local` is needed for the default local
+flow. Port 3000 is `strictPort` on purpose — the backend only accepts sign-in
+sessions from hosts listed in `SANCTUM_STATEFUL_DOMAINS`.
 
-## Setup mistakes (quick reference)
+To point the SPA at a different backend, create `.env.local` with
+`VITE_API_BASE_URL=<backend-url>/api/v1` (no trailing slash).
 
-Everything below was actually hit — full symptom/cause/fix write-ups with the
-verification commands are in **[`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)**.
+## Run the system
 
-| # | Mistake | Fix |
-| --- | --- | --- |
-| 1 | `composer install` died on `ext-fileinfo` (`ext-zip` disabled too) | Enable both in `php.ini`, or set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` (no admin needed) |
-| 2 | Composer ran with TLS disabled + `curl error 60` (self-signed cert on the network) | Re-enable TLS/`secure-http` globally and trust the corporate CA |
-| 3 | `composer` and `mysql` not on `PATH` | Add their `bin` directories to `PATH` |
-| 4 | Pint failed on `QuestionPolicy` (unused import) | `./vendor/bin/pint` → PASS |
-| 5 | **2 tests failed:** `Class "App\Policies\AuditLogService" not found` | Missing `use` statement in `QuestionPolicy` |
-| 6 | Every backend request 500: *No application encryption key has been specified* | `php artisan key:generate` |
-| 7 | `.env` was the raw template (placeholder DB, production mode, Redis without phpredis) | Local `.env` values (SQLite + `CACHE_STORE=file`) — see Quick start above |
-| 8 | Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local` | Rename it away — Laravel loads `.env.{APP_ENV}` |
-| 9 | npm 11 blocked the `esbuild` postinstall script | Warning only — `npm install-scripts approve esbuild` if a build ever fails |
-| 10 | README claimed Laravel 11 and a required `redis` PHP extension | Corrected; see `requirements.md` |
-| 11 | Folder was not a Git repository | Fixed — repo now on branch `v.2` |
-| 12 | UI5 controls unstyled / locale data from CDN | `ThemeProvider` + `Assets.js` + `styles.css` wired in `main.tsx` |
-| 13 | Migration used MySQL-only `NOW()`/`CONCAT()` → failed on SQLite tests | Driver-aware backfills branching on `getDriverName()` |
-| 14 | Backend 422 field error `setError`'d but rendered nowhere | Every `setError` target gets a visible `<FormField error=…>` sink + test |
-| 15 | **Fresh clone 500s everywhere:** *Please provide a valid cache path* | Storage skeleton (`storage/framework/{sessions,views}`…) was untracked — placeholders committed |
-| 16 | `php artisan test` exit 2: `tests/Unit` not found | Stale Unit suite removed from `phpunit.xml` |
-| 17 | All 156 tests reported as "warnings" (exit 0!) with a missing `.env` | Create `.env` like CI does; the warnings were masking real failures |
-| 18 | `.env.example`'s `SANCTUM_STATEFUL_DOMAINS` broke 5 session tests (and CI) | Pinned localhost domains in `phpunit.xml` |
-| 19 | Pint failed on 145 files (CRLF line endings + docblock rules) | `./vendor/bin/pint` → PASS (145 files) |
+Two processes should be running for the local development flow:
 
-Verified end-to-end after this audit (2026-10-16): `composer install`, Pint,
-**156 backend tests**, `composer audit`, ESLint + `tsc -b --force` +
-**51 frontend tests** + production build, then a live run: CSRF cookie →
-login → TOTP 2FA → `/me` → password-change gate → CORS preflight, and the
-same flow driven through the real UI in a headless browser (login → 2FA →
-IT-admin dashboard, zero unexpected console errors). Versions and commands:
-[`requirements.md`](requirements.md).
+- **Backend** — `php artisan serve` on `http://127.0.0.1:8000`.
+- **Frontend** — `npm run dev` on `http://localhost:3000`.
 
-### UI5 (SAPUI5) Web Components in the React app
+Open `http://localhost:3000`, sign in with the seeded IT-admin credentials, then
+enter the six-digit TOTP code from your authenticator app. The IT-admin dashboard
+opens next. First sign-in also forces a password change and 2FA enrolment.
 
-The SPA mixes Tailwind with SAPUI5 controls. Three things are required for
-UI5 to work, all already wired up:
+## Verification
 
-1. `npm install @ui5/webcomponents-react @ui5/webcomponents
-   @ui5/webcomponents-base @ui5/webcomponents-fiori @ui5/webcomponents-icons`
-   (pinned at 2.27.2 — the React package pins its peers to `~2.27.0`).
-2. `src/main.tsx` imports `@ui5/webcomponents/dist/Assets.js` (theme
-   parameters, i18n, icons — without it UI5 falls back to fetching locale
-   data from a CDN) and `@ui5/webcomponents-react/styles.css`, then wraps
-   `<App />` in `<ThemeProvider staticCssInjected>` (**required** — without
-   the provider the controls have no theme; it sets `data-sap-theme`).
-3. Use the components as React components:
-   `import { Dialog, Panel, ObjectStatus } from '@ui5/webcomponents-react'`.
-
-Current integration points: `src/components/Modal.tsx` (backed by
-`ui5-dialog`, same props as before so no call site changed) and
-`src/components/AppLayout.tsx` (UI5 shell controls in the app chrome).
-Covered by `src/components/__tests__/Modal.test.tsx` and
-`AppLayout.test.tsx`.
-
-Note: UI5 adds ~420 kB raw / ~90 kB gzip to the main bundle plus lazy
-locale/theme chunks — expect `dist/assets/index-*.js` to be large.
-
-## Running checks locally
+Run the checks that CI runs, locally, before pushing.
 
 ### Backend
 
 ```bash
 cd backend
 
-# Laravel Pint — PSR-12 + Laravel conventions
-./vendor/bin/pint           # Auto-fix code style
-./vendor/bin/pint --test    # Report issues without fixing (CI mode)
+./vendor/bin/pint            # Auto-fix code style
+./vendor/bin/pint --test     # Report issues without fixing (CI mode)
 
-# PHPUnit feature suite (SQLite in-memory DB by default, see phpunit.xml)
-php artisan test
-# or
-./vendor/bin/phpunit --coverage-html coverage/
-
-# Dependency audit
-composer audit
+php artisan test             # PHPUnit feature suite (SQLite in-memory, see phpunit.xml)
+composer audit               # Dependency audit
 ```
+
+The feature suite is 156 tests / 683 assertions and uses in-memory SQLite as
+configured in `phpunit.xml`. `phpunit.xml` also pins `SANCTUM_STATEFUL_DOMAINS`
+to the localhost dev hosts so session tests do not depend on the `.env` on disk.
 
 ### Frontend
 
 ```bash
 cd frontend
 
-# ESLint (fails on any warning — same as CI)
-npm run lint
-
-# TypeScript type-checking only (no build)
-npx tsc -b
-
-# Vitest unit tests
-npm run test            # Run once (CI mode)
-npm run test:watch      # Watch mode
-npm run test -- --coverage   # With coverage report
-
-# Production build (type-checks + Vite bundling)
-npm run build
-npm run preview         # Serve the built dist/ locally
+npm run lint                 # ESLint — fails on any warning (CI mode)
+npx tsc -b                  # TypeScript type-checking only (no build)
+npm run test                # Vitest — run once (CI mode)
+npm run build               # Type-check + production build into frontend/dist
+npm run preview             # Serve the built dist/ locally
 ```
 
-## Continuous Integration (GitHub Actions)
+### Both at once
 
-Three workflows ship with this repo:
+```bash
+cd tools
+./verify.ps1
+```
 
-| Workflow file | Trigger | What it runs |
+`verify.ps1` runs the same steps as CI — backend Pint + PHPUnit, frontend ESLint
++ `tsc -b` + Vitest + Vite production build — and prints a pass/fail table. It
+exits 1 if anything failed. Run it from anywhere; it locates the repository from
+its own path.
+
+> `php artisan test` runs against the SQLite in-memory database from `phpunit.xml`.
+> CI runs against MySQL + Redis service containers. A green local run is not by
+> itself proof CI will be green.
+
+## Setup mistakes (quick reference)
+
+Everything below was actually hit during this project. Full symptom/cause/fix
+write-ups with the verification commands are in `backend/README.md`.
+
+| # | Mistake | Fix |
 | --- | --- | --- |
-| `.github/workflows/backend.yml` | Push/PR touching `backend/**` | `composer install` → `cp .env.example .env` + `key:generate` → Laravel Pint (`--test`) → PHPUnit with coverage → Artifact upload |
-| `.github/workflows/frontend.yml` | Push/PR touching `frontend/**` | `npm ci` → ESLint (`--max-warnings 0`) → `tsc -b` → Vitest with coverage → `npm run build` → dist + coverage artifacts |
-| `.github/workflows/ci.yml` | Push/PR to `main`, or manual dispatch | Runs both backend.yml + frontend.yml in parallel and reports a combined summary |
+| 1 | `composer install` died on `ext-fileinfo` (`ext-zip` disabled too) | Enable both in `php.ini`, or set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` |
+| 2 | Composer ran with TLS disabled + `curl error 60` (self-signed cert on the network) | Re-enable TLS/`secure-http` globally and trust the corporate CA |
+| 3 | `composer` and `mysql` not on `PATH` | Add their `bin` directories to `PATH` |
+| 4 | Pint failed on `QuestionPolicy` (unused import) | `./vendor/bin/pint` → PASS |
+| 5 | **2 tests failed:** `Class "App\Policies\AuditLogService" not found` | Missing `use` statement in `QuestionPolicy` |
+| 6 | Every backend request 500: *No application encryption key has been specified* | `php artisan key:generate` |
+| 7 | `.env` was the raw template (placeholder DB, production mode, Redis without phpredis) | Local `.env` values (SQLite + `CACHE_STORE=file`) — see Prerequisites |
+| 8 | Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local` | Rename it away — Laravel loads `.env.{APP_ENV}` |
+| 9 | npm 11 blocked the `esbuild` postinstall script | Warning only — `npm install-scripts approve esbuild` if a build ever fails |
+| 10 | README claimed Laravel 11 and a required `redis` PHP extension | Corrected; see `backend/README.md` |
+| 11 | Folder was not a Git repository | Fixed — repo is on branch `v.2` |
+| 12 | UI5 controls unstyled / locale data fetched from CDN | `ThemeProvider` + `Assets.js` + `styles.css` wired in `main.tsx` |
+| 13 | Migration used MySQL-only `NOW()`/`CONCAT()` → failed on SQLite tests | Driver-aware backfills branching on `getDriverName()` |
+| 14 | Backend 422 field error `setError`'d but rendered nowhere | Every `setError` target gets a visible `<FormField error=…>` sink + test |
+| 15 | **Fresh clone 500s everywhere:** *Please provide a valid cache path* | Storage skeleton was untracked — gitignore placeholders committed with `git add -f` |
+| 16 | `php artisan test` exit 2: `tests/Unit` not found | Stale Unit suite removed from `phpunit.xml` |
+| 17 | All 156 tests reported as "warnings" (exit 0!) with a missing `.env` | Create `.env` like CI does; the warnings were masking real failures |
+| 18 | `.env.example`'s `SANCTUM_STATEFUL_DOMAINS` broke 5 session tests (and CI) | Pinned localhost domains in `phpunit.xml` |
+| 19 | Pint failed on 145 files (CRLF line endings + docblock rules) | `./vendor/bin/pint` → PASS (145 files) |
 
-All workflows cache composer/npm dependencies respectively. Service
-containers (MySQL 8 + Redis 7) are spun up for the backend job.
+After the 2026-10-16 audit the local checks were all green: `composer install`,
+Pint, **156 backend tests**, `composer audit`, ESLint + `tsc -b --force` +
+**51 frontend tests** + production build, then a live run: CSRF cookie → login
+→ TOTP 2FA → `/me` → password-change gate → CORS preflight. The same flow was
+driven through the real UI in a headless browser (login → 2FA → IT-admin
+dashboard) with zero unexpected console errors.
+
+## Branch and current state
+
+- Branch: `v.2`
+- Backend: Laravel 12.69.3 on PHP 8.5.11, SQLite at
+  `backend/database/database.sqlite`, seeded for local dev.
+- Frontend: React 18.3.1 / TypeScript 5.9.3 / Vite 5.4.21 / Vitest 2.1.9.
+
+The backend was verified live on the machine this document was written from:
+
+- `php artisan serve` on `http://127.0.0.1:8000` answered `GET /up` with
+  `200` in roughly 30–60 ms per request after warm-up.
+- `.env` is present and local-shaped (SQLite, `CACHE_STORE=file`).
+- `backend/database/database.sqlite` exists and is seeded.
+- Composer vendor is installed (`backend/vendor/autoload.php` present).
+- No frontend dev server was running on port 3000 at the time of writing — start
+  one with `npm run dev` if you need the SPA locally.
+
+## Gitignore notes
+
+Root, `backend/.gitignore` and `frontend/.gitignore` cover `vendor/`,
+`node_modules/`, `dist/`, `.env` (+`.local`), SQLite databases, coverage output,
+`*.bak-codebuff` backups and `composer.phar`. Storage runtime directories are
+ignored by content, but their `.gitignore` placeholders are tracked so a fresh
+clone still has the skeleton.
+
+When committing, confirm with:
+
+```bash
+git status --ignored
+```
+
+and make sure `backend/.env`, `*.sqlite` and `composer.phar` are **not** tracked.
+If a local `composer auth.json` exists, keep it ignored.
 
 ## Production hardening
 
-> **Deploying this release?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md):
-> backups, Redis setup (sessions and cache), migrations, frontend build,
-> checks and rollback, step by step.
+> **Deploying this release?** Follow [docs/deployment.md](docs/deployment.md) end
+> to end: backups, Redis setup, migrations, frontend build, checks and rollback.
 
-Both apps ship with secure defaults; the following MUST be verified before
-going live:
+Both apps ship with secure defaults. The following must be verified before going
+live.
 
 ### Backend (`backend/.env`)
 
-1. `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://your-domain.com`
-2. `APP_KEY` generated once and kept secret (rotate → invalidates all
-   encrypted cookies/sessions).
-3. Strong, unique `DB_PASSWORD`; never use `root` in production.
-4. `SESSION_ENCRYPT=true` (default in this build),
-   `SESSION_SECURE_COOKIE=true` (auto-enabled in production).
-5. `SESSION_DOMAIN=.your-domain.com` (leading dot) if frontend and backend
-   are on different subdomains so the Sanctum cookie is shared.
-6. **`CORS_ALLOWED_ORIGINS`**: comma-separated list, exact match only, no
-   wildcards, no `localhost`.
-7. **`SANCTUM_STATEFUL_DOMAINS`**: list only the frontend hostnames that
-   should receive cookie auth (mobile/API-token clients do NOT go here).
-8. **`TRUSTED_PROXIES`**: CIDRs of your load balancer / reverse proxy so
-   `Request::isSecure()`, `Request::ip()`, etc. report the real client
-   values (e.g. Cloudflare IPs, AWS ALB CIDRs, internal Nginx).
-9. `BCRYPT_ROUNDS=12` minimum (higher = safer, measure on your prod CPU).
-10. Deploy pipeline runs: `php artisan config:cache`,
-    `php artisan route:cache`, `php artisan view:cache` (never commit the
-    cached files to Git).
+1. `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://your-domain.com`.
+2. `APP_KEY` generated once and kept secret. Rotating it invalidates all
+   encrypted cookies and sessions.
+3. A strong, unique `DB_PASSWORD`. Never use the database root account.
+4. `SESSION_ENCRYPT=true` (default) and `SESSION_SECURE_COOKIE=true`
+   (auto-enabled in production).
+5. `SESSION_DOMAIN=.your-domain.com` (leading dot) only when the frontend and
+   backend are on different subdomains and must share the Sanctum cookie.
+6. `CORS_ALLOWED_ORIGINS` — comma-separated exact origins, no wildcards, no
+   `localhost`.
+7. `SANCTUM_STATEFUL_DOMAINS` — only the frontend hostnames that should receive
+   cookie auth. Mobile and API-token clients do not go here.
+8. `TRUSTED_PROXIES` — CIDRs of your load balancer or reverse proxy so
+   `Request::isSecure()` and `Request::ip()` report real client values.
+9. `BCRYPT_ROUNDS=12` minimum; raise it if your production CPU can absorb it.
+10. The deploy pipeline runs `php artisan config:cache`,
+    `php artisan route:cache` and `php artisan view:cache`. Never commit the
+    cached files.
 
-Global security headers (`SecurityHeaders` middleware, registered in
-`bootstrap/app.php`): X-Content-Type-Options: nosniff, X-Frame-Options:
-DENY, Referrer-Policy: strict-origin-when-cross-origin,
-Permissions-Policy (camera/mic/geo disabled), Cross-Origin-Opener-Policy:
-same-origin, maximally restrictive CSP (backend only serves JSON), and
-Strict-Transport-Security (max-age=1y + includeSubDomains) on HTTPS
-responses.
+Global security headers (`App\Http\Middleware\SecurityHeaders`, registered in
+`bootstrap/app.php`): `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`,
+`Permissions-Policy` (camera/mic/geolocation disabled),
+`Cross-Origin-Opener-Policy: same-origin`, a maximally restrictive CSP (the
+backend only serves JSON), and `Strict-Transport-Security` (max-age=1y +
+includeSubDomains) on HTTPS responses.
 
 ### Frontend
 
-`frontend/index.html` ships with the following `<meta>`-level security
-headers (for the full SPA response; also add matching HTTP response
-headers on your production web server / CDN for defense in depth):
+`frontend/index.html` ships `<meta>`-level security headers for the full SPA
+response. Add matching HTTP response headers on your production web server or CDN
+for defense in depth:
 
-- X-Content-Type-Options: nosniff
-- X-Frame-Options: DENY
-- Referrer-Policy: strict-origin-when-cross-origin
-- Permissions-Policy: camera, mic, geolocation, payment, FLoC all disabled
-- Content-Security-Policy: restrictive default (self + inline styles
-  required by Tailwind; tighten further as needed)
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy`: camera, mic, geolocation, payment, FLoC all disabled
+- `Content-Security-Policy`: restrictive default (self + inline styles required
+  by Tailwind; tighten further as needed)
 
-Production build config in `vite.config.ts`: sourcemaps **off**, chunked
-vendors (react, tanstack-query, form stack) for long-term caching.
+The production build (`vite.config.ts`) turns sourcemaps off and chunks vendors
+(react, tanstack-query, the form stack) for long-term caching.
 
-## Architecture notes
+## Architecture
 
-### Question lifecycle & versioning
+### Question lifecycle and versioning
 
-Questions are `draft` → `pending` → `approved` / `rejected`, with
-`archived`/`restore` as admin controls that pull a question out of the
-active pool without destroying history. Every edit (whether on a draft or on
-a previously-approved question) creates a new `question_versions` row;
-`questions.current_version_id` points to the active one. Approving/rejecting
-a pending version writes an `approvals` row with the reviewer + comment
-(comment required on reject) and stamps `questions.approved_at` /
-`rejected_at`. Editing a rejected-or-approved question resets the status back
-to `draft` so it re-enters the approval flow. The full audit log is in
-`audit_logs` (writes on every CRUD, lifecycle transition, auth event, and
-question-set generation via `AuditLogService`).
+Questions move `draft` → `pending` → `approved` / `rejected`, with
+`archived`/`restore` as admin controls that pull a question out of the active
+pool without destroying history. Every edit — on a draft or on a previously
+approved question — creates a new `question_versions` row; `questions.current_version_id`
+points to the active one. Approving or rejecting a pending version writes an
+`approvals` row with the reviewer and comment (comment required on reject) and
+stamps `questions.approved_at` / `rejected_at`. Editing a rejected or approved
+question resets the status back to `draft` so it re-enters the approval flow.
+The full audit log lives in `audit_logs` — written on every CRUD, lifecycle
+transition, auth event and question-set generation via `AuditLogService`.
 
-Bulk authoring: `POST /api/v1/questions/import` reads a Word document
-(preview first at `/questions/import/preview`, sample template at
-`GET /questions/import/template`); imported questions go straight to
-`pending`. The `/questions/pipeline` board returns counts + samples for all
-statuses in one request.
+Bulk authoring: `POST /api/v1/questions/import` reads a Word document (preview
+first at `/questions/import/preview`, sample template at
+`GET /questions/import/template`); imported questions go straight to `pending`.
+The `/questions/pipeline` board returns counts and samples for all statuses in
+one request.
 
 ### Frozen question-set snapshots
 
 When a superadmin draws a question set (`POST /question-sets/generate`),
-`generated_set_questions.question_version_id` stores the version that was
-active at draw time. Later edits to a question never change an already-drawn
-set — the whole point of the versioning design. Sets export to Word
-(`GET /question-sets/{id}/export`: question paper + answer key).
+`generated_set_questions.question_version_id` stores the version that was active
+at draw time. Later edits to a question never change an already-drawn set — that
+is the point of the versioning design. Sets export to Word at
+`GET /question-sets/{id}/export` (question paper plus answer key).
 
-### Management console & authoring workspace
+### Management console and authoring workspace
 
 The SPA (`frontend/src/routes/AppRoutes.tsx`) splits by role:
 
 - **it-admin** lands on the account console: users, directorates, job roles,
-  departments, activity log, sign-in history, account settings. IT admins
-  manage accounts and never see question content (403 from the API).
-- **admin / superadmin** get the authoring workspace: questions list/editor,
-  Word import,  pipeline board; superadmins additionally get the approval queue,
+  departments, activity log, sign-in history, account settings. IT admins manage
+  accounts and never see question content (the API returns 403).
+- **admin / superadmin** get the authoring workspace: question list/editor, Word
+  import, pipeline board. Superadmins additionally get the approval queue,
   question bank and question sets.
 - **candidates** do not exist in this release (removed on purpose).
 
@@ -315,39 +428,49 @@ The SPA (`frontend/src/routes/AppRoutes.tsx`) splits by role:
 | Draw question sets | ❌ | ✅ (own dir.) | ❌ |
 | IT admin console (dashboard, logs, organisation) | ✅ | ❌ | ❌ |
 
-Viewing lists of directorates/job roles/subjects is allowed to every
+Viewing lists of directorates, job roles and subjects is allowed to every
 authenticated role (they feed dropdowns); mutation is restricted as above.
 
 Authentication is **Laravel Sanctum SPA cookie auth** for the React frontend
-(stateful, CSRF-protected, httpOnly cookies — nothing in `localStorage`),
-with automatic fallback to bearer tokens for non-SPA clients (mobile,
-third-party integrations) that don't send a session. Sign-in is two-step:
-password → TOTP authenticator code (mandatory for every account). Repeated
-failures lock the account until an IT admin unlocks it, password/authenticator
-resets bump `users.session_version` so every other session is signed out on
-its next request, and temporary passwords force a change before anything else
-is reachable.
+(stateful, CSRF-protected, httpOnly cookies — nothing in `localStorage`), with
+automatic fallback to bearer tokens for non-SPA clients that do not send a
+session. Sign-in is two-step: password, then a TOTP authenticator code
+(mandatory for every account). Repeated failures lock the account until an IT
+admin unlocks it; password and authenticator resets bump `users.session_version`
+so every other session is signed out on its next request; temporary passwords
+force a change before anything else is reachable.
 
 ### Known design deviation from the original spec
 
 The original plan's `roles` table was ambiguous: it conflated an
-organizational/exam category (e.g. "Power Systems Engineer") with the
+organisational/exam category (for example "Power Systems Engineer") with the
 authentication/authorization role already present on `users.role` (admin,
-superadmin, it-admin). This build renames that organizational table to
-`job_roles` to remove the ambiguity. The public API route path stays at
-`/directorates/{directorate}/roles` to match the spec's endpoint naming,
-even though the underlying model/table is `JobRole` / `job_roles`.
+superadmin, it-admin). This build renames that organisational table to `job_roles`
+to remove the ambiguity. The public API route path stays at
+`/directorates/{directorate}/roles` to match the spec's endpoint naming, even
+though the underlying model and table are `JobRole` / `job_roles`.
 
 ## Documentation map
 
 | File | What it covers |
 | --- | --- |
-| [`PUBLISH.txt`](PUBLISH.txt) | Overview, current state, go-live checklist |
-| [`requirements.md`](requirements.md) / [`requirements.txt`](requirements.txt) | Pinned dependencies + verification results |
-| [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | 19 real mistakes hit in this repo, with fixes |
-| [`backend/README.md`](backend/README.md) | Backend setup, auth, deployment detail |
-| [`frontend/README.md`](frontend/README.md) | Frontend structure, routes, security notes |
-| [`docs/api-reference.md`](docs/api-reference.md) | Every `/api/v1` endpoint + response shapes |
-| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Step-by-step production deployment |
-| [`docs/claude-dev-prompt.md`](docs/claude-dev-prompt.md) | Original build prompt (archived spec) |
-| [`docs/erd.mmd`](docs/erd.mmd) | Entity-relationship diagram (Mermaid) |
+| This file | Overview, runbook, setup mistakes, hardening, architecture |
+| [docs/deployment.md](docs/deployment.md) | Production deployment runbook with live-validated steps |
+| [docs/api-reference.md](docs/api-reference.md) | Every `/api/v1` endpoint and response shape |
+| `backend/README.md` | Backend setup, auth, deployment detail |
+| `frontend/README.md` | Frontend structure, routes, security notes |
+| `docs/claude-dev-prompt.md` | Original build prompt (archived spec — read-only history) |
+
+## Known limitations
+
+- No email service: password recovery is admin-driven (an IT admin issues a
+  temporary password). Two-factor recovery is `php artisan user:reset-2fa`.
+- Essay questions are authored but nothing is auto-marked. This release draws
+  and exports sets; there is no online attempt marking.
+- Direct database edits bypass the organisation cache. Run
+  `php artisan cache:clear` after them.
+
+## Ownership
+
+Repo owner: ECG Training Centre IT. The seeded `it-admin@ecg-exam.local` account
+is only for first login — replace it before go-live.
