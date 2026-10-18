@@ -29,7 +29,9 @@ class PasskeyTest extends TestCase
         ], $attributes));
     }
 
-    /** A syntactically valid credential row (real keys are not needed here). */
+    /**
+     * A syntactically valid credential row (real keys are not needed here).
+     */
     private function enrolPasskey(User $user, string $name = 'Test passkey'): WebauthnCredential
     {
         return $user->passkeys()->create([

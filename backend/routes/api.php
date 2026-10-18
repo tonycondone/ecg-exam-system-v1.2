@@ -4,9 +4,9 @@ use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardControll
 use App\Http\Controllers\Api\Admin\LogController as AdminLogController;
 use App\Http\Controllers\Api\Admin\OrganisationController as AdminOrganisationController;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DirectorateController;
+use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\QuestionController;
 use App\Http\Controllers\Api\QuestionImportController;
 use App\Http\Controllers\Api\QuestionSetController;

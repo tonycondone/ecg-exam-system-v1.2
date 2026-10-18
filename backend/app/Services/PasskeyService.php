@@ -8,7 +8,6 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use JsonException;
 use lbuchs\WebAuthn\WebAuthn;
-use lbuchs\WebAuthn\WebAuthnException;
 
 /**
  * Passkeys (WebAuthn) as the second sign-in factor: after a correct password
@@ -39,7 +38,9 @@ class PasskeyService
         return (string) config('app.webauthn_rp_id', 'localhost');
     }
 
-    /** base64url matches what navigator.credentials puts in JSON. */
+    /**
+     * base64url matches what navigator.credentials puts in JSON.
+     */
     private function server(): WebAuthn
     {
         return new WebAuthn($this->rpName(), $this->rpId(), ['none'], true);
@@ -55,7 +56,9 @@ class PasskeyService
         return base64_decode(strtr($encoded, '-_', '+/') . str_repeat('=', (4 - strlen($encoded) % 4) % 4), true) ?: '';
     }
 
-    /** Stable binary user handle (8 bytes, big-endian) for WebAuthn. */
+    /**
+     * Stable binary user handle (8 bytes, big-endian) for WebAuthn.
+     */
     private function userHandle(User $user): string
     {
         return pack('J', (int) $user->getKey());
@@ -83,7 +86,9 @@ class PasskeyService
         ]));
     }
 
-    /** Resolve a token back to its user + challenge, or null if invalid. */
+    /**
+     * Resolve a token back to its user + challenge, or null if invalid.
+     */
     public function resolveToken(?string $token, string $purpose): ?array
     {
         if (! $token) {
@@ -123,7 +128,9 @@ class PasskeyService
         return self::PURPOSE_REGISTER;
     }
 
-    /** Options for navigator.credentials.get (login assertion). */
+    /**
+     * Options for navigator.credentials.get (login assertion).
+     */
     public function assertionOptions(User $user): array
     {
         $server = $this->server();
@@ -141,7 +148,9 @@ class PasskeyService
         ];
     }
 
-    /** Options for navigator.credentials.create (first-time enrolment). */
+    /**
+     * Options for navigator.credentials.create (first-time enrolment).
+     */
     public function creationOptions(User $user): array
     {
         $server = $this->server();

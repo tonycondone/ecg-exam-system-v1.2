@@ -26,7 +26,9 @@ class PasskeyController extends Controller
 
     private const EXPIRED_MESSAGE = 'Your sign-in session expired. Please sign in again.';
 
-    /** Options for the browser to prompt the user's authenticator (login). */
+    /**
+     * Options for the browser to prompt the user's authenticator (login).
+     */
     public function loginOptions(Request $request, PasskeyService $passkeys, TwoFactorService $twoFactor): JsonResponse
     {
         $request->validate(['challenge_token' => ['required', 'string']]);
@@ -51,7 +53,9 @@ class PasskeyController extends Controller
         ]);
     }
 
-    /** Verify the signed assertion; only now is the session started. */
+    /**
+     * Verify the signed assertion; only now is the session started.
+     */
     public function loginVerify(Request $request, PasskeyService $passkeys): JsonResponse
     {
         $request->validate([
@@ -110,7 +114,9 @@ class PasskeyController extends Controller
         return $this->completeLogin($request, $user);
     }
 
-    /** Creation options for a first-time passkey enrolment (login-time). */
+    /**
+     * Creation options for a first-time passkey enrolment (login-time).
+     */
     public function registerOptions(Request $request, PasskeyService $passkeys, TwoFactorService $twoFactor): JsonResponse
     {
         $request->validate([
@@ -135,7 +141,9 @@ class PasskeyController extends Controller
         ]);
     }
 
-    /** Verify a new passkey, store it, then sign the user straight in. */
+    /**
+     * Verify a new passkey, store it, then sign the user straight in.
+     */
     public function registerVerify(Request $request, PasskeyService $passkeys): JsonResponse
     {
         $request->validate([
@@ -196,7 +204,9 @@ class PasskeyController extends Controller
         return $this->success($request->user()->passkeys()->latest('id')->get());
     }
 
-    /** Enrol an additional passkey while already signed in. */
+    /**
+     * Enrol an additional passkey while already signed in.
+     */
     public function storeOptions(Request $request, PasskeyService $passkeys): JsonResponse
     {
         $request->validate(['name' => ['nullable', 'string', 'max:100']]);
