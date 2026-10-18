@@ -86,6 +86,11 @@ class User extends Authenticatable
         return $this->hasMany(AuditLog::class);
     }
 
+    public function passkeys(): HasMany
+    {
+        return $this->hasMany(WebauthnCredential::class);
+    }
+
     protected static function booted(): void
     {
         // Cut off every existing session and bearer token the moment an
@@ -186,7 +191,14 @@ class User extends Authenticatable
 
     public function hasTwoFactorEnabled(): bool
     {
-        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
+        $authenticator = $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
+
+        return $authenticator || $this->passkeys()->exists();
+    }
+
+    public function hasPasskey(): bool
+    {
+        return $this->passkeys()->exists();
     }
 
     /**

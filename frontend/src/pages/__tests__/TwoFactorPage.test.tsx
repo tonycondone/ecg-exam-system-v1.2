@@ -72,7 +72,7 @@ describe('TwoFactorPage', () => {
 
     renderPage({ challengeToken: 'challenge-1', setupRequired: true });
 
-    expect(screen.getByRole('heading', { name: /link your authenticator/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /secure your account/i })).toBeInTheDocument();
     expect(await screen.findByAltText(/qr code/i)).toHaveAttribute(
       'src',
       'data:image/svg+xml;base64,PHN2Zy8+',

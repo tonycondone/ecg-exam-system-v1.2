@@ -107,6 +107,8 @@ class AuthController extends Controller
             return $this->success([
                 'two_factor_required' => true,
                 'setup_required' => ! $user->hasTwoFactorEnabled(),
+                // Lets the sign-in screen offer a passkey instead of the code.
+                'passkey_available' => $user->passkeys()->exists(),
                 'challenge_token' => $twoFactor->issueChallenge($user),
                 'expires_in' => $twoFactor->challengeTtl(),
             ], 'Enter the code from your authenticator app.');
@@ -216,7 +218,7 @@ class AuthController extends Controller
      * API token. Reached only after password (and, when enabled, 2FA)
      * verification.
      */
-    private function completeLogin(Request $request, User $user): JsonResponse
+    public function completeLogin(Request $request, User $user): JsonResponse
     {
 
         // Fully signed in: the consecutive-failure count starts over.

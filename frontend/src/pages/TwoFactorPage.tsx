@@ -4,6 +4,15 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { fetchTwoFactorSetup } from '@/api/auth';
 import type { TwoFactorSetup } from '@/api/auth';
+import {
+  createCredential,
+  finishPasskeySetup,
+  getAssertion,
+  isWebAuthnAvailable,
+  startLoginPasskey,
+  startPasskeySetup,
+  verifyLoginPasskey,
+} from '@/api/passkey';
 import { AuthCard, BackToLogin, HelpRow } from '@/components/AuthCard';
 import { CodeInput } from '@/components/CodeInput';
 import type { ApiError, User } from '@/types';
@@ -11,6 +20,8 @@ import type { ApiError, User } from '@/types';
 export interface TwoFactorLocationState {
   challengeToken: string;
   setupRequired: boolean;
+  /** True when the account already has a passkey, so offer it instead of the code. */
+  passkeyAvailable?: boolean;
   from?: { pathname: string };
 }
 
@@ -45,6 +56,48 @@ export function TwoFactorPage() {
 
   const challengeToken = state?.challengeToken;
   const setupRequired = state?.setupRequired ?? false;
+  const passkeyAvailable = state?.passkeyAvailable ?? false;
+
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [passkeyError, setPasskeyError] = useState<string | null>(null);
+
+  /** Sign in with an existing passkey instead of typing a code. */
+  const onUsePasskey = async () => {
+    setPasskeyBusy(true);
+    setPasskeyError(null);
+    try {
+      const options = await startLoginPasskey(challengeToken!);
+      const assertion = await getAssertion(options.public_key);
+      const user = await verifyLoginPasskey(options.challenge_token, assertion);
+      setStep({ kind: 'verified', user });
+    } catch (error) {
+      const err = error as ApiError;
+      if (err.status === 423) {
+        setStep({ kind: 'stopped', title: 'Account locked', message: err.message, locked: true });
+      } else {
+        setPasskeyError(err.message || 'That passkey could not be used. Try your authenticator app instead.');
+      }
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
+
+  /** Enrol a new passkey at first sign-in, then continue. */
+  const onSetupPasskey = async () => {
+    setPasskeyBusy(true);
+    setPasskeyError(null);
+    try {
+      const options = await startPasskeySetup(challengeToken!);
+      const created = await createCredential(options.public_key);
+      const user = await finishPasskeySetup(options.challenge_token, created);
+      setStep({ kind: 'verified', user });
+    } catch (error) {
+      const err = error as ApiError;
+      setPasskeyError(err.message || 'That passkey could not be set up. Try the authenticator app instead.');
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!challengeToken || !setupRequired) return;
@@ -142,10 +195,31 @@ export function TwoFactorPage() {
     return (
       <AuthCard
         icon="lock"
-        title="Link your authenticator"
-        lead="In Microsoft Authenticator, choose Add account, then Other account, and scan this code."
+        title="Secure your account"
+        lead="Add a passkey to sign in with your face, fingerprint or device PIN - or link an authenticator app instead."
         onSubmit={onSubmit}
       >
+        {isWebAuthnAvailable() && (
+          <>
+            <button
+              type="button"
+              className="btn block"
+              onClick={onSetupPasskey}
+              disabled={passkeyBusy}
+            >
+              {passkeyBusy ? 'Waiting for your device...' : 'Set up a passkey'}
+            </button>
+            {passkeyError && (
+              <p className="error-text" role="alert" style={{ marginBottom: 18 }}>
+                {passkeyError}
+              </p>
+            )}
+            <p className="under" style={{ marginBottom: 22 }}>
+              Or use an authenticator app
+            </p>
+          </>
+        )}
+        <p className="label">Scan this code in Microsoft Authenticator</p>
         <div className="qr">
           {setup ? (
             <img
@@ -181,13 +255,39 @@ export function TwoFactorPage() {
     );
   }
 
+  const canUsePasskey = passkeyAvailable && isWebAuthnAvailable();
+
   return (
     <AuthCard
       icon="lock"
       title="Verify it's you"
-      lead="Open Microsoft Authenticator and enter the 6-digit code shown for ECG Exam System."
+      lead={
+        canUsePasskey
+          ? 'Use your passkey to continue, or enter the 6-digit code from your authenticator app.'
+          : "Open Microsoft Authenticator and enter the 6-digit code shown for ECG Exam System."
+      }
       onSubmit={onSubmit}
     >
+      {canUsePasskey && (
+        <>
+          <button
+            type="button"
+            className="btn block"
+            onClick={onUsePasskey}
+            disabled={passkeyBusy}
+          >
+            {passkeyBusy ? 'Waiting for your device...' : 'Use your passkey'}
+          </button>
+          {passkeyError && (
+            <p className="error-text" role="alert" style={{ marginBottom: 18 }}>
+              {passkeyError}
+            </p>
+          )}
+          <p className="under" style={{ marginBottom: 18 }}>
+            Or enter your code
+          </p>
+        </>
+      )}
       <CodeInput value={code} onChange={setCode} invalid={!!codeError} />
       {codeError ? (
         <p className="error-text" role="alert" style={{ marginBottom: 22 }}>

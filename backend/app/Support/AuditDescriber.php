@@ -29,6 +29,8 @@ class AuditDescriber
         'user.two_factor_reset' => 'Authenticator reset',
         'auth.account.locked' => 'Locked after too many failed attempts',
         'auth.two_factor.enabled' => 'Authenticator linked',
+        'auth.passkey.enabled' => 'Passkey registered',
+        'user.passkey_deleted' => 'Passkey removed',
         'auth.password_changed' => 'Chose their own password',
         'directorate.created' => 'Directorate created',
         'directorate.updated' => 'Directorate updated',
@@ -47,6 +49,7 @@ class AuditDescriber
     private const SIGN_IN_RESULTS = [
         'invalid_credentials' => 'Wrong password',
         'invalid_two_factor_code' => 'Wrong code',
+        'invalid_passkey' => 'Wrong passkey',
         'account_locked' => 'Account locked',
         'account_inactive' => 'Account deactivated',
     ];

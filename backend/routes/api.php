@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardControll
 use App\Http\Controllers\Api\Admin\LogController as AdminLogController;
 use App\Http\Controllers\Api\Admin\OrganisationController as AdminOrganisationController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DirectorateController;
 use App\Http\Controllers\Api\QuestionController;
@@ -45,6 +46,18 @@ Route::prefix('v1')->group(function () {
     Route::post('/login/two-factor', [AuthController::class, 'twoFactorVerify'])
         ->middleware('throttle:two-factor');
 
+    // Passkeys (WebAuthn) as the alternative second factor: same challenge-
+    // token gating as the code flow above, no session exists until a signed
+    // assertion verifies.
+    Route::post('/login/passkey/options', [PasskeyController::class, 'loginOptions'])
+        ->middleware('throttle:two-factor');
+    Route::post('/login/passkey/verify', [PasskeyController::class, 'loginVerify'])
+        ->middleware('throttle:two-factor');
+    Route::post('/login/passkey/register/options', [PasskeyController::class, 'registerOptions'])
+        ->middleware('throttle:two-factor');
+    Route::post('/login/passkey/register/verify', [PasskeyController::class, 'registerVerify'])
+        ->middleware('throttle:two-factor');
+
     // ---- Protected (Sanctum) ---------------------------------------------
     // `active` re-checks status/lockout on every request (not just at login)
     // and ends the session/token of a deactivated or locked account.
@@ -53,6 +66,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/me/password', [AuthController::class, 'changePassword']);
+
+        // Passkey management (signed-in; reachable while replacing a
+        // temporary password so an account can secure itself immediately).
+        Route::get('/me/passkeys', [PasskeyController::class, 'index']);
+        Route::post('/me/passkeys/options', [PasskeyController::class, 'storeOptions']);
+        Route::post('/me/passkeys/verify', [PasskeyController::class, 'storeVerify']);
+        Route::delete('/me/passkeys/{passkey}', [PasskeyController::class, 'destroy']);
     });
 
     // Everything else additionally requires the temporary password (issued
