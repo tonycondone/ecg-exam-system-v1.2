@@ -189,11 +189,12 @@ class PasskeyController extends Controller
             'aaguid' => $data->AAGUID ?: null,
         ]);
 
-        // A passkey is a second factor, so the account is no longer pending
-        // (this is what makes accountStatus()/withAccountStatus() agree).
-        if ($user->two_factor_confirmed_at === null) {
-            $user->forceFill(['two_factor_confirmed_at' => now()])->save();
-        }
+        // Deliberately NOT touching two_factor_confirmed_at: that flag means
+        // "the authenticator APP was proven to work", and setting it here made
+        // the sign-in screen ask passkey-only accounts for a TOTP code they
+        // never set up (wrong guesses count towards the account lockout).
+        // accountStatus()/withAccountStatus() count enrolled passkeys
+        // directly, so no status flip is needed to enrol one.
 
         AuditLogService::log($user, 'auth.passkey.enabled', $user);
 
