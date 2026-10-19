@@ -135,7 +135,21 @@ Three roles. Candidates were turned into deactivated admins.
 - `@types/node` is now a frontend dependency, so `npm run build` works without
   any extra step.
 
-## 10. Database migrations in this round
+## 10. Frontend package upgrades (security)
+
+`npm audit` found 15 known vulnerabilities; 8 are fixed by upgrading:
+
+| Package | From | To | Why |
+|---|---|---|---|
+| React Router | 6.26 | 7.18 | Open-redirect fix; the only one that reaches users' browsers |
+| Vite (+ React plugin) | 5.4 | 7.3 | Dev server could leak files to a malicious site open in the same browser |
+| Vitest | 2.1 | 5.0 | Two critical issues in the test runner |
+| jest-dom | 6.9 | 7.0 | Needed for Vitest 5 (tests now load `@testing-library/jest-dom/vitest`) |
+
+No app code changed. The other 7 findings are in Tailwind 3's build tools (they
+only affect building, never the live app); see Known follow-ups.
+
+## 11. Database migrations in this round
 
 | Migration | Change |
 |---|---|
@@ -150,15 +164,17 @@ Three roles. Candidates were turned into deactivated admins.
 | `000031` | Removes marks from questions (values are not kept) |
 | `000032` | **Deletes essay questions**, fixing question sets that used them. Not reversible: back up first |
 
-## 11. Checks
+## 12. Checks
 
 - Backend: 162 tests. Frontend: 54 tests, lint and type checks clean.
 - `backend/examples/` has small demo scripts (index speed demo, test question
   generator, sample set export); `test-files/` has sample Word documents.
 
-## 12. Known follow-ups
+## 13. Known follow-ups
 
-- `npm audit` reports 15 known vulnerabilities in frontend packages (2 critical);
-  worth reviewing with `npm audit` before going live.
+- `npm audit` still reports 7 findings (5 high, 2 moderate), all in Tailwind 3's
+  build tools. Fixing them needs Tailwind 4, which changes some default styles
+  and needs Chrome/Edge 111+, Safari 16.4+ or Firefox 128+. Left on Tailwind 3
+  until staff browsers are confirmed.
 - A superadmin can currently approve their own question.
 - The README's architecture notes still describe the old exam features.
