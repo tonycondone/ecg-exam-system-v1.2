@@ -12,7 +12,9 @@ class StoreUserRequest extends FormRequest
         return $this->user()->can('create', \App\Models\User::class);
     }
 
-    /** IT admins never belong to a directorate, whatever the form sent. */
+    /**
+     * IT admins never belong to a directorate, whatever the form sent.
+     */
     protected function prepareForValidation(): void
     {
         if ($this->input('role') === 'it-admin') {

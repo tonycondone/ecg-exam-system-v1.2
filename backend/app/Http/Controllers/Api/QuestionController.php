@@ -25,7 +25,7 @@ class QuestionController extends Controller
     /**
      * What a user may list: an admin only the questions they wrote; a
      * superadmin every question in their directorate. (IT admins never get
-     * here - QuestionPolicy::viewAny refuses them.)
+     * here - QuestionPolicy::viewAny refuses them.).
      */
     private function scopeToUser(Builder $query, User $user): void
     {
@@ -34,7 +34,9 @@ class QuestionController extends Controller
             : $query->where('created_by', $user->id);
     }
 
-    /** List questions visible to the user (see scopeToUser), with filters. */
+    /**
+     * List questions visible to the user (see scopeToUser), with filters.
+     */
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Question::class);

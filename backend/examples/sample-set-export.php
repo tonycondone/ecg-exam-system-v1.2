@@ -4,8 +4,8 @@
 // produces, using the 10 test questions (nothing is saved to the database).
 // Run from the backend folder:  php examples/sample-set-export.php
 
-require __DIR__.'/../vendor/autoload.php';
-$app = require __DIR__.'/../bootstrap/app.php';
+require __DIR__ . '/../vendor/autoload.php';
+$app = require __DIR__ . '/../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 use App\Models\Directorate;
@@ -18,7 +18,7 @@ use App\Services\QuestionImport\Docx;
 use App\Services\QuestionImport\QuestionDocumentParser;
 use App\Services\QuestionSetDocument;
 
-$source = __DIR__.'/../../test-files/ecg-test-questions.docx';
+$source = __DIR__ . '/../../test-files/ecg-test-questions.docx';
 $parsed = (new QuestionDocumentParser)->parse(Docx::paragraphs($source), ['difficulty' => 'medium']);
 
 // An unsaved set, wired up in memory.
@@ -40,6 +40,6 @@ $set->setRelation('setQuestions', collect($parsed)->map(function (array $q, int 
     return (new GeneratedSetQuestion(['position' => $i + 1]))->setRelation('questionVersion', $version);
 }));
 
-$out = __DIR__.'/../../test-files/sample-question-set.docx';
+$out = __DIR__ . '/../../test-files/sample-question-set.docx';
 file_put_contents($out, (new QuestionSetDocument)->build($set));
-echo 'Saved '.realpath($out).PHP_EOL;
+echo 'Saved ' . realpath($out) . PHP_EOL;

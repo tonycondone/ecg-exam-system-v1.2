@@ -48,8 +48,9 @@ class QuestionDocumentParser
     private const EXPLANATION = '/^(?:explanation|reason)\s*[:\-–]\s*(.+)$/iu';
 
     /**
-     * @param  list<array{text: string, list: array{id: string, level: int}|null}>  $paragraphs
-     * @param  array{difficulty: string}  $defaults
+     * @param list<array{text: string, list: array{id: string, level: int}|null}> $paragraphs
+     * @param array{difficulty: string}                                           $defaults
+     *
      * @return list<array<string, mixed>>
      */
     public function parse(array $paragraphs, array $defaults): array
@@ -110,9 +111,9 @@ class QuestionDocumentParser
             // Anything else continues the question or the option above it.
             if ($current !== null && $current['answer_line'] === null) {
                 if ($lastOption !== null) {
-                    $current['options'][$lastOption]['text'] .= ' '.$text;
+                    $current['options'][$lastOption]['text'] .= ' ' . $text;
                 } else {
-                    $current['question_text'] .= "\n".$text;
+                    $current['question_text'] .= "\n" . $text;
                 }
             }
         }
@@ -158,7 +159,9 @@ class QuestionDocumentParser
         return true;
     }
 
-    /** Work out the type and the correct answer, and list what's wrong. */
+    /**
+     * Work out the type and the correct answer, and list what's wrong.
+     */
     private function resolve(array $q, array $defaults): array
     {
         $errors = [];
@@ -200,7 +203,7 @@ class QuestionDocumentParser
             if ($answer !== null) {
                 $correct = $this->matchOption($answer, $options);
                 if ($correct === null) {
-                    $errors[] = 'The answer "'.$answer.'" isn\'t one of the options ('.implode(', ', $keys).').';
+                    $errors[] = 'The answer "' . $answer . '" isn\'t one of the options (' . implode(', ', $keys) . ').';
                 }
             } elseif (count($starred) === 1) {
                 $correct = $starred[0];

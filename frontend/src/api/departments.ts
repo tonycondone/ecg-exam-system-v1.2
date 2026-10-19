@@ -10,11 +10,21 @@ export interface ListDepartmentsParams {
   per_page?: number;
 }
 
+/**
+ * `/departments` embeds the paginator under `data` (same shape as
+ * `/directorates`), while pages consume the flat `{ data: T[], meta }`
+ * form — normalise it here so the table always receives rows.
+ */
+interface DepartmentsBody extends Omit<PaginatedResponse<Department>, 'data'> {
+  data: Department[] | { data: Department[] };
+}
+
 export async function listDepartments(
   params: ListDepartmentsParams = {},
 ): Promise<PaginatedResponse<Department>> {
-  const { data } = await apiClient.get<PaginatedResponse<Department>>('/departments', { params });
-  return data;
+  const { data } = await apiClient.get<DepartmentsBody>('/departments', { params });
+  const rows = Array.isArray(data.data) ? data.data : (data.data?.data ?? []);
+  return { ...data, data: rows };
 }
 
 export interface DepartmentFormInput {

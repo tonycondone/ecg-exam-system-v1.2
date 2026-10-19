@@ -1,86 +1,119 @@
 ================================================================================
-ECG TRAINING CENTRE - QUESTION BANK & EXAMINATION SYSTEM
-Current documentation + publishing checklist                      2026-10-10
+ECG TRAINING CENTRE - QUESTION BANK SYSTEM
+Current documentation + publishing checklist                      2026-10-16
 ================================================================================
 
 WHAT THIS SYSTEM IS
 -------------------
-A monorepo powering ECG Training Centre's examination workflow:
+A monorepo powering ECG Training Centre's examination content workflow:
 
     backend/   Laravel 12 (PHP 8.2+) REST API  - auth, RBAC, business logic
-    frontend/  React 18 + TypeScript SPA       - admin portal + candidate portal
+    frontend/  React 18 + TypeScript SPA       - admin console + author/reviewer
+                                                 workspace
 
 Content lifecycle: questions are drafted, submitted to an approval queue,
-approved/versioned, then composed into exam blueprints that generate frozen
-exam papers. Admins publish exams, optionally scoped to cohorts; candidates
-take them and see graded results. Every state change is audit-logged.
+approved/versioned, then drawn into random question sets (frozen version
+snapshots) and exported to Word as exam papers. Every state change is
+audit-logged. This release is a QUESTION BANK only: the exam-taking portal,
+candidates, cohorts and blueprints were removed on purpose (migrations
+000027/000028).
 
 DOCUMENTATION MAP (read in this order)
 --------------------------------------
 1. PUBLISH.txt            this file - overview, current state, go-live checklist
-2. README.md              quick start, UI5 integration, CI, architecture notes
+2. README.md              quick start, setup-mistake table, UI5, CI, architecture
 3. requirements.md        verified versions of every tool + dependency
 4. requirements.txt       the same pins as name==version lines
-5. TROUBLESHOOTING.md     14 real mistakes from this project, with fixes (#13
-                          and #14 are the newest)
-CURRENT STATE (verified 2026-10-10, all local checks green)
+5. TROUBLESHOOTING.md     19 real mistakes from this project, with fixes
+                          (#15-#19 are the newest, from the 2026-10-16 audit)
+6. backend/README.md      backend setup, auth, deployment detail
+7. frontend/README.md     frontend structure, routes, tests, security notes
+8. docs/api-reference.md  every /api/v1 endpoint + response shapes
+9. docs/DEPLOYMENT.md     step-by-step production deployment runbook
+10. docs/claude-dev-prompt.md  the original build prompt (archived spec)
+11. docs/erd.mmd          entity-relationship diagram (Mermaid)
+
+CURRENT STATE (verified 2026-10-16, all local checks green)
 ----------------------------------------------------------
-Backend  : Pint clean * 58 PHPUnit tests / 190 assertions OK
-Frontend : ESLint max-warnings 0 * tsc -b clean * 20 Vitest tests OK
+Backend  : Pint clean (145 files) * 156 PHPUnit tests / 683 assertions OK
+           composer audit: no advisories
+Frontend : ESLint max-warnings 0 * tsc -b --force clean * 51 Vitest tests OK
            production build OK
-Live-run : secrets are in backend/.env (not committed); seeded login
-           it-admin@ecg-exam.local / password
+Live run : backend on :8000 (SQLite, seeded) + Vite on :3000; CSRF -> login
+           -> TOTP 2FA -> session -> password-change gate -> CORS preflight
+           all OK; same login -> 2FA -> IT-admin dashboard driven through
+           the real UI in a headless browser with zero unexpected console
+           errors. Secrets live in backend/.env (not committed); seeded
+           login it-admin@ecg-exam.local / password (change on first login).
 
 FEATURE SUMMARY
 ---------------
-- Auth: Sanctum SPA cookies + bearer fallback; login throttling
-- RBAC: it-admin / superadmin / admin / candidate, enforced per-policy
+- Auth: Sanctum SPA cookies + bearer fallback; mandatory TOTP 2FA with
+  first-login enrolment (QR); login throttling + account lockout; temporary
+  passwords that must be replaced before anything else is reachable;
+  password/2FA resets sign out every other session (users.session_version)
+- RBAC: it-admin / superadmin / admin, enforced per-policy
   (backend/app/Policies/*) and mirrored in the SPA route guards
+  (frontend/src/hooks/usePermissions.ts). IT admins manage accounts and
+  organisation data and NEVER see question content (403, audit-logged).
 - Question bank: draft -> pending -> approved/rejected with full versioning;
-  every edit creates a new question_versions row
-- Exam blueprints: pools table + shortfall validation before generation
-- Exams: draft creation -> publish (needs >=1 question, else 422) ->
-  aggregate results; frozen question snapshots at generation time
-- Cohorts (NEW): real candidate assignment, replacing the old bare
-  exams.cohort_id placeholder:
-    * tables: cohorts, cohort_user (2024_01_01_000022_create_cohorts_table)
-    * any pre-existing exams.cohort_id integers are backfilled by the
-      migration, so ids keep matching
-    * GET /api/v1/exams/mine now filters: candidates see published exams that
-      are cohort-less (open to everyone) or in a cohort they belong to;
-      staff (it-admin/superadmin/admin) see all published exams
-    * endpoints: GET/POST /cohorts, GET/PUT/DELETE /cohorts/{id},
-      POST/DELETE /cohorts/{id}/users (user_ids[], candidates only)
-    * policy: CohortPolicy - manage = admin roles; candidates get 403
-    * tests: backend/tests/Feature/CohortExamVisibilityTest.php (8 tests)
-- SPA pages: dashboard, question editor, approval queue, exam blueprint
-  builder, exam generation, exams list + new exam (NEW) + results modal,
-  candidate portal (My exams, exam taking, results), user/directorate/
-  department admin
-- UI5: Modal (ui5-dialog) + Dashboard panels; ThemeProvider wired in main.tsx
+  every edit creates a new question_versions row; archive/restore controls;
+  bulk import from Word (preview -> confirm -> pending)
+- Pipeline board: GET /questions/pipeline returns all status counts + samples
+  in one request
+- Question sets (superadmin, own directorate): random draw from approved
+  questions (422 on insufficient pool), frozen question_version_id per row,
+  list/show history, export to Word (paper + answer key)
+- Admin console: dashboard with sign-in/activity series, audit-log feed,
+  sign-in history, organisation tree (cached under organisation.tree)
+- Taxonomy: Directorate -> Job role -> Subject (+ Departments), managed by
+  it-admin (superadmins may add subjects/job roles within their directorate)
+- UI5: Modal (ui5-dialog) + AppLayout shell controls; ThemeProvider wired
+  in main.tsx; dark mode toggle for admins/superadmins
 
-NEW IN THIS PASS (summary)
---------------------------
-1. Cohort module end-to-end (above) - the "exams/mine returns everything"
-   limitation is gone.
-2. Automated Vitest coverage added for ExamsPage (6 tests: list render,
-   publish flow, disabled publish for non-drafts, 422 error surfacing,
-   results modal) and NewExamPage (3 tests: validation, submit contract,
-   server field errors). 19 -> 20 tests total.
-3. Real bug found by the new tests and fixed: NewExamPage called
-   setError('scheduled_at') on a 422 but never rendered that error
-   (TROUBLESHOOTING.md #14).
-4. RBAC fix from the previous pass stays: ExamPolicy::create/update/publish
-   admit it-admin, matching the README RBAC table and ExamBlueprintPolicy.
-5. Docs refreshed (README cohorts section, requirements.md verification
-   table, TROUBLESHOOTING #13/#14).
+NEW IN THIS PASS - full audit of backend + frontend + docs (2026-10-16)
+----------------------------------------------------------------------
+Bugs found and fixed:
+1. Fresh clone 500'd everywhere ("Please provide a valid cache path"):
+   storage/framework/{sessions,views,testing} and storage/app were never
+   tracked. Added the standard .gitignore placeholders (git add -f, because
+   the root ignore rules match them too). TROUBLESHOOTING #15.
+2. `php artisan test` exited 2: phpunit.xml still declared a tests/Unit
+   suite that no longer exists. Removed the stale suite. TROUBLESHOOTING #16.
+3. With a missing backend/.env all 156 tests reported "warnings" (exit 0!)
+   and the warnings were masking real failures. CI creates .env before the
+   suite; local docs now say the same. TROUBLESHOOTING #17.
+4. .env.example's SANCTUM_STATEFUL_DOMAINS (production domains) dropped
+   localhost from Sanctum's stateful list, breaking session tests locally
+   AND in CI (5 SessionRevocationTest failures). Pinned the localhost dev
+   hosts in phpunit.xml so tests no longer depend on the .env on disk.
+   TROUBLESHOOTING #18.
+5. Pint failed on 145 files (CRLF line endings + docblock rules) - CI's
+   pint --test was red. Auto-fixed; PASS (145 files). TROUBLESHOOTING #19.
+6. Contract bug caught during the audit: /departments embeds its paginator
+   under `data` while DepartmentPage treated `data` as a flat rows array,
+   so the departments table could never render a row. Fixed the unwrap in
+   frontend/src/api/departments.ts; verified in the browser with a real
+   created department row.
+7. SessionRevocationTest failures (#4) and the test-runner warnings (#3)
+   both fully cleared: 156/156 pass.
+
+Documentation redone:
+- requirements.md and TROUBLESHOOTING.md had been DELETED in commit 61e3504
+  while 10+ other files still linked to them; restored and refreshed.
+- README.md, backend/README.md, frontend/README.md, docs/api-reference.md
+  rewritten to the question-bank reality (the old text still described
+  exams, cohorts, candidates and "20 frontend tests").
+- docs/claude-dev-prompt.md marked as the archived spec (Laravel 11 text,
+  exam portal) with pointers to the current docs.
+- docs/DEPLOYMENT.md: dropped the obsolete "one-off @types/node" install.
 
 PUBLISHING CHECKLIST (go-live)
 ------------------------------
 Source control
-  [ ] git init && git remote add origin <url>   (this folder is still not a
-      repo of its own - TROUBLESHOOTING.md #11)
-  [ ] confirm .gitignore coverage (below) then commit + push
+  [x] Repository exists (branch v.2); confirm `git status` is clean after
+      this pass, then commit + push
+  [x] .gitignore coverage includes storage placeholders (added this pass)
 
 Configuration (backend/.env)
   [ ] APP_ENV=production, APP_DEBUG=false
@@ -91,31 +124,37 @@ Configuration (backend/.env)
   [ ] CACHE_STORE=redis only when the phpredis extension + Redis exist
 
 Database
-  [ ] php artisan migrate --force            (runs the cohorts migration;
-      the backfill finds nothing on a fresh DB - that is expected)
-  [ ] seed, then CHANGE the default it-admin password immediately
-  [ ] decide cohort assignment: create cohorts + attach candidates via
-      POST /api/v1/cohorts and /cohorts/{id}/users, or leave exams
-      cohort-less to keep them visible to everyone on the program
+  [ ] php artisan migrate --force   (runs 000027-000030 on an old install;
+      those migrations DROP exam/attempt data - take the backup in
+      docs/DEPLOYMENT.md step 1 first)
+  [ ] do NOT seed outside local/test; bootstrap the first IT admin with
+      `php artisan user:create-first-it-admin`
 
 Deploy pipeline
   [ ] php artisan config:cache && route:cache && view:cache
   [ ] serve the frontend dist/ from a CDN or nginx with the security
       headers listed in README.md (index.html meta headers are fallbacks,
       not a replacement)
-  [ ] smoke test: login -> create exam -> publish -> candidate sees it in
-      /exams for their cohort -> take + submit -> admin sees results
+  [ ] smoke test: login -> TOTP code -> console opens; create user with
+      temporary password -> that user is forced to change it; author a
+      question -> superadmin approves -> draw a question set -> export
+      to Word; check audit log + sign-in history
 
-Known limitations (unchanged)
-  - Cohort membership UI is API-only for now (no admin page for cohorts yet;
-    manageable via curl/Postman with an it-admin token).
-  - No distractor-level analytics; graded MCQ/true-false only auto-mark.
+Known limitations
+  - No email service: password recovery is admin-driven (temporary
+    passwords); 2FA recovery is `php artisan user:reset-2fa`.
+  - Essay questions are authored but nothing is auto-marked (this release
+    draws/exports sets; there is no online attempt marking).
+  - Direct database edits bypass the organisation cache; run
+    `php artisan cache:clear` after them.
 
 GITIGNORE NOTES
 ---------------
-Root backend/frontend/.gitignore already cover: vendor/, node_modules/,
-dist/, .env(+*.local), sqlite DBs, coverage/, *.bak-codebuff backups and
-composer.phar. When committing for the first time, double-check with:
+Root backend/frontend/.gitignore cover: vendor/, node_modules/, dist/,
+.env(+*.local), sqlite DBs, coverage/, *.bak-codebuff backups and
+composer.phar. Storage runtime dirs are ignored by content but their
+.gitignore placeholders are tracked (added 2026-10-16). When committing,
+double-check with:
 
     git status --ignored
 

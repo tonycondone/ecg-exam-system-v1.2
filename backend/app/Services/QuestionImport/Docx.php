@@ -72,7 +72,7 @@ class Docx
      *   'page_break'  true to start this paragraph on a new page
      *   'space_after' points of space after the paragraph
      *
-     * @param  list<string|array<string, mixed>>  $paragraphs
+     * @param list<string|array<string, mixed>> $paragraphs
      */
     public static function build(array $paragraphs): string
     {
@@ -85,10 +85,10 @@ class Docx
                 $pPr .= '<w:pageBreakBefore/>';
             }
             if (! empty($p['list'])) {
-                $pPr .= '<w:numPr><w:ilvl w:val="'.(int) $p['list']['level'].'"/><w:numId w:val="'.htmlspecialchars($p['list']['id'], ENT_XML1).'"/></w:numPr>';
+                $pPr .= '<w:numPr><w:ilvl w:val="' . (int) $p['list']['level'] . '"/><w:numId w:val="' . htmlspecialchars($p['list']['id'], ENT_XML1) . '"/></w:numPr>';
             }
             if (isset($p['space_after'])) {
-                $pPr .= '<w:spacing w:after="'.((int) $p['space_after'] * 20).'"/>';
+                $pPr .= '<w:spacing w:after="' . ((int) $p['space_after'] * 20) . '"/>';
             }
             if (! empty($p['indent'])) {
                 $pPr .= '<w:ind w:left="567"/>';
@@ -99,55 +99,59 @@ class Docx
                 $rPr .= '<w:b/>';
             }
             if (isset($p['size'])) {
-                $rPr .= '<w:sz w:val="'.((int) $p['size'] * 2).'"/>';
+                $rPr .= '<w:sz w:val="' . ((int) $p['size'] * 2) . '"/>';
             }
 
-            $body .= '<w:p>'.($pPr ? '<w:pPr>'.$pPr.'</w:pPr>' : '')
-                .'<w:r>'.($rPr ? '<w:rPr>'.$rPr.'</w:rPr>' : '')
-                .'<w:t xml:space="preserve">'.htmlspecialchars((string) $p['text'], ENT_XML1).'</w:t></w:r></w:p>';
+            $body .= '<w:p>' . ($pPr ? '<w:pPr>' . $pPr . '</w:pPr>' : '')
+                . '<w:r>' . ($rPr ? '<w:rPr>' . $rPr . '</w:rPr>' : '')
+                . '<w:t xml:space="preserve">' . htmlspecialchars((string) $p['text'], ENT_XML1) . '</w:t></w:r></w:p>';
         }
 
         $files = [
             '[Content_Types].xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-                .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-                .'<Default Extension="xml" ContentType="application/xml"/>'
-                .'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
-                .'<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
-                .'</Types>',
+                . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                . '<Default Extension="xml" ContentType="application/xml"/>'
+                . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                . '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
+                . '</Types>',
             '_rels/.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
-                .'</Relationships>',
+                . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                . '</Relationships>',
             'word/_rels/document.xml.rels' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
-                .'</Relationships>',
+                . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
+                . '</Relationships>',
             'word/numbering.xml' => self::numberingXml(),
             'word/document.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                .'<w:document xmlns:w="'.self::WORD_NS.'"><w:body>'.$body.'</w:body></w:document>',
+                . '<w:document xmlns:w="' . self::WORD_NS . '"><w:body>' . $body . '</w:body></w:document>',
         ];
 
         return self::zip($files);
     }
 
-    /** List 1: "1." numbering. List 2: "A." lettering at every level. */
+    /**
+     * List 1: "1." numbering. List 2: "A." lettering at every level.
+     */
     private static function numberingXml(): string
     {
-        $abstract = fn (int $id, string $format, string $text) => '<w:abstractNum w:abstractNumId="'.$id.'">'
-            .'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="'.$format.'"/><w:lvlText w:val="'.$text.'"/></w:lvl>'
-            .'<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="upperLetter"/><w:lvlText w:val="%2."/></w:lvl>'
-            .'</w:abstractNum>';
+        $abstract = fn (int $id, string $format, string $text) => '<w:abstractNum w:abstractNumId="' . $id . '">'
+            . '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="' . $format . '"/><w:lvlText w:val="' . $text . '"/></w:lvl>'
+            . '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="upperLetter"/><w:lvlText w:val="%2."/></w:lvl>'
+            . '</w:abstractNum>';
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            .'<w:numbering xmlns:w="'.self::WORD_NS.'">'
-            .$abstract(0, 'decimal', '%1.').$abstract(1, 'upperLetter', '%1.')
-            .'<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
-            .'<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
-            .'</w:numbering>';
+            . '<w:numbering xmlns:w="' . self::WORD_NS . '">'
+            . $abstract(0, 'decimal', '%1.') . $abstract(1, 'upperLetter', '%1.')
+            . '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
+            . '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
+            . '</w:numbering>';
     }
 
-    /** Pull one file out of a zip archive (stored or deflated entries). */
+    /**
+     * Pull one file out of a zip archive (stored or deflated entries).
+     */
     private static function extract(string $path, string $wanted): string
     {
         $zip = @file_get_contents($path);
@@ -197,7 +201,9 @@ class Docx
         throw new RuntimeException('This file is not a Word (.docx) document. Save it as .docx and try again.');
     }
 
-    /** A zip archive with stored (uncompressed) entries. */
+    /**
+     * A zip archive with stored (uncompressed) entries.
+     */
     private static function zip(array $files): string
     {
         $data = '';
@@ -207,10 +213,10 @@ class Docx
             $size = strlen($content);
             $offset = strlen($data);
             $header = pack('vvvvvVVVvv', 20, 0, 0, 0, 0, $crc, $size, $size, strlen($name), 0);
-            $data .= "PK\x03\x04".$header.$name.$content;
-            $directory .= "PK\x01\x02".pack('vvvvvvVVVvvvvvVV', 20, 20, 0, 0, 0, 0, $crc, $size, $size, strlen($name), 0, 0, 0, 0, 0, $offset).$name;
+            $data .= "PK\x03\x04" . $header . $name . $content;
+            $directory .= "PK\x01\x02" . pack('vvvvvvVVVvvvvvVV', 20, 20, 0, 0, 0, 0, $crc, $size, $size, strlen($name), 0, 0, 0, 0, 0, $offset) . $name;
         }
 
-        return $data.$directory."PK\x05\x06".pack('vvvvVVv', 0, 0, count($files), count($files), strlen($directory), strlen($data), 0);
+        return $data . $directory . "PK\x05\x06" . pack('vvvvVVv', 0, 0, count($files), count($files), strlen($directory), strlen($data), 0);
     }
 }

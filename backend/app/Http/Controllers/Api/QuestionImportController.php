@@ -66,7 +66,7 @@ class QuestionImportController extends Controller
         }
         if (count($items) > QuestionDocumentParser::MAX_QUESTIONS) {
             throw ValidationException::withMessages([
-                'file' => 'This document has '.count($items).' questions. Upload at most '.QuestionDocumentParser::MAX_QUESTIONS.' at a time.',
+                'file' => 'This document has ' . count($items) . ' questions. Upload at most ' . QuestionDocumentParser::MAX_QUESTIONS . ' at a time.',
             ]);
         }
 
@@ -85,7 +85,7 @@ class QuestionImportController extends Controller
         $data = $request->validate([
             ...$this->placementRules($request),
             'file_name' => ['nullable', 'string', 'max:255'],
-            'questions' => ['required', 'array', 'min:1', 'max:'.QuestionDocumentParser::MAX_QUESTIONS],
+            'questions' => ['required', 'array', 'min:1', 'max:' . QuestionDocumentParser::MAX_QUESTIONS],
             'questions.*.question_text' => ['required', 'string'],
             'questions.*.question_type' => ['required', Rule::in(QuestionType::creatable())],
             // Options only matter for multiple choice; true/false questions have none.
@@ -97,10 +97,10 @@ class QuestionImportController extends Controller
                 $question = $request->input("questions.$index");
                 if (($question['question_type'] ?? null) === 'mcq'
                     && ! in_array($value, array_column($question['options'] ?? [], 'key'), true)) {
-                    $fail('Question '.($index + 1).': the answer must be one of its options.');
+                    $fail('Question ' . ($index + 1) . ': the answer must be one of its options.');
                 }
                 if (($question['question_type'] ?? null) === 'true_false' && ! in_array($value, ['true', 'false'], true)) {
-                    $fail('Question '.($index + 1).': a true/false answer must be true or false.');
+                    $fail('Question ' . ($index + 1) . ': a true/false answer must be true or false.');
                 }
             }],
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
@@ -148,7 +148,9 @@ class QuestionImportController extends Controller
         );
     }
 
-    /** A sample document showing every supported layout. */
+    /**
+     * A sample document showing every supported layout.
+     */
     public function template(): Response
     {
         $docx = Docx::build([
@@ -186,7 +188,9 @@ class QuestionImportController extends Controller
         ]);
     }
 
-    /** The job role and subject must sit in the author's own directorate. */
+    /**
+     * The job role and subject must sit in the author's own directorate.
+     */
     private function placementRules(Request $request): array
     {
         return [

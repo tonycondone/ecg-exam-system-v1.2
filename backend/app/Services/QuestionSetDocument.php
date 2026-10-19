@@ -29,8 +29,8 @@ class QuestionSetDocument
             ['text' => "{$jobRole} question paper", 'bold' => true, 'size' => 16, 'space_after' => 4],
             ['text' => collect([
                 $set->jobRole?->directorate?->name,
-                count($questions).' '.Str::plural('question', count($questions)),
-            ])->filter()->implode('. ').'.', 'size' => 10, 'space_after' => 14],
+                count($questions) . ' ' . Str::plural('question', count($questions)),
+            ])->filter()->implode('. ') . '.', 'size' => 10, 'space_after' => 14],
             ['text' => 'Name: ________________________________    Staff ID: ________________', 'space_after' => 6],
             ['text' => 'Answer all questions.', 'space_after' => 14],
         ];
@@ -61,7 +61,7 @@ class QuestionSetDocument
             "{$jobRole} question paper",
             $drawn ? "drawn {$drawn}" : null,
             $set->generator ? "by {$set->generator->name}" : null,
-        ])->filter()->implode(', ').'. Remove this page before giving the paper to candidates.', 'size' => 10, 'space_after' => 12];
+        ])->filter()->implode(', ') . '. Remove this page before giving the paper to candidates.', 'size' => 10, 'space_after' => 12];
 
         foreach ($questions as $index => $item) {
             $v = $item->questionVersion;
@@ -83,7 +83,9 @@ class QuestionSetDocument
         return Docx::build($p);
     }
 
-    /** "B. Test the line to confirm it is dead" */
+    /**
+     * "B. Test the line to confirm it is dead".
+     */
     private function optionAnswer(array $options, string $key): string
     {
         foreach ($options as $option) {
@@ -95,9 +97,11 @@ class QuestionSetDocument
         return $key;
     }
 
-    /** e.g. lineman-question-set-12.docx */
+    /**
+     * e.g. lineman-question-set-12.docx.
+     */
     public function fileName(GeneratedSet $set): string
     {
-        return Str::slug(($set->jobRole?->name ?? 'question').' question set '.$set->id).'.docx';
+        return Str::slug(($set->jobRole?->name ?? 'question') . ' question set ' . $set->id) . '.docx';
     }
 }

@@ -122,7 +122,20 @@ Three roles. Candidates were turned into deactivated admins.
   committed settings backup (`backend/.env.sqlite.bak`, an old development key
   and placeholder mail settings only).
 
-## 9. Database migrations in this round
+## 9. Audit fixes (pull request #2, Tony Condone)
+
+- A fresh clone works: Laravel's empty `storage/` folders are now in git.
+- `php artisan test` runs the whole suite (the missing Unit suite was removed),
+  and tests no longer depend on the machine's `.env`.
+- Consistent formatting (Pint) and LF line endings for PHP (`.gitattributes`).
+- The Departments page now shows its rows (the response was misread).
+- `requirements.md` and `TROUBLESHOOTING.md` restored; READMEs, API reference and
+  publishing notes rewritten for the question bank.
+- The stale `vite.config.js` was removed, so only `vite.config.ts` is used.
+- `@types/node` is now a frontend dependency, so `npm run build` works without
+  any extra step.
+
+## 10. Database migrations in this round
 
 | Migration | Change |
 |---|---|
@@ -137,15 +150,15 @@ Three roles. Candidates were turned into deactivated admins.
 | `000031` | Removes marks from questions (values are not kept) |
 | `000032` | **Deletes essay questions**, fixing question sets that used them. Not reversible: back up first |
 
-## 10. Checks
+## 11. Checks
 
-- Backend: 156 feature tests. Frontend: 50 tests, lint and type checks clean.
+- Backend: 162 tests. Frontend: 54 tests, lint and type checks clean.
 - `backend/examples/` has small demo scripts (index speed demo, test question
   generator, sample set export); `test-files/` has sample Word documents.
 
-## 11. Known follow-ups
+## 12. Known follow-ups
 
-- `npm run build` needs `npm install --save-dev @types/node` once (the dev
-  server isn't affected).
+- `npm audit` reports 15 known vulnerabilities in frontend packages (2 critical);
+  worth reviewing with `npm audit` before going live.
 - A superadmin can currently approve their own question.
 - The README's architecture notes still describe the old exam features.

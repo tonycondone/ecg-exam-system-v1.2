@@ -16,7 +16,9 @@ use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
-/** Superadmins: randomly selected sets of approved questions from their directorate's bank. */
+/**
+ * Superadmins: randomly selected sets of approved questions from their directorate's bank.
+ */
 class QuestionSetController extends Controller
 {
     public function __construct(private QuestionSetService $sets) {}
@@ -57,7 +59,7 @@ class QuestionSetController extends Controller
 
         return response($docx, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'Content-Disposition' => 'attachment; filename="'.$document->fileName($set).'"',
+            'Content-Disposition' => 'attachment; filename="' . $document->fileName($set) . '"',
         ]);
     }
 
@@ -86,7 +88,9 @@ class QuestionSetController extends Controller
         ));
     }
 
-    /** Draw approved questions at random: so many easy, medium and hard, for a job role. */
+    /**
+     * Draw approved questions at random: so many easy, medium and hard, for a job role.
+     */
     public function generate(GenerateQuestionSetRequest $request): JsonResponse
     {
         $jobRole = JobRole::findOrFail($request->validated('job_role_id'));

@@ -5,9 +5,6 @@
          colors="true"
 >
     <testsuites>
-        <testsuite name="Unit">
-            <directory>tests/Unit</directory>
-        </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
@@ -28,6 +25,11 @@
         <env name="PASSWORD_BREACH_CHECK" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <!-- Must be pinned: tests simulate the SPA origin (http://localhost),
+             and a production .env.example copy (your-domain.com) would drop
+             localhost from Sanctum's stateful list, disabling cookie sessions
+             and failing SessionRevocationTest. -->
+        <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>
 </phpunit>

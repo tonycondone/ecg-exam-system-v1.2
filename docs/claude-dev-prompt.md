@@ -1,5 +1,17 @@
 # Prompt for Claude (dev agent) — ECG Training Centre Question Bank & Examination System
 
+> **ARCHIVED SPEC (read-only history).** This is the original build prompt.
+> Two things changed since it was written, and the delivered system follows
+> the changes, not this text:
+> 1. **Laravel 12** is used (the prompt says Laravel 11).
+> 2. The exam-taking/candidate portal, exams, cohorts, blueprints and
+>    training programs were **removed on purpose** in the "question bank"
+>    release (migrations `2024_01_01_000027`/`000028`); question sets are
+>    drawn from the approved bank and exported to Word instead.
+>
+> Current state of record: [`README.md`](../README.md),
+> [`api-reference.md`](api-reference.md), [`DEPLOYMENT.md`](DEPLOYMENT.md).
+
 Copy everything below the line into your Claude dev bot as its task prompt.
 
 ---

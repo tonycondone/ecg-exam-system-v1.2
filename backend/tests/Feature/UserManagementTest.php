@@ -119,7 +119,7 @@ class UserManagementTest extends TestCase
             'staff_id' => 'ECG-10001',
             'password' => 'SecretPassword1',
             'role' => 'admin',
-            'directorate_id' => \App\Models\Directorate::factory()->create()->id,
+            'directorate_id' => Directorate::factory()->create()->id,
         ]);
 
         $response->assertCreated()->assertJsonPath('data.staff_id', 'ECG-10001');
@@ -141,7 +141,7 @@ class UserManagementTest extends TestCase
             'staff_id' => 'ECG-10001',
             'password' => 'SecretPassword1',
             'role' => 'admin',
-            'directorate_id' => \App\Models\Directorate::factory()->create()->id,
+            'directorate_id' => Directorate::factory()->create()->id,
         ]);
 
         $response->assertStatus(422)->assertJsonValidationErrors(['staff_id']);

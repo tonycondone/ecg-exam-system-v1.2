@@ -10,7 +10,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
-/** IT admin views of the audit log: account activity and sign-in history. */
+/**
+ * IT admin views of the audit log: account activity and sign-in history.
+ */
 class LogController extends Controller
 {
     public function activity(Request $request): JsonResponse
