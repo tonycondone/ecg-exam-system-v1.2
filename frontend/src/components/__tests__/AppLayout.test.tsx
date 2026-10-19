@@ -37,6 +37,7 @@ function renderLayout(role: UserRole) {
     verifyTwoFactor: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
     changePassword: vi.fn(),
+    signIn: vi.fn(),
   };
 
   render(

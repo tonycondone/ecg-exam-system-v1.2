@@ -11,9 +11,10 @@ use lbuchs\WebAuthn\WebAuthn;
 
 /**
  * Passkeys (WebAuthn) as the second sign-in factor: after a correct password
- * the browser talks to a platform authenticator (Windows Hello, Touch ID,
- * Android biometrics, a security key) and the server verifies the signed
- * assertion against the stored public key - no 6-digit code to type.
+ * the browser talks to an authenticator - a phone scanned via QR code (the
+ * default), Windows Hello, Touch ID, Android biometrics or a security key -
+ * and the server verifies the signed assertion against the stored public
+ * key - no 6-digit code to type.
  *
  * lbuchs/webauthn is driven statelessly: every verification method takes the
  * challenge it must check against, which we keep inside the same encrypted
@@ -129,6 +130,23 @@ class PasskeyService
     }
 
     /**
+     * WebAuthn Level 3 credential hints: open the browser's passkey dialog
+     * on the phone-QR (hybrid) flow instead of prompting for a USB security
+     * key. Hints are advisory guidance, not a restriction - browsers that
+     * predate them ignore the field, and they only take effect while
+     * authenticatorAttachment is left unset, which both ceremonies do.
+     *
+     * Ordered by priority: scan a QR code with a phone first, this device's
+     * own authenticator (Windows Hello, Touch ID) as the fallback.
+     */
+    private function withHints(array $options): array
+    {
+        $options['hints'] = ['hybrid', 'client-device'];
+
+        return $options;
+    }
+
+    /**
      * Options for navigator.credentials.get (login assertion).
      */
     public function assertionOptions(User $user): array
@@ -143,7 +161,7 @@ class PasskeyService
         );
 
         return [
-            'options' => json_decode(json_encode($args->publicKey), true),
+            'options' => $this->withHints(json_decode(json_encode($args->publicKey), true)),
             'challenge' => $server->getChallenge()->getBinaryString(),
         ];
     }
@@ -167,7 +185,7 @@ class PasskeyService
         );
 
         return [
-            'options' => json_decode(json_encode($args->publicKey), true),
+            'options' => $this->withHints(json_decode(json_encode($args->publicKey), true)),
             'challenge' => $server->getChallenge()->getBinaryString(),
         ];
     }

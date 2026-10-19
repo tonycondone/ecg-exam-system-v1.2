@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\WebauthnCredential;
+use App\Services\PasskeyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use OpenSSLAsymmetricKey;
 use Tests\TestCase;
 
 /**
@@ -80,8 +82,33 @@ class PasskeyTest extends TestCase
         $this->assertNotEmpty($data['public_key']['challenge']);
         $this->assertNotEmpty($data['public_key']['rpId']);
         $this->assertSame('required', $data['public_key']['userVerification']);
+        // The dialog must open on the phone-QR (hybrid) flow, not a USB key.
+        $this->assertSame(['hybrid', 'client-device'], $data['public_key']['hints']);
         $this->assertNotEmpty($data['challenge_token']);
         // Options alone must not sign anyone in.
+        $this->assertGuest('web');
+    }
+
+    public function test_register_options_prefer_the_phone_qr_flow_without_pinning_an_attachment(): void
+    {
+        $user = $this->makeUser();
+        $challenge = $this->passwordStep($user)['challenge_token'];
+
+        $data = $this->postJson('/api/v1/login/passkey/register/options', ['challenge_token' => $challenge])
+            ->assertOk()
+            ->json('data');
+
+        $this->assertNotEmpty($data['public_key']['challenge']);
+        $this->assertSame(
+            'required',
+            $data['public_key']['authenticatorSelection']['userVerification'],
+        );
+        // Credential hints only steer the browser while no
+        // authenticatorAttachment restriction is present - pin both so the
+        // enrolment dialog stays on the phone-QR (hybrid) flow.
+        $this->assertSame(['hybrid', 'client-device'], $data['public_key']['hints']);
+        $this->assertArrayNotHasKey('authenticatorAttachment', $data['public_key']);
+        $this->assertNotEmpty($data['challenge_token']);
         $this->assertGuest('web');
     }
 
@@ -147,5 +174,116 @@ class PasskeyTest extends TestCase
             'signature' => base64_encode(random_bytes(64)),
         ])->assertStatus(422)
             ->assertJsonPath('message', 'That passkey is not recognised for this account.');
+    }
+
+    public function test_a_passkey_only_account_is_never_offered_the_authenticator_code(): void
+    {
+        $user = $this->makeUser();
+        $this->enrolPasskey($user);
+
+        $challenge = $this->passwordStep($user);
+
+        // A second factor exists (the passkey), so no re-enrolment screen -
+        // but there is no TOTP code either, so the sign-in screen must not
+        // ask for one (wrong guesses would count towards the lockout).
+        $this->assertFalse($challenge['setup_required']);
+        $this->assertTrue($challenge['passkey_available']);
+        $this->assertFalse($challenge['totp_available']);
+    }
+
+    /** The SPA's own origin, so the request gets a cookie session like the real sign-in. */
+    private const SPA = ['Referer' => 'http://localhost'];
+
+    public function test_a_valid_passkey_assertion_signs_the_user_in(): void
+    {
+        $user = $this->makeUser();
+        [$credential, $privateKey] = $this->enrolRealPasskey($user);
+
+        $this->withHeaders(self::SPA);
+        $challenge = $this->passwordStep($user)['challenge_token'];
+        $options = $this->postJson('/api/v1/login/passkey/options', ['challenge_token' => $challenge])
+            ->assertOk()
+            ->json('data');
+
+        $this->postJson('/api/v1/login/passkey/verify', [
+            'challenge_token' => $options['challenge_token'],
+            'credential_id' => $credential->credential_id,
+            ...$this->signedAssertion($options['public_key']['challenge'], $privateKey),
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.user.email', $user->email);
+
+        // A fully valid assertion must actually create the SPA session -
+        // the success step that used to fatal on an undefined
+        // PasskeyController::completeLogin().
+        $this->assertAuthenticated('web');
+    }
+
+    /**
+     * A real ES256 credential: the private key stays in the test so it can
+     * produce a genuine signed assertion, while the stored public half is
+     * exactly what an enrolled passkey's row looks like.
+     */
+    /**
+     * A throwaway P-256 key pair used only by these tests (generated once,
+     * never used anywhere else). The credential row stores the public half
+     * exactly as an enrolled passkey's row does, and the private half lets
+     * the test produce a genuine signed assertion. A static key also keeps
+     * the test independent of openssl key generation, which some minimal
+     * PHP installs refuse to do.
+     */
+    private const TEST_PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----\n"
+        . "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgdgXpONRh5F6ENYVn\n"
+        . "iSWQ3VI5RkA1DhAE2Uw0bPT75tShRANCAAQwBg7c1VqY4V3Awfsojg13bcR1O+VU\n"
+        . "waQ0vm/lbtQvkKG7Ax05INxTQ61hxXOym+RofpPVBQi048IcousAyJqq\n"
+        . "-----END PRIVATE KEY-----\n";
+
+    private function enrolRealPasskey(User $user): array
+    {
+        $key = openssl_pkey_get_private(self::TEST_PRIVATE_KEY);
+        $this->assertNotFalse($key, 'Test key could not be loaded - openssl issue.');
+
+        $credential = $user->passkeys()->create([
+            'credential_id' => PasskeyService::toBase64Url(random_bytes(32)),
+            'public_key' => openssl_pkey_get_details($key)['key'],
+            'counter' => 0,
+            'name' => 'Phone passkey',
+        ]);
+
+        return [$credential, $key];
+    }
+
+    /**
+     * What a phone's authenticator returns for navigator.credentials.get:
+     * client data bound to the issued challenge, UP|UV authenticator data
+     * over the RP id, and a real ES256 signature over
+     * authenticatorData || SHA-256(clientData).
+     */
+    private function signedAssertion(string $challengeBase64Url, OpenSSLAsymmetricKey $privateKey): array
+    {
+        $rpId = (string) config('app.webauthn_rp_id', 'localhost');
+        $clientData = json_encode([
+            'type' => 'webauthn.get',
+            'challenge' => $challengeBase64Url,
+            'origin' => ($rpId === 'localhost' ? 'http://' : 'https://') . $rpId,
+        ]);
+
+        $authenticatorData = hash('sha256', $rpId, true)
+            . chr(0x01 | 0x04)   // UP (user present) | UV (user verified)
+            . pack('N', 0);      // signature counter
+
+        $signed = openssl_sign(
+            $authenticatorData . hash('sha256', $clientData, true),
+            $signature,
+            $privateKey,
+            OPENSSL_ALGO_SHA256,
+        );
+        $this->assertTrue($signed, 'Could not sign the test assertion - openssl issue.');
+
+        return [
+            'client_data' => PasskeyService::toBase64Url($clientData),
+            'authenticator_data' => PasskeyService::toBase64Url($authenticatorData),
+            'signature' => PasskeyService::toBase64Url($signature),
+        ];
     }
 }

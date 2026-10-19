@@ -15,6 +15,7 @@ function renderLoginPage(overrides: Partial<AuthContextValue> = {}) {
     verifyTwoFactor: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
     changePassword: vi.fn().mockResolvedValue(undefined),
+    signIn: vi.fn(),
     ...overrides,
   };
 

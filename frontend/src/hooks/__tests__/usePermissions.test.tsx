@@ -33,6 +33,7 @@ function wrapperFor(role: UserRole | null) {
     verifyTwoFactor: async () => buildUser('admin'),
     logout: async () => undefined,
     changePassword: async () => buildUser('admin'),
+    signIn: () => undefined,
   };
 
   return function Wrapper({ children }: { children: ReactNode }) {

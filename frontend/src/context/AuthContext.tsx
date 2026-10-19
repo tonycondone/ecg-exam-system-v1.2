@@ -21,6 +21,8 @@ export interface AuthContextValue {
   login: (payload: LoginPayload) => Promise<LoginResult>;
   /** Authenticator-code step; signs the user in on success. */
   verifyTwoFactor: (challengeToken: string, code: string) => Promise<User>;
+  /** Passkey step: the session already exists server-side; adopt its user. */
+  signIn: (user: User) => void;
   logout: () => Promise<void>;
   changePassword: (payload: ChangePasswordPayload) => Promise<User>;
 }
@@ -65,6 +67,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return signedInUser;
   }, []);
 
+  // The passkey ceremonies start the session on the server; the screen that
+  // verified them hands the user straight to the context. The route guard
+  // reads THIS state, so without it navigating to /dashboard would bounce
+  // straight back to /login despite a valid session.
+  const signIn = useCallback((signedInUser: User) => {
+    setUser(signedInUser);
+  }, []);
+
   const logout = useCallback(async () => {
     await logoutRequest();
     void queryClient.clear();
@@ -81,13 +91,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       isAuthenticated: user !== null,
-      isLoading,
-      login,
-      verifyTwoFactor,
-      logout,
-      changePassword,
-    }),
-    [user, isLoading, login, verifyTwoFactor, logout, changePassword],
+      isLoading,    login,
+    verifyTwoFactor,
+    signIn,
+    logout,
+    changePassword,
+  }),
+    [user, isLoading, login, verifyTwoFactor, signIn, logout, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

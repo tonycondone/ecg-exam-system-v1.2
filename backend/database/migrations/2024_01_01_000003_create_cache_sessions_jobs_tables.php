@@ -20,7 +20,10 @@ return new class extends Migration
         });
 
         Schema::create('sessions', function (Blueprint $table) {
-            $table->id();
+            // Laravel issues 40-char string session ids; an integer primary
+            // key makes SQLite reject them (datatype mismatch), so the
+            // handler's insert silently no-ops and sessions never persist.
+            $table->string('id')->primary();
             $table->foreignId('user_id')->nullable()->index();
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();

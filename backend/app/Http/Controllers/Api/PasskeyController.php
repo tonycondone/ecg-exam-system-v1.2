@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\CompletesLogins;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\WebauthnCredential;
@@ -22,6 +23,8 @@ use lbuchs\WebAuthn\WebAuthnException;
  */
 class PasskeyController extends Controller
 {
+    use CompletesLogins;
+
     private const LOCKED_MESSAGE = 'Account locked after too many failed login attempts. Contact your IT administrator.';
 
     private const EXPIRED_MESSAGE = 'Your sign-in session expired. Please sign in again.';

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TwoFactorPage } from '@/pages/TwoFactorPage';
@@ -8,6 +8,25 @@ import { AuthContext } from '@/context/AuthContext';
 import type { AuthContextValue } from '@/context/AuthContext';
 import * as authApi from '@/api/auth';
 import type { User } from '@/types';
+
+// The passkey ceremonies go through the axios client (the layer
+// DepartmentPage also mocks), so the REAL passkey.ts runs and the test can
+// assert on what the browser's navigator.credentials actually received.
+const { post, credGet, credCreate } = vi.hoisted(() => ({
+  post: vi.fn(),
+  credGet: vi.fn(),
+  credCreate: vi.fn(),
+}));
+
+vi.mock('@/api/client', () => ({
+  default: {
+    get: vi.fn(),
+    post,
+    put: vi.fn(),
+    delete: vi.fn(),
+  },
+  ensureCsrfCookie: vi.fn(),
+}));
 
 const signedInUser: User = {
   id: 1,
@@ -34,6 +53,7 @@ function renderPage(state: TwoFactorLocationState | null, verify = vi.fn()) {
     verifyTwoFactor: verify,
     logout: vi.fn(),
     changePassword: vi.fn(),
+    signIn: vi.fn(),
   };
 
   render(
@@ -49,6 +69,47 @@ function renderPage(state: TwoFactorLocationState | null, verify = vi.fn()) {
   );
 
   return authValue;
+}
+
+/** The browser hands back ArrayBuffers; toBase64Url only needs their bytes. */
+function ab(bytes: number[]) {
+  return new Uint8Array(bytes).buffer;
+}
+
+/** Answers every POST the passkey sign-in and enrolment ceremonies make. */
+function mockPasskeyRoutes() {
+  post.mockImplementation(async (url: string) => {
+    if (url === '/login/passkey/options' || url === '/login/passkey/register/options') {
+      return {
+        data: {
+          success: true,
+          data: {
+            public_key: {
+              challenge: 'Y2hhbGxlbmdl',
+              rpId: 'localhost',
+              userVerification: 'required',
+              hints: ['hybrid', 'client-device'],
+            },
+            challenge_token: 'passkey-token',
+            expires_in: 300,
+          },
+        },
+      };
+    }
+    if (url === '/login/passkey/verify' || url === '/login/passkey/register/verify') {
+      return { data: { success: true, data: { user: signedInUser } } };
+    }
+    throw new Error(`unexpected request: ${url}`);
+  });
+}
+
+/** jsdom has no WebAuthn; provide just enough for isWebAuthnAvailable + create/get. */
+function stubPasskeyNavigator() {
+  Object.defineProperty(window, 'PublicKeyCredential', { configurable: true, value: class {} });
+  Object.defineProperty(navigator, 'credentials', {
+    configurable: true,
+    value: { get: credGet, create: credCreate },
+  });
 }
 
 describe('TwoFactorPage', () => {
@@ -153,5 +214,108 @@ describe('TwoFactorPage', () => {
 
     expect(await screen.findByRole('heading', { name: /account locked/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /back to log in/i })).toBeInTheDocument();
+  });
+
+  it('offers both passkey choices and opens the QR (hybrid) ceremony', async () => {
+    const user = userEvent.setup();
+    mockPasskeyRoutes();
+    stubPasskeyNavigator();
+    credGet.mockResolvedValue({
+      id: 'cred-1',
+      response: {
+        clientDataJSON: ab([1, 2, 3]),
+        authenticatorData: ab([4, 5]),
+        signature: ab([6, 7]),
+      },
+    });
+
+    const { signIn } = renderPage({ challengeToken: 'challenge-1', setupRequired: false, passkeyAvailable: true });
+
+    expect(screen.getByRole('button', { name: 'Sign in with QR code' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use this device' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sign in with QR code' }));
+
+    await waitFor(() => expect(credGet).toHaveBeenCalled());
+    const passed = credGet.mock.calls[0][0] as { publicKey: { hints?: string[] } };
+    expect(passed.publicKey.hints).toEqual(['hybrid']);
+    expect(await screen.findByRole('heading', { name: /you're verified/i })).toBeInTheDocument();
+    // The adopted user is what the route guard reads; without this the
+    // countdown navigation would bounce straight back to /login.
+    expect(signIn).toHaveBeenCalledWith(signedInUser);
+  });
+
+  it('opens the this-device ceremony from the second choice', async () => {
+    const user = userEvent.setup();
+    mockPasskeyRoutes();
+    stubPasskeyNavigator();
+    credGet.mockResolvedValue({
+      id: 'cred-1',
+      response: {
+        clientDataJSON: ab([1, 2, 3]),
+        authenticatorData: ab([4, 5]),
+        signature: ab([6, 7]),
+      },
+    });
+
+    const { signIn } = renderPage({ challengeToken: 'challenge-1', setupRequired: false, passkeyAvailable: true });
+
+    await user.click(screen.getByRole('button', { name: 'Use this device' }));
+
+    await waitFor(() => expect(credGet).toHaveBeenCalled());
+    const passed = credGet.mock.calls[0][0] as { publicKey: { hints?: string[] } };
+    expect(passed.publicKey.hints).toEqual(['client-device']);
+    expect(await screen.findByRole('heading', { name: /you're verified/i })).toBeInTheDocument();
+    // The adopted user is what the route guard reads; without this the
+    // countdown navigation would bounce straight back to /login.
+    expect(signIn).toHaveBeenCalledWith(signedInUser);
+  });
+
+  it('offers both setup choices at first sign-in and enrols on this device', async () => {
+    const user = userEvent.setup();
+    mockPasskeyRoutes();
+    stubPasskeyNavigator();
+    vi.spyOn(authApi, 'fetchTwoFactorSetup').mockResolvedValue({
+      qr_code: 'data:image/svg+xml;base64,PHN2Zy8+',
+      secret: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',
+      account: 'staff@ecg.test',
+      issuer: 'ECG Exam System',
+    });
+    credCreate.mockResolvedValue({
+      response: { clientDataJSON: ab([1]), attestationObject: ab([2]) },
+    });
+
+    const { signIn } = renderPage({ challengeToken: 'challenge-1', setupRequired: true });
+
+    expect(screen.getByRole('button', { name: 'Set up with QR code' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Set up on this device' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Set up on this device' }));
+
+    await waitFor(() => expect(credCreate).toHaveBeenCalled());
+    const passed = credCreate.mock.calls[0][0] as { publicKey: { hints?: string[] } };
+    expect(passed.publicKey.hints).toEqual(['client-device']);
+    expect(await screen.findByRole('heading', { name: /you're verified/i })).toBeInTheDocument();
+    // The adopted user is what the route guard reads; without this the
+    // countdown navigation would bounce straight back to /login.
+    expect(signIn).toHaveBeenCalledWith(signedInUser);
+  });
+
+  it('does not ask passkey-only accounts for an authenticator code', () => {
+    stubPasskeyNavigator();
+    renderPage({
+      challengeToken: 'challenge-1',
+      setupRequired: false,
+      passkeyAvailable: true,
+      totpAvailable: false,
+    });
+
+    // Both passkey choices are offered; the code entry that a passkey-only
+    // account could never satisfy is not.
+    expect(screen.getByRole('button', { name: 'Sign in with QR code' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use this device' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /verify code/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Digit 1 of 6')).not.toBeInTheDocument();
+    expect(screen.getByText('Use your passkey to continue.')).toBeInTheDocument();
   });
 });

@@ -189,11 +189,17 @@ class User extends Authenticatable
         ]);
     }
 
+    /**
+     * A TOTP authenticator app (Microsoft Authenticator-style) is enrolled.
+     */
+    public function hasAuthenticatorApp(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
+    }
+
     public function hasTwoFactorEnabled(): bool
     {
-        $authenticator = $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
-
-        return $authenticator || $this->passkeys()->exists();
+        return $this->hasAuthenticatorApp() || $this->hasPasskey();
     }
 
     public function hasPasskey(): bool

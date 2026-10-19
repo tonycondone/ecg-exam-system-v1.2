@@ -10,6 +10,10 @@ import type { ApiSuccessResponse, User } from '@/types';
  *
  * Everything here is base64url, matching what navigator.credentials uses in
  * JSON and what the backend's lbuchs/webauthn expects.
+ *
+ * The server sends WebAuthn credential hints with the options, so the
+ * browser's dialog opens on the phone-QR (hybrid) flow; the hints pass
+ * through here untouched along with every other publicKey field.
  */
 
 export function toBase64Url(buffer: ArrayBuffer | Uint8Array): string {
@@ -25,6 +29,20 @@ export function base64urlToUint8Array(encoded: string): Uint8Array {
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   return bytes;
+}
+
+/**
+ * Which authenticator the browser's passkey dialog should open on:
+ * 'hybrid' shows a QR code to scan with a phone, 'client-device' uses this
+ * device's own authenticator (Windows Hello, Touch ID). These are the WebAuthn
+ * Level 3 hint values; the server sends its own order and the button the user
+ * pressed overrides it for that one ceremony.
+ */
+export type PasskeyHint = 'hybrid' | 'client-device';
+
+/** Replaces the server's hint order for a single ceremony, when chosen. */
+function preferHint(options: Record<string, unknown>, hint?: PasskeyHint): Record<string, unknown> {
+  return hint ? { ...options, hints: [hint] } : options;
 }
 
 /** Server options arrive with base64url binary fields the browser needs as ArrayBuffers. */
@@ -56,11 +74,16 @@ function prepareRequestOptions(options: Record<string, unknown>): CredentialRequ
 }
 
 /** Runs navigator.credentials.create and returns base64url fields for the server. */
-export async function createCredential(options: Record<string, unknown>): Promise<{
+export async function createCredential(
+  options: Record<string, unknown>,
+  hint?: PasskeyHint,
+): Promise<{
   client_data: string;
   attestation_object: string;
 }> {
-  const credential = (await navigator.credentials.create(prepareCreationOptions(options))) as
+  const credential = (await navigator.credentials.create(
+    prepareCreationOptions(preferHint(options, hint)),
+  )) as
     | PublicKeyCredential
     | null;
   if (!credential) throw new Error('Passkey creation was cancelled.');
@@ -74,13 +97,16 @@ export async function createCredential(options: Record<string, unknown>): Promis
 /** Runs navigator.credentials.get and returns base64url fields for the server. */
 export async function getAssertion(
   options: Record<string, unknown>,
+  hint?: PasskeyHint,
 ): Promise<{
   credential_id: string;
   client_data: string;
   authenticator_data: string;
   signature: string;
 }> {
-  const credential = (await navigator.credentials.get(prepareRequestOptions(options))) as
+  const credential = (await navigator.credentials.get(
+    prepareRequestOptions(preferHint(options, hint)),
+  )) as
     | PublicKeyCredential
     | null;
   if (!credential) throw new Error('Passkey sign-in was cancelled.');

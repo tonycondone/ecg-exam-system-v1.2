@@ -47,6 +47,7 @@ export function LoginPage() {
             challengeToken: result.challenge_token,
             setupRequired: result.setup_required,
             passkeyAvailable: result.passkey_available,
+            totpAvailable: result.totp_available,
             from,
           },
         });
