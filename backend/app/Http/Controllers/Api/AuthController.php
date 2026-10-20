@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\CompletesLogins;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureSessionIsCurrent;
 use App\Http\Requests\LoginRequest;
@@ -20,6 +21,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
+    use CompletesLogins;
+
     private const LOCKED_MESSAGE = 'Account locked after too many failed login attempts. Contact your IT administrator.';
 
     private const CHALLENGE_EXPIRED_MESSAGE = 'Your sign-in session expired. Please sign in again.';
@@ -107,6 +110,12 @@ class AuthController extends Controller
             return $this->success([
                 'two_factor_required' => true,
                 'setup_required' => ! $user->hasTwoFactorEnabled(),
+                // Lets the sign-in screen offer a passkey instead of the code.
+                'passkey_available' => $user->passkeys()->exists(),
+                // True only when a TOTP authenticator is enrolled: a
+                // passkey-only account must never be asked for a code it
+                // never set up (wrong guesses count towards lockout).
+                'totp_available' => $user->hasAuthenticatorApp(),
                 'challenge_token' => $twoFactor->issueChallenge($user),
                 'expires_in' => $twoFactor->challengeTtl(),
             ], 'Enter the code from your authenticator app.');
@@ -209,39 +218,6 @@ class AuthController extends Controller
         }
 
         return $this->completeLogin($request, $user);
-    }
-
-    /**
-     * Final step of a successful sign-in: start the SPA session or issue an
-     * API token. Reached only after password (and, when enabled, 2FA)
-     * verification.
-     */
-    private function completeLogin(Request $request, User $user): JsonResponse
-    {
-
-        // Fully signed in: the consecutive-failure count starts over.
-        if ($user->failed_login_attempts > 0) {
-            $user->clearFailedLogins();
-        }
-
-        $payload = ['user' => new UserResource($user)];
-
-        if ($request->hasSession()) {
-            // First-party SPA (stateful Sanctum): cookie session login.
-            Auth::guard('web')->login($user);
-            $request->session()->regenerate();
-            // Stamp the session so a later password/authenticator reset ends it.
-            $request->session()->put(EnsureSessionIsCurrent::KEY, (int) $user->session_version);
-        } else {
-            // Non-stateful client (no session middleware applied because
-            // the request did not originate from a SANCTUM_STATEFUL_DOMAINS
-            // origin): issue a personal access token instead.
-            $payload['token'] = $user->createToken('api')->plainTextToken;
-        }
-
-        AuditLogService::log($user, 'auth.login', $user);
-
-        return $this->success($payload, 'Logged in successfully.');
     }
 
     /**

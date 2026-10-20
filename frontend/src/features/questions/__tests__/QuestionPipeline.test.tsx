@@ -51,6 +51,7 @@ function renderPage(role: UserRole = 'superadmin') {
     verifyTwoFactor: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
     changePassword: vi.fn().mockResolvedValue(undefined),
+    signIn: vi.fn(),
   };
 
   const queryClient = new QueryClient({

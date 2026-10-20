@@ -20,7 +20,8 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 | Temporary passwords | IT admins create accounts and reset passwords with a temporary password; the person must choose their own before they can do anything else |
 | Forgot password | There is no self-service reset; the page tells people to ask their IT admin |
 | Two-factor sign-in | Required for everyone, using Microsoft Authenticator (or any authenticator app). A correct password only gets you to the code step; no session or token exists until the 6-digit code is verified. Secrets are encrypted, a code can't be used twice, and 3 wrong codes lock the account |
-| Lost phone | IT admins can reset someone's authenticator (Users page, or `php artisan user:reset-2fa <email>`); they link it again at next sign-in |
+| Passkeys | Instead of typing the 6-digit code, people can confirm sign-in with a passkey (phone, fingerprint, face or Windows Hello). Same rules as the code: the password step only gives a challenge, failed passkey checks count towards the lockout, and a passkey-only account is never asked for a code (Tony Condone) |
+| Lost phone | IT admins can reset someone's authenticator (Users page, or `php artisan user:reset-2fa <email>`); this also removes their passkeys, and they set up a second step again at next sign-in |
 | Sign-out everywhere | Deactivating or locking an account ends it immediately. Resetting a password or authenticator signs the person out on every device; replacing a temporary password keeps the current device and signs out the others. Works with database or Redis sessions |
 | Rate limits | The whole API is throttled, with tighter limits on the password and code steps |
 
@@ -163,6 +164,7 @@ only affect building, never the live app); see Known follow-ups.
 | `000030` | Session version (sign-out after resets) |
 | `000031` | Removes marks from questions (values are not kept) |
 | `000032` | **Deletes essay questions**, fixing question sets that used them. Not reversible: back up first |
+| `000033` | Passkeys table (`webauthn_credentials`) |
 
 ## 12. Checks
 

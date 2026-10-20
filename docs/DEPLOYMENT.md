@@ -141,6 +141,7 @@ The migrations in this release, in order:
 | `000030_add_session_version_to_users` | Adds `users.session_version`, used to sign out every device after a password or authenticator reset | Yes |
 | `000031_remove_marks_from_questions` | Drops the marks column from questions; their values are lost | Column yes, values no: restore from the step 1 backup |
 | `000032_delete_essay_questions` | **Deletes every essay (written-answer) question** with its versions and approvals; question sets that used one are renumbered, and a set left empty is removed. One audit log entry lists what was deleted | **No**: restore from the step 1 backup |
+| `000033_create_webauthn_credentials_table` | Adds the passkeys table. Set `WEBAUTHN_RP_ID` in `.env` to the site's bare host name (e.g. `questions.ecg.com.gh`, no `https://` or port); passkeys only work over HTTPS | Yes |
 
 On a large `audit_logs` table, migration `000029` can take a minute while
 MySQL builds the indexes; that's why the site is in maintenance mode.

@@ -66,4 +66,20 @@ return [
 
     'trusted_proxies' => env('TRUSTED_PROXIES'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Passkeys (WebAuthn)
+    |--------------------------------------------------------------------------
+    |
+    | The relying-party ID is the *domain only* - no scheme, no port. The
+    | browser scopes passkeys to it, and the origin must match: use
+    | "localhost" for local dev (http is allowed there), and the bare
+    | production hostname (e.g. "exam.ecg.com.gh") once behind HTTPS.
+    |
+    */
+
+    'webauthn_rp_id' => env('WEBAUTHN_RP_ID', 'localhost'),
+
+    'webauthn_rp_name' => env('WEBAUTHN_RP_NAME', env('APP_NAME', 'ECG Exam System')),
+
 ];

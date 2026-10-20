@@ -17,7 +17,7 @@ Sign-in is two-step (TOTP is mandatory for every account):
 
 | Step | Endpoint | Notes |
 |---|---|---|
-| 1 | `POST /login` | `{ email, password }`. Rate-limited (`throttle:login`, keyed on email + IP, `LOGIN_THROTTLE`, default 5/min). After `LOGIN_MAX_ATTEMPTS` consecutive failures the account locks (`423`-style message; IT admin unlocks via `POST /users/{id}/unlock`). On success returns a short-lived `challenge_token` — **no session yet**: `{ two_factor_required: true, setup_required, challenge_token, expires_in }`. |
+| 1 | `POST /login` | `{ email, password }`. Rate-limited (`throttle:login`, keyed on email + IP, `LOGIN_THROTTLE`, default 5/min). After `LOGIN_MAX_ATTEMPTS` consecutive failures the account locks (`423`-style message; IT admin unlocks via `POST /users/{id}/unlock`). On success returns a short-lived `challenge_token` — **no session yet**: `{ two_factor_required: true, setup_required, passkey_available, totp_available, challenge_token, expires_in }`. |
 | 2a | `POST /login/two-factor/setup` | `{ challenge_token }` — first sign-in only. Returns QR code (SVG data URI), base32 `secret`, `account`, `issuer`. Throttled (`throttle:two-factor`). |
 | 2b | `POST /login/two-factor` | `{ challenge_token, code }` — completes sign-in, starts the session, returns `{ user: {...} }`. Wrong codes consume attempts; repeated failures lock the account. |
 

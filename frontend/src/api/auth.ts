@@ -22,6 +22,10 @@ export interface LoginPayload {
 export interface TwoFactorChallenge {
   two_factor_required: true;
   setup_required: boolean;
+  /** True when the account already has a passkey, so the sign-in screen can offer it instead of the code. */
+  passkey_available: boolean;
+  /** True only when a TOTP authenticator is enrolled; passkey-only accounts must not be asked for a code. */
+  totp_available: boolean;
   challenge_token: string;
   expires_in: number;
 }

@@ -106,6 +106,8 @@ class TwoFactorTest extends TestCase
 
         $challenge = $this->passwordStep($user);
         $this->assertFalse($challenge['setup_required']);
+        // The authenticator app is enrolled, so the code entry stays offered.
+        $this->assertTrue($challenge['totp_available']);
 
         $this->postJson('/api/v1/login/two-factor/setup', ['challenge_token' => $challenge['challenge_token']])
             ->assertStatus(409);

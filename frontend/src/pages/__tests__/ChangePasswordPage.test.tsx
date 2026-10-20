@@ -35,6 +35,7 @@ function renderAt(path: string, mustChange: boolean) {
     verifyTwoFactor: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
     changePassword: vi.fn().mockResolvedValue(buildUser(false)),
+    signIn: vi.fn(),
   };
 
   render(

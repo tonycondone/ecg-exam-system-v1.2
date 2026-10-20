@@ -86,6 +86,11 @@ class User extends Authenticatable
         return $this->hasMany(AuditLog::class);
     }
 
+    public function passkeys(): HasMany
+    {
+        return $this->hasMany(WebauthnCredential::class);
+    }
+
     protected static function booted(): void
     {
         // Cut off every existing session and bearer token the moment an
@@ -184,14 +189,29 @@ class User extends Authenticatable
         ]);
     }
 
-    public function hasTwoFactorEnabled(): bool
+    /**
+     * A TOTP authenticator app (Microsoft Authenticator-style) is enrolled.
+     */
+    public function hasAuthenticatorApp(): bool
     {
         return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
     }
 
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->hasAuthenticatorApp() || $this->hasPasskey();
+    }
+
+    public function hasPasskey(): bool
+    {
+        return $this->passkeys()->exists();
+    }
+
     /**
-     * Remove the authenticator enrolment so the user sets it up again at
-     * their next login (lost/replaced phone). Also ends every session/token.
+     * Remove the authenticator enrolment and every passkey so the user sets
+     * up a second factor again at their next login (lost/replaced phone or
+     * laptop: a passkey left on it must not keep working). Also ends every
+     * session/token.
      */
     public function resetTwoFactor(): void
     {
@@ -200,6 +220,8 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => null,
             'two_factor_last_used_step' => null,
         ])->save();
+
+        $this->passkeys()->delete();
 
         $this->revokeAllAccess();
     }
