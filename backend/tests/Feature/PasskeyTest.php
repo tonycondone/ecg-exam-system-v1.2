@@ -178,7 +178,9 @@ class PasskeyTest extends TestCase
 
     public function test_a_passkey_only_account_is_never_offered_the_authenticator_code(): void
     {
-        $user = $this->makeUser();
+        // The setup screen generated a secret the user never scanned, then
+        // they enrolled a passkey instead - the exact reported scenario.
+        $user = $this->makeUser(['two_factor_secret' => 'JBSWY3DPEHPK3PXP']);
         $this->enrolPasskey($user);
 
         $challenge = $this->passwordStep($user);
@@ -204,6 +206,67 @@ class PasskeyTest extends TestCase
         // A passkey on a lost device must stop working; the user enrols again.
         $this->assertSame(0, $user->passkeys()->count());
         $this->assertFalse($user->fresh()->hasTwoFactorEnabled());
+    }
+
+    public function test_a_passkey_only_account_counts_as_fully_enrolled(): void
+    {
+        $user = $this->makeUser(['two_factor_secret' => 'JBSWY3DPEHPK3PXP']);
+        $this->enrolPasskey($user);
+        $user = $user->fresh();
+
+        $this->assertNull($user->two_factor_confirmed_at);
+        $this->assertFalse($user->hasAuthenticatorApp());
+        $this->assertTrue($user->hasTwoFactorEnabled());
+
+        // Both status views agree the account is fully enrolled: no forced
+        // re-enrolment screen and correct IT-admin console counts.
+        $this->assertSame('active', $user->accountStatus());
+        $this->assertSame(
+            [$user->id],
+            User::query()->withAccountStatus('active')->whereKey($user->id)->pluck('id')->all(),
+        );
+        $this->assertEmpty(
+            User::query()->withAccountStatus('pending')->whereKey($user->id)->pluck('id')->all(),
+        );
+    }
+
+    public function test_enrolling_a_passkey_does_not_confirm_the_authenticator_app(): void
+    {
+        $user = $this->makeUser(['two_factor_secret' => 'JBSWY3DPEHPK3PXP']);
+
+        $this->withHeaders(self::SPA);
+        $challenge = $this->passwordStep($user)['challenge_token'];
+        $options = $this->postJson('/api/v1/login/passkey/register/options', ['challenge_token' => $challenge])
+            ->assertOk()
+            ->json('data');
+
+        $rpId = (string) config('app.webauthn_rp_id', 'localhost');
+        $clientData = json_encode([
+            'type' => 'webauthn.create',
+            'challenge' => $options['public_key']['challenge'],
+            'origin' => ($rpId === 'localhost' ? 'http://' : 'https://') . $rpId,
+        ]);
+
+        $this->postJson('/api/v1/login/passkey/register/verify', [
+            'challenge_token' => $options['challenge_token'],
+            'client_data' => PasskeyService::toBase64Url($clientData),
+            'attestation_object' => PasskeyService::toBase64Url($this->noneAttestation($rpId, random_bytes(32))),
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.user.email', $user->email);
+
+        $user = $user->fresh();
+        $this->assertTrue($user->passkeys()->exists());
+        // Enrolling a passkey must NOT mark the never-scanned authenticator
+        // app as confirmed - that is exactly what made the sign-in screen
+        // demand a code the user could never produce.
+        $this->assertNull($user->two_factor_confirmed_at);
+        $this->assertFalse($user->hasAuthenticatorApp());
+        $this->assertTrue($user->hasTwoFactorEnabled());
+        $this->assertAuthenticated('web');
+
+        // The next sign-in challenge reflects the real state.
+        $this->assertFalse($this->passwordStep($user)['totp_available']);
     }
 
     /** The SPA's own origin, so the request gets a cookie session like the real sign-in. */
@@ -300,5 +363,38 @@ class PasskeyTest extends TestCase
             'authenticator_data' => PasskeyService::toBase64Url($authenticatorData),
             'signature' => PasskeyService::toBase64Url($signature),
         ];
+    }
+
+    /**
+     * A structurally valid "none"-attestation registration response: real
+     * rpIdHash, AT|UP|UV flags, counter, AAGUID, credential id and a CBOR
+     * COSE EC2 public key. Attestation "none" involves no signature, so the
+     * test's key pair is not needed here.
+     */
+    private function noneAttestation(string $rpId, string $credentialIdBinary): string
+    {
+        $details = openssl_pkey_get_details(openssl_pkey_get_private(self::TEST_PRIVATE_KEY));
+        $x = $details['ec']['x'];
+        $y = $details['ec']['y'];
+
+        // COSE_Key map: {1: kty EC2, 3: alg ES256, -1: crv P-256, -2: x, -3: y}
+        $cose = "\xa5"
+            . "\x01\x02"
+            . "\x03\x26"
+            . "\x20\x01"
+            . "\x21\x58\x20" . $x
+            . "\x22\x58\x20" . $y;
+
+        $authData = hash('sha256', $rpId, true)
+            . chr(0x40 | 0x01 | 0x04)  // AT | UP | UV
+            . pack('N', 0)             // signature counter
+            . str_repeat("\0", 16)     // AAGUID (all zero for "none")
+            . pack('n', strlen($credentialIdBinary)) . $credentialIdBinary
+            . $cose;
+
+        return "\xa3"
+            . "\x63fmt\x64none"
+            . "\x68authData\x58" . chr(strlen($authData)) . $authData
+            . "\x67attStmt\xa0";
     }
 }

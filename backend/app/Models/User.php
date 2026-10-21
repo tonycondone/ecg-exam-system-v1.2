@@ -162,13 +162,24 @@ class User extends Authenticatable
 
     public function scopeWithAccountStatus(Builder $query, string $status): Builder
     {
+        // Mirrors accountStatus()/hasTwoFactorEnabled(): fully enrolled is
+        // (authenticator secret confirmed) OR an enrolled passkey - so a
+        // passkey-only account is active even though two_factor_confirmed_at
+        // ("the TOTP app was proven") stays null.
+        $enrolled = fn (Builder $q) => $q
+            ->where(fn (Builder $s) => $s->whereNotNull('two_factor_secret')->whereNotNull('two_factor_confirmed_at'))
+            ->orWhereHas('passkeys');
+        $notEnrolled = fn (Builder $q) => $q
+            ->where(fn (Builder $s) => $s->whereNull('two_factor_secret')->orWhereNull('two_factor_confirmed_at'))
+            ->whereDoesntHave('passkeys');
+
         return match ($status) {
             'deactivated' => $query->where('status', '!=', 'active'),
             'locked' => $query->where('status', 'active')->whereNotNull('locked_at'),
             'pending' => $query->where('status', 'active')->whereNull('locked_at')
-                ->where(fn (Builder $q) => $q->where('must_change_password', true)->orWhereNull('two_factor_confirmed_at')),
+                ->where(fn (Builder $q) => $q->where('must_change_password', true)->orWhere($notEnrolled)),
             'active' => $query->where('status', 'active')->whereNull('locked_at')
-                ->where('must_change_password', false)->whereNotNull('two_factor_confirmed_at'),
+                ->where('must_change_password', false)->where($enrolled),
             default => $query,
         };
     }
