@@ -36,7 +36,6 @@ file_put_contents($out, Docx::build([
     'B. 400 V',
     'C. 11,000 V *',
     'D. 33,000 V',
-    'Marks: 2',
     '',
     '5. It is safe to work on a live line if you are wearing rubber gloves alone.',
     'Answer: False',
@@ -49,9 +48,11 @@ file_put_contents($out, Docx::build([
     'Answer: B',
     'Difficulty: easy',
     '',
-    '7. Explain why a line must be earthed at the work site even after it has been switched off.',
-    'Answer: It discharges stored or induced energy and protects the worker if the line is re-energised by mistake.',
-    'Marks: 5',
+    '7. Why must a line be earthed at the work site even after it has been switched off?',
+    'A. To make the line easier to climb',
+    'B. To discharge stored or induced energy and protect against accidental re-energising',
+    'C. To measure the line voltage',
+    'Answer: B',
     'Difficulty: hard',
     '',
     '8. Which device protects a distribution transformer from overcurrent?',
@@ -65,19 +66,17 @@ file_put_contents($out, Docx::build([
     'Answer: False',
     'Difficulty: easy',
     '',
-    '10. Name two hazards a lineman should check for before climbing a pole.',
-    'Answer: For example: a rotten or cracked pole, damaged or loose stays, nearby live conductors, bad weather or wasps nests.',
-    'Marks: 4',
+    '10. A cracked or rotten pole must be checked and made safe before it is climbed.',
+    'Answer: True',
 ]));
 
-$questions = (new QuestionDocumentParser)->parse(Docx::paragraphs($out), ['marks' => 1, 'difficulty' => 'medium']);
+$questions = (new QuestionDocumentParser)->parse(Docx::paragraphs($out), ['difficulty' => 'medium']);
 foreach ($questions as $q) {
     printf(
-        "%2d) %-11s answer=%-6s marks=%d %-6s %s\n",
+        "%2d) %-11s answer=%-6s %-6s %s\n",
         $q['number'],
         $q['question_type'],
         mb_strimwidth((string) $q['correct_answer'], 0, 6, '…'),
-        $q['marks'],
         $q['difficulty'],
         $q['errors'] ? 'PROBLEMS: ' . implode(' ', $q['errors']) : 'ready',
     );

@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { createQuestion, getQuestion, submitQuestionForReview, updateQuestion } from '@/api/questions';
 import { FormField } from '@/components/FormField';
 import { inputClassName } from '@/utils/ui';
@@ -27,11 +27,10 @@ const questionSchema = z
     job_role_id: z.coerce.number().min(1, 'Choose a job role'),
     subject_id: z.coerce.number().min(1, 'Choose a subject'),
     question_text: z.string().min(1, 'Question text is required'),
-    question_type: z.enum(['mcq', 'true_false', 'essay']),
+    question_type: z.enum(['mcq', 'true_false']),
     options: z.array(optionSchema),
     correct_answer: z.string().min(1, 'Correct answer is required'),
     explanation: z.string().optional(),
-    marks: z.coerce.number().min(1, 'Marks must be at least 1'),
     difficulty: z.enum(['easy', 'medium', 'hard']),
   })
   .refine(
@@ -41,8 +40,12 @@ const questionSchema = z
 
 type QuestionFormValues = z.infer<typeof questionSchema>;
 
-const QUESTION_TYPES: QuestionType[] = ['mcq', 'true_false', 'essay'];
+// Multiple choice and true/false only; written-answer (essay) questions aren't used.
+const QUESTION_TYPES: QuestionType[] = ['mcq', 'true_false'];
+const QUESTION_TYPE_LABELS: Record<QuestionType, string> = { mcq: 'Multiple choice', true_false: 'True or false' };
 const DIFFICULTIES: DifficultyLevel[] = ['easy', 'medium', 'hard'];
+// Fields that show their own error message under the input.
+const FORM_FIELDS = ['directorate_id', 'job_role_id', 'subject_id', 'question_text', 'question_type', 'options', 'correct_answer', 'difficulty'];
 
 export function QuestionEditorPage() {
   const { id } = useParams<{ id: string }>();
@@ -50,7 +53,12 @@ export function QuestionEditorPage() {
   const permissions = usePermissions();
   const isEditing = Boolean(id);
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
+  // "Changes saved." after a save; a new question arrives here with its own notice.
+  const [notice, setNotice] = useState<string | null>(
+    (location.state as { notice?: string } | null)?.notice ?? null,
+  );
 
   const { data: existingQuestion, isLoading } = useQuery({
     queryKey: ['questions', id],
@@ -66,7 +74,7 @@ export function QuestionEditorPage() {
     reset,
     setError,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<QuestionFormValues>({
     resolver: zodResolver(questionSchema),
     defaultValues: {
@@ -81,7 +89,6 @@ export function QuestionEditorPage() {
       ],
       correct_answer: '',
       explanation: '',
-      marks: 1,
       difficulty: 'medium',
     },
   });
@@ -109,7 +116,6 @@ export function QuestionEditorPage() {
         options: existingQuestion.options ?? [],
         correct_answer: existingQuestion.correct_answer ?? '',
         explanation: existingQuestion.explanation ?? '',
-        marks: existingQuestion.marks ?? 1,
         difficulty: existingQuestion.difficulty ?? 'medium',
       });
     }
@@ -118,9 +124,18 @@ export function QuestionEditorPage() {
   const saveMutation = useMutation({
     mutationFn: (values: QuestionFormValues) =>
       isEditing ? updateQuestion(Number(id), values) : createQuestion(values),
+    onMutate: () => setNotice(null),
     onSuccess: (question) => {
       void queryClient.invalidateQueries({ queryKey: ['questions'] });
-      navigate(`/questions/${question.id}`, { replace: true });
+      if (isEditing) {
+        // Stay on the page; the reloaded question resets the form.
+        setNotice('Changes saved.');
+      } else {
+        navigate(`/questions/${question.id}`, {
+          replace: true,
+          state: { notice: 'Question saved as a draft. Submit it for review when it is ready.' },
+        });
+      }
     },
     onError: (error: ApiError) => {
       if (error.errors) {
@@ -154,7 +169,11 @@ export function QuestionEditorPage() {
   const isAuthor = existingQuestion?.created_by === user?.id;
   const canArchive = isEditing && permissions.isSuperadmin();
   const lifecycleError = (archiveMutation.error ?? restoreMutation.error) as ApiError | null;
-
+  // A refusal the form can't show next to a field (no permission, a server
+  // error, a problem with one option...) is shown above the buttons instead.
+  const saveError = saveMutation.error as ApiError | null;
+  const saveErrorUnshown =
+    saveError && !Object.keys(saveError.errors ?? {}).some((field) => FORM_FIELDS.includes(field));
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-6 text-2xl font-bold text-gray-900">
@@ -286,7 +305,7 @@ export function QuestionEditorPage() {
           >
             {QUESTION_TYPES.map((type) => (
               <option key={type} value={type}>
-                {type}
+                {QUESTION_TYPE_LABELS[type]}
               </option>
             ))}
           </select>
@@ -334,9 +353,7 @@ export function QuestionEditorPage() {
           hint={
             questionType === 'mcq'
               ? 'Enter the key of the correct option (e.g. A)'
-              : questionType === 'true_false'
-                ? 'Enter "true" or "false"'
-                : 'Enter a model answer for grading reference'
+              : 'Enter "true" or "false"'
           }
         >
           <input
@@ -356,14 +373,6 @@ export function QuestionEditorPage() {
         </FormField>
 
         <div className="grid grid-cols-2 gap-4">
-          <FormField label="Marks" htmlFor="marks" error={errors.marks?.message}>
-            <input
-              id="marks"
-              type="number"
-              className={`${inputClassName}`}
-              {...register('marks')}
-            />
-          </FormField>
           <FormField label="Difficulty" htmlFor="difficulty" error={errors.difficulty?.message}>
             <select
               id="difficulty"
@@ -382,6 +391,16 @@ export function QuestionEditorPage() {
         {lifecycleError && (
           <p className="text-sm text-red-700" role="alert">
             {lifecycleError.message}
+          </p>
+        )}
+        {saveErrorUnshown && (
+          <p className="text-sm text-red-700" role="alert">
+            Not saved: {saveError.message}
+          </p>
+        )}
+        {notice && !isDirty && (
+          <p className="text-sm text-green-700" role="status">
+            {notice}
           </p>
         )}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
@@ -423,7 +442,13 @@ export function QuestionEditorPage() {
               Submit for review
             </Button>
           )}
-          <Button type="submit" isLoading={isSubmitting || saveMutation.isPending}>
+          <Button
+            type="submit"
+            isLoading={isSubmitting || saveMutation.isPending}
+            // Nothing to save until something on an existing question changes.
+            disabled={isEditing && !isDirty}
+            title={isEditing && !isDirty ? 'No changes to save' : undefined}
+          >
             Save question
           </Button>
         </div>

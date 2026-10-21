@@ -23,15 +23,23 @@ class QuestionController extends Controller
     public function __construct(private QuestionService $questions) {}
 
     /**
-     * What a user may list: an admin only the questions they wrote; a
-     * superadmin every question in their directorate. (IT admins never get
-     * here - QuestionPolicy::viewAny refuses them.).
+     * What a user may list (QuestionPolicy::canSee): an admin only the
+     * questions they wrote; a superadmin every question in their directorate
+     * except other people's drafts. (IT admins never get here -
+     * QuestionPolicy::viewAny refuses them.)
      */
     private function scopeToUser(Builder $query, User $user): void
     {
-        $user->role === UserRole::Superadmin
-            ? $query->where('directorate_id', $user->directorate_id)
-            : $query->where('created_by', $user->id);
+        if ($user->role !== UserRole::Superadmin) {
+            $query->where('created_by', $user->id);
+
+            return;
+        }
+
+        $query->where('directorate_id', $user->directorate_id)
+            ->where(fn (Builder $q) => $q
+                ->where('status', '!=', QuestionStatus::Draft->value)
+                ->orWhere('created_by', $user->id));
     }
 
     /**

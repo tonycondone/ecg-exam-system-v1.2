@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\QuestionType;
 use App\Models\GeneratedSet;
 use App\Services\QuestionImport\Docx;
 use Illuminate\Support\Str;
@@ -21,8 +22,6 @@ class QuestionSetDocument
         $set->loadMissing(['jobRole.directorate', 'generator', 'setQuestions.questionVersion']);
 
         $questions = $set->setQuestions->sortBy('position')->values();
-        $versions = $questions->map(fn ($q) => $q->questionVersion)->filter();
-        $totalMarks = (int) $versions->sum('marks');
         $jobRole = $set->jobRole?->name ?? 'Question';
         $drawn = $set->generated_at?->format('j F Y');
 
@@ -30,7 +29,7 @@ class QuestionSetDocument
             ['text' => "{$jobRole} question paper", 'bold' => true, 'size' => 16, 'space_after' => 4],
             ['text' => collect([
                 $set->jobRole?->directorate?->name,
-                count($questions) . ' ' . Str::plural('question', count($questions)) . ', ' . $totalMarks . ' ' . Str::plural('mark', $totalMarks),
+                count($questions) . ' ' . Str::plural('question', count($questions)),
             ])->filter()->implode('. ') . '.', 'size' => 10, 'space_after' => 14],
             ['text' => 'Name: ________________________________    Staff ID: ________________', 'space_after' => 6],
             ['text' => 'Answer all questions.', 'space_after' => 14],
@@ -42,26 +41,16 @@ class QuestionSetDocument
                 continue;
             }
             $number = $index + 1;
-            $marks = (int) $v->marks;
 
-            $p[] = [
-                'text' => "{$number}. {$v->question_text}  ({$marks} " . Str::plural('mark', $marks) . ')',
-                'space_after' => 4,
-            ];
+            $p[] = ['text' => "{$number}. {$v->question_text}", 'space_after' => 4];
 
-            match ($v->question_type->value) {
-                'mcq' => array_push($p, ...array_map(
-                    fn ($option) => ['text' => "{$option['key']}. {$option['text']}", 'indent' => true, 'space_after' => 2],
-                    $v->options ?? [],
-                )),
-                'true_false' => $p[] = ['text' => 'True  /  False', 'indent' => true],
-                // Room to write: more lines for questions worth more.
-                default => array_push($p, ...array_fill(0, max(3, min(10, $marks + 2)), [
-                    'text' => '______________________________________________________________________',
-                    'indent' => true,
-                    'space_after' => 6,
-                ])),
-            };
+            if ($v->question_type === QuestionType::TrueFalse) {
+                $p[] = ['text' => 'True  /  False', 'indent' => true];
+            } else {
+                foreach ($v->options ?? [] as $option) {
+                    $p[] = ['text' => "{$option['key']}. {$option['text']}", 'indent' => true, 'space_after' => 2];
+                }
+            }
 
             $p[] = ['text' => '', 'space_after' => 8];
         }
@@ -81,11 +70,9 @@ class QuestionSetDocument
             }
             $number = $index + 1;
 
-            $answer = match ($v->question_type->value) {
-                'mcq' => $this->optionAnswer($v->options ?? [], (string) $v->correct_answer),
-                'true_false' => $v->correct_answer === 'true' ? 'True' : 'False',
-                default => 'Model answer: ' . ($v->correct_answer ?: 'marked by the examiner'),
-            };
+            $answer = $v->question_type === QuestionType::TrueFalse
+                ? ($v->correct_answer === 'true' ? 'True' : 'False')
+                : $this->optionAnswer($v->options ?? [], (string) $v->correct_answer);
 
             $p[] = ['text' => "{$number}. {$answer}", 'space_after' => $v->explanation ? 2 : 6];
             if ($v->explanation) {

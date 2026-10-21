@@ -48,7 +48,11 @@ class QuestionPipelineTest extends TestCase
         $this->createQuestion('approved');
         $this->createQuestion('approved');
         $this->createQuestion('pending');
-        $this->createQuestion('draft');
+        $this->createQuestion('draft'); // the admin's draft: private to them
+        Question::factory()->create([
+            'directorate_id' => $this->superadmin->directorate_id,
+            'created_by' => $this->superadmin->id,
+        ]);
 
         $response = $this->actingAs($this->superadmin)->getJson('/api/v1/questions/pipeline');
 

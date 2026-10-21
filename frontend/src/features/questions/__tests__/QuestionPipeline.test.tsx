@@ -86,7 +86,6 @@ const stageQuestion = {
   question_text: 'What does the P wave represent?',
   question_type: 'mcq' as const,
   options: null,
-  marks: 2,
   difficulty: 'medium' as const,
   submitted_at: null,
   approved_at: null,

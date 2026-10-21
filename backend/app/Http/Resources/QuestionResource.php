@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * IT admins never reach this resource, so correct_answer/explanation may be exposed).
  *
  * The version fields are flattened onto the question so the SPA's tables and
- * editor can read `question.question_text`, `question.marks`, etc. without
+ * editor can read `question.question_text`, `question.difficulty`, etc. without
  * digging into `current_version`; the nested `current_version` object is
  * still emitted for callers that prefer the structured form.
  */
@@ -34,7 +34,6 @@ class QuestionResource extends JsonResource
             'question_type' => $version?->question_type?->value,
             'options' => $version?->options,
             'correct_answer' => $version?->correct_answer,
-            'marks' => $version?->marks,
             'difficulty' => $version?->difficulty?->value,
             'explanation' => $version?->explanation,
 

@@ -15,12 +15,12 @@ frontend/  React 18 + TypeScript SPA — admin console + author/reviewer workspa
 > cohorts and blueprints from the original spec were removed on purpose by
 > migrations `2024_01_01_000027` / `000028`. Question sets are drawn from the
 > approved bank and exported to Word; there are no online candidate attempts.
-> What changed in that release is documented in [docs/deployment.md](docs/deployment.md).
+> What changed in that release is documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 Recommended reading order:
 
 1. This file — what the system is and how to run it
-2. [docs/deployment.md](docs/deployment.md) — production deployment runbook
+2. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — production deployment runbook
 3. [docs/api-reference.md](docs/api-reference.md) — every `/api/v1` endpoint
 4. `backend/README.md` — backend setup, auth and deployment detail
 5. `frontend/README.md` — frontend structure, routes and security notes
@@ -84,17 +84,20 @@ frontend/
   node_modules/    npm dependencies — gitignored
 docs/
   api-reference.md   Endpoint reference
-  deployment.md      Production deployment runbook
+  DEPLOYMENT.md      Production deployment runbook
   claude-dev-prompt.md  Archived original build prompt (read-only history)
+test-files/        Sample Word documents for bulk upload and set export
 tools/
   php-ini/        Extension override used when the system php.ini needs admin rights
   verify.ps1      Repo-wide local verification script (Pint + PHPUnit + ESLint + tsc + Vitest + build)
+how-to-run.md      Step-by-step local run guide and troubleshooting
+CHANGES.md         Summary of changes since the original exam system
 ```
 
 ## Prerequisites
 
 Exact pinned versions and the verification results behind them are in
-[docs/deployment.md](docs/deployment.md) and `requirements.txt` at the repo root.
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and `requirements.txt` at the repo root.
 
 - **PHP** 8.2+ with `mbstring`, `bcmath`, `openssl`, `pdo_mysql`, `pdo_sqlite`,
   `sqlite3`, `curl`, `dom`, `fileinfo`, `xml`, `tokenizer`, `zip`. The `redis`
@@ -149,7 +152,7 @@ PASSWORD_BREACH_CHECK=false
 ```
 
 For the full local `.env` table and why each value matters, see
-[docs/deployment.md](docs/deployment.md).
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 > A missing `.env` breaks the test suite in a misleading way — all 156 tests
 > report as "warnings" and exit 0 while masking real failures. Create `.env` as
@@ -318,7 +321,7 @@ If a local `composer auth.json` exists, keep it ignored.
 
 ## Production hardening
 
-> **Deploying this release?** Follow [docs/deployment.md](docs/deployment.md) end
+> **Deploying this release?** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) end
 > to end: backups, Redis setup, migrations, frontend build, checks and rollback.
 
 Both apps ship with secure defaults. The following must be verified before going
@@ -355,9 +358,10 @@ includeSubDomains) on HTTPS responses.
 
 ### Frontend
 
-`frontend/index.html` ships `<meta>`-level security headers for the full SPA
-response. Add matching HTTP response headers on your production web server or CDN
-for defense in depth:
+The Vite dev and preview servers send these headers (`securityHeaders` in
+`frontend/vite.config.ts`). **In production the built site is served by your
+web server or CDN, which must send the same headers itself**; `index.html`
+no longer carries them (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), step 5):
 
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
@@ -455,7 +459,7 @@ though the underlying model and table are `JobRole` / `job_roles`.
 | File | What it covers |
 | --- | --- |
 | This file | Overview, runbook, setup mistakes, hardening, architecture |
-| [docs/deployment.md](docs/deployment.md) | Production deployment runbook with live-validated steps |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Production deployment runbook with live-validated steps |
 | [docs/api-reference.md](docs/api-reference.md) | Every `/api/v1` endpoint and response shape |
 | `backend/README.md` | Backend setup, auth, deployment detail |
 | `frontend/README.md` | Frontend structure, routes, security notes |

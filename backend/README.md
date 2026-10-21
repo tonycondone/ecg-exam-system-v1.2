@@ -30,7 +30,7 @@ php artisan serve
 ```
 
 The full local `.env` table and why each value matters is in
-[../docs/deployment.md](../docs/deployment.md#3-update-backend-env). Running with
+[../docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md#3-update-backend-env). Running with
 a missing `.env` breaks the test suite in a misleading way — see the mistakes table
 below, entry 17.
 
@@ -197,6 +197,6 @@ the repo root `README.md`.
 
 ## Deployment detail
 
-See [../docs/deployment.md](../docs/deployment.md) for the full production
+See [../docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md) for the full production
 runbook: backups, Redis setup (sessions and cache), migrations, frontend build,
 checks and rollback, step by step.

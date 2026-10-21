@@ -219,8 +219,10 @@ class User extends Authenticatable
     }
 
     /**
-     * Remove the authenticator enrolment so the user sets it up again at
-     * their next login (lost/replaced phone). Also ends every session/token.
+     * Remove the authenticator enrolment and every passkey so the user sets
+     * up a second factor again at their next login (lost/replaced phone or
+     * laptop: a passkey left on it must not keep working). Also ends every
+     * session/token.
      */
     public function resetTwoFactor(): void
     {
@@ -229,6 +231,8 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => null,
             'two_factor_last_used_step' => null,
         ])->save();
+
+        $this->passkeys()->delete();
 
         $this->revokeAllAccess();
     }

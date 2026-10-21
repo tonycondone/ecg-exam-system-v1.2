@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Directorate;
 use App\Models\JobRole;
 use App\Models\Question;
+use App\Models\QuestionVersion;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,20 +42,22 @@ class QuestionSetAccessTest extends TestCase
         ]);
     }
 
-    private function approvedQuestions(int $count, array $attributes = []): void
+    /** Approved questions of one difficulty (medium unless said otherwise). */
+    private function approvedQuestions(int $count, array $attributes = [], string $difficulty = 'medium'): void
     {
-        Question::factory()->approved()->count($count)->create(array_merge([
+        $questions = Question::factory()->approved()->count($count)->create(array_merge([
             'directorate_id' => $this->directorate->id,
             'job_role_id' => $this->jobRole->id,
             'subject_id' => $this->safety->id,
         ], $attributes));
+        QuestionVersion::whereIn('question_id', $questions->pluck('id'))->update(['difficulty' => $difficulty]);
     }
 
     private function draw(User $user, array $payload = [])
     {
         return $this->actingAs($user)->postJson('/api/v1/question-sets/generate', array_merge([
             'job_role_id' => $this->jobRole->id,
-            'count' => 3,
+            'counts' => ['medium' => 3],
         ], $payload));
     }
 
@@ -98,9 +101,69 @@ class QuestionSetAccessTest extends TestCase
     {
         $this->approvedQuestions(2);
 
-        $this->draw($this->superadmin, ['count' => 5])
+        $this->draw($this->superadmin, ['counts' => ['medium' => 5]])
             ->assertStatus(422)
-            ->assertJsonPath('message', "Only 2 approved questions are available for {$this->jobRole->name}, so a set of 5 can't be drawn.");
+            ->assertJsonPath('message', "Not enough approved questions for {$this->jobRole->name}: you asked for 5 medium (only 2 approved).");
+    }
+
+    public function test_a_set_is_drawn_by_difficulty_easy_first_then_medium_then_hard(): void
+    {
+        $this->approvedQuestions(6, [], 'easy');
+        $this->approvedQuestions(4, [], 'medium');
+        $this->approvedQuestions(3, [], 'hard');
+
+        $questions = $this->draw($this->superadmin, ['counts' => ['easy' => 3, 'medium' => 2, 'hard' => 1]])
+            ->assertCreated()
+            ->assertJsonPath('data.question_count', 6)
+            ->json('data.questions');
+
+        $this->assertSame(
+            ['easy', 'easy', 'easy', 'medium', 'medium', 'hard'],
+            array_column($questions, 'difficulty'),
+        );
+        $this->assertCount(6, array_unique(array_column($questions, 'question_id')));
+    }
+
+    public function test_every_difficulty_that_is_short_is_named_and_nothing_is_drawn(): void
+    {
+        $this->approvedQuestions(30, [], 'easy');
+        $this->approvedQuestions(9, [], 'hard');
+
+        $this->draw($this->superadmin, ['counts' => ['easy' => 30, 'medium' => 15, 'hard' => 12]])
+            ->assertStatus(422)
+            ->assertJsonPath('message', "Not enough approved questions for {$this->jobRole->name}: you asked for 15 medium (only 0 approved), 12 hard (only 9 approved).");
+
+        $this->assertDatabaseCount('generated_sets', 0);
+    }
+
+    public function test_a_set_needs_at_least_one_question(): void
+    {
+        $this->approvedQuestions(3);
+
+        $this->draw($this->superadmin, ['counts' => ['easy' => 0, 'medium' => 0, 'hard' => 0]])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['counts' => 'Ask for at least one question.']);
+    }
+
+    public function test_superadmins_see_how_many_approved_questions_each_difficulty_has(): void
+    {
+        $this->approvedQuestions(4, [], 'easy');
+        $this->approvedQuestions(2, [], 'hard');
+        Question::factory()->count(5)->create([ // drafts don't count
+            'directorate_id' => $this->directorate->id,
+            'job_role_id' => $this->jobRole->id,
+            'subject_id' => $this->safety->id,
+        ]);
+
+        $this->actingAs($this->superadmin)
+            ->getJson("/api/v1/question-sets/available?job_role_id={$this->jobRole->id}")
+            ->assertOk()
+            ->assertJsonPath('data', ['easy' => 4, 'medium' => 0, 'hard' => 2]);
+
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]);
+        $this->actingAs($admin)
+            ->getJson("/api/v1/question-sets/available?job_role_id={$this->jobRole->id}")
+            ->assertStatus(403);
     }
 
     public function test_only_superadmins_can_draw_or_list_sets(): void
@@ -139,7 +202,7 @@ class QuestionSetAccessTest extends TestCase
     public function test_a_set_downloads_as_a_word_paper_with_the_answer_key_on_its_own_page(): void
     {
         $this->approvedQuestions(2);
-        $set = $this->draw($this->superadmin, ['count' => 2])->json('data');
+        $set = $this->draw($this->superadmin, ['counts' => ['medium' => 2]])->json('data');
 
         $response = $this->actingAs($this->superadmin)->get("/api/v1/question-sets/{$set['id']}/export")->assertOk();
         $this->assertSame(
@@ -162,7 +225,8 @@ class QuestionSetAccessTest extends TestCase
         // The answer key comes after the questions, starting on a new page.
         $keyAt = array_search('Answer key', $lines, true);
         $this->assertNotFalse($keyAt);
-        $this->assertGreaterThan(array_search('1. ' . $first['question_text'] . '  (1 mark)', $lines, true), $keyAt);
+        $this->assertGreaterThan(array_search('1. ' . $first['question_text'], $lines, true), $keyAt);
+        $this->assertStringNotContainsString('mark', strtolower(implode(' ', array_slice($lines, 0, $keyAt))));
         $this->assertStringContainsString('<w:pageBreakBefore/>', $this->documentXml($response->getContent()));
         $this->assertContains('1. A. ' . $first['options'][0]['text'], array_slice($lines, $keyAt));
 
@@ -172,7 +236,7 @@ class QuestionSetAccessTest extends TestCase
     public function test_only_the_directorates_superadmins_can_download_a_set(): void
     {
         $this->approvedQuestions(1);
-        $setId = $this->draw($this->superadmin, ['count' => 1])->json('data.id');
+        $setId = $this->draw($this->superadmin, ['counts' => ['medium' => 1]])->json('data.id');
 
         $this->actingAs(User::factory()->create(['role' => UserRole::Superadmin]))
             ->getJson("/api/v1/question-sets/{$setId}/export")->assertStatus(403);
@@ -193,15 +257,15 @@ class QuestionSetAccessTest extends TestCase
     public function test_a_set_keeps_the_question_version_it_was_drawn_with(): void
     {
         $this->approvedQuestions(1);
-        $set = $this->draw($this->superadmin, ['count' => 1])->json('data');
+        $set = $this->draw($this->superadmin, ['counts' => ['medium' => 1]])->json('data');
         $original = $set['questions'][0]['question_text'];
 
         // Editing the question afterwards creates a new version...
         $question = Question::find($set['questions'][0]['question_id']);
         $this->actingAs($this->superadmin)->putJson("/api/v1/questions/{$question->id}", [
             'question_text' => 'Rewritten after the set was drawn',
-            'question_type' => 'essay',
-            'marks' => 1,
+            'question_type' => 'true_false',
+            'correct_answer' => 'true',
             'difficulty' => 'easy',
         ])->assertOk();
 

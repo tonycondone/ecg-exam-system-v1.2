@@ -6,8 +6,8 @@
 #   backend : cd backend  && php ../composer.phar install --prefer-dist
 #   frontend: cd frontend && npm ci
 #
-# Prose, rationale and verification results: requirements.md
-# Mistakes hit while installing/running, and their fixes: TROUBLESHOOTING.md
+# Prose, rationale and verification results: docs/DEPLOYMENT.md
+# Mistakes hit while installing/running, and their fixes: how-to-run.md (Troubleshooting)
 #
 # Generated from the installed state on 2026-10-06 (Windows 10 IoT Enterprise
 # LTSC 10.0.19044, win32).

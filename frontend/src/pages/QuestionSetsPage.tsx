@@ -2,7 +2,14 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { downloadQuestionSet, drawQuestionSet, getQuestionSet, listQuestionSets } from '@/api/questions';
+import {
+  downloadQuestionSet,
+  drawQuestionSet,
+  getAvailableForSet,
+  getQuestionSet,
+  listQuestionSets,
+} from '@/api/questions';
+import type { DifficultyCounts } from '@/api/questions';
 import { useJobRoles, useSubjects } from '@/features/taxonomy/useTaxonomy';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/Button';
@@ -15,9 +22,14 @@ import type { TableColumn } from '@/components/Table';
 import { Badge } from '@/components/Badge';
 import { formatDateTime } from '@/utils/formatDate';
 import { inputClassName } from '@/utils/ui';
-import type { ApiError, GeneratedSet } from '@/types';
+import type { ApiError, DifficultyLevel, GeneratedSet } from '@/types';
 
 const labelClassName = 'mb-1 block text-sm font-medium text-gray-700';
+
+const DIFFICULTIES: DifficultyLevel[] = ['easy', 'medium', 'hard'];
+const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+/** The most questions one set can have (matches the server). */
+const MAX_SET = 200;
 
 /**
  * Superadmins: draw a random set of approved questions for one job role in
@@ -30,10 +42,16 @@ export function QuestionSetsPage() {
 
   const [jobRoleId, setJobRoleId] = useState<number | null>(null);
   const [subjectId, setSubjectId] = useState<number | null>(null);
-  const [count, setCount] = useState('20');
+  const [counts, setCounts] = useState<Record<DifficultyLevel, string>>({ easy: '', medium: '', hard: '' });
 
   const { data: jobRoles = [], isLoading: rolesLoading } = useJobRoles(user?.directorate_id);
   const { data: subjects = [] } = useSubjects(jobRoleId);
+  // How many approved questions each difficulty has, for the chosen job role / subject.
+  const { data: available } = useQuery({
+    queryKey: ['question-sets', 'available', jobRoleId, subjectId],
+    queryFn: () => getAvailableForSet(jobRoleId as number, subjectId),
+    enabled: jobRoleId !== null,
+  });
   const { listRef, page, setPage, pageSize } = usePagination({ rowHeight: 54 });
   const { data: sets, isLoading: setsLoading } = useQuery({
     queryKey: ['question-sets', page, pageSize],
@@ -49,13 +67,19 @@ export function QuestionSetsPage() {
     },
   });
 
-  const size = Number(count);
-  const canDraw = jobRoleId !== null && Number.isInteger(size) && size >= 1 && size <= 200;
+  const wanted: DifficultyCounts = {
+    easy: Math.max(0, Math.floor(Number(counts.easy) || 0)),
+    medium: Math.max(0, Math.floor(Number(counts.medium) || 0)),
+    hard: Math.max(0, Math.floor(Number(counts.hard) || 0)),
+  };
+  const total = wanted.easy + wanted.medium + wanted.hard;
+  const tooMany = (level: DifficultyLevel) => available !== undefined && wanted[level] > available[level];
+  const canDraw = jobRoleId !== null && total >= 1 && total <= MAX_SET && !DIFFICULTIES.some(tooMany);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!canDraw || jobRoleId === null) return;
-    draw.mutate({ job_role_id: jobRoleId, subject_id: subjectId, count: size });
+    draw.mutate({ job_role_id: jobRoleId, subject_id: subjectId, counts: wanted });
   };
 
   const columns: TableColumn<GeneratedSet>[] = [
@@ -77,13 +101,14 @@ export function QuestionSetsPage() {
     <div className="mx-auto max-w-4xl">
       <PageHeader title="Question sets" />
       <p className="mb-6 text-sm text-gray-600">
-        Pick a job role and how many questions you need. The set is drawn at random from approved
-        questions only, and keeps the wording it had when drawn even if a question is edited later.
+        Pick a job role and how many easy, medium and hard questions you need. Questions are drawn at
+        random from approved questions only, easy first, and keep the wording they had when drawn
+        even if a question is edited later.
       </p>
 
       <form
         onSubmit={onSubmit}
-        className="mb-8 grid gap-4 rounded-lg border border-gray-200 bg-white p-5 sm:grid-cols-[2fr_2fr_1fr_auto] sm:items-end"
+        className="mb-8 grid gap-4 rounded-lg border border-gray-200 bg-white p-5 sm:grid-cols-2"
       >
         <div>
           <label htmlFor="set-job-role" className={labelClassName}>
@@ -132,25 +157,52 @@ export function QuestionSetsPage() {
             ))}
           </select>
         </div>
-        <div>
-          <label htmlFor="set-count" className={labelClassName}>
-            Questions
-          </label>
-          <input
-            id="set-count"
-            type="number"
-            min={1}
-            max={200}
-            className={`w-full ${inputClassName}`}
-            value={count}
-            onChange={(event) => setCount(event.target.value)}
-          />
+        <fieldset className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+          <legend className="sr-only">How many questions of each difficulty</legend>
+          {DIFFICULTIES.map((level) => (
+            <div key={level}>
+              <label htmlFor={`set-${level}`} className={labelClassName}>
+                {DIFFICULTY_LABELS[level]}
+              </label>
+              <input
+                id={`set-${level}`}
+                type="number"
+                min={0}
+                max={MAX_SET}
+                placeholder="0"
+                aria-describedby={`set-${level}-available`}
+                aria-invalid={tooMany(level)}
+                className={`w-full ${inputClassName}${tooMany(level) ? ' border-red-400' : ''}`}
+                value={counts[level]}
+                onChange={(event) => setCounts({ ...counts, [level]: event.target.value })}
+              />
+              <p
+                id={`set-${level}-available`}
+                className={`mt-1 text-xs ${tooMany(level) ? 'text-red-700' : 'text-gray-500'}`}
+              >
+                {available === undefined
+                  ? jobRoleId === null
+                    ? 'Choose a job role first'
+                    : 'Counting…'
+                  : tooMany(level)
+                    ? `Only ${available[level]} approved`
+                    : `${available[level]} approved`}
+              </p>
+            </div>
+          ))}
+        </fieldset>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4 sm:col-span-2">
+          <p className="text-sm text-gray-700">
+            Total: <b>{total}</b> {total === 1 ? 'question' : 'questions'}
+            {total > MAX_SET && <span className="text-red-700"> (at most {MAX_SET})</span>}
+          </p>
+          <Button type="submit" disabled={!canDraw} isLoading={draw.isPending}>
+            Draw set
+          </Button>
         </div>
-        <Button type="submit" disabled={!canDraw} isLoading={draw.isPending}>
-          Draw set
-        </Button>
         {draw.isError && (
-          <p className="text-sm text-red-600 sm:col-span-4" role="alert">
+          <p className="text-sm text-red-600 sm:col-span-2" role="alert">
             {(draw.error as unknown as ApiError).message}
           </p>
         )}
@@ -201,7 +253,10 @@ export function QuestionSetPage() {
   }
 
   const questions = set.questions ?? [];
-  const totalMarks = questions.reduce((sum, question) => sum + (question.marks ?? 0), 0);
+  const mix = DIFFICULTIES.map((level) => [level, questions.filter((q) => q.difficulty === level).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([level, n]) => `${n} ${level}`)
+    .join(', ');
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -224,7 +279,7 @@ export function QuestionSetPage() {
         </p>
       )}
       <p className="mb-6 text-sm text-gray-600">
-        {questions.length} questions, {totalMarks} marks. Drawn {formatDateTime(set.generated_at)}
+        {questions.length} questions{mix ? ` (${mix})` : ''}. Drawn {formatDateTime(set.generated_at)}
         {set.generator ? ` by ${set.generator.name}` : ''}.
       </p>
 
@@ -238,9 +293,6 @@ export function QuestionSetPage() {
               <b className="text-sm text-gray-900">{question.position}.</b>
               {question.subject && <span>{question.subject}</span>}
               <Badge tone="blue">{question.difficulty}</Badge>
-              <span>
-                {question.marks} {question.marks === 1 ? 'mark' : 'marks'}
-              </span>
             </div>
             <p className="whitespace-pre-line text-gray-900">{question.question_text}</p>
             {question.options && question.options.length > 0 && (
@@ -261,7 +313,7 @@ export function QuestionSetPage() {
             )}
             <p className="mt-3 border-t border-gray-100 pt-2 text-sm text-gray-600">
               <b className="text-gray-800">Answer:</b>{' '}
-              {question.correct_answer || 'Marked by the examiner'}
+              {question.question_type === 'true_false' ? (question.correct_answer === 'true' ? 'True' : 'False') : question.correct_answer}
               {question.explanation && <span className="block">{question.explanation}</span>}
             </p>
           </li>

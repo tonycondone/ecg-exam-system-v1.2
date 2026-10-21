@@ -128,6 +128,8 @@ Route::prefix('v1')->group(function () {
 
         // Superadmins: random sets of approved questions from the bank
         Route::get('question-sets', [QuestionSetController::class, 'index']);
+        // Approved questions per difficulty for a job role: declared before {set}.
+        Route::get('question-sets/available', [QuestionSetController::class, 'available']);
         Route::get('question-sets/{set}', [QuestionSetController::class, 'show']);
         Route::get('question-sets/{set}/export', [QuestionSetController::class, 'export']);
         Route::post('question-sets/generate', [QuestionSetController::class, 'generate']);

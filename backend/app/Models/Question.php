@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\QuestionStatus;
+use App\Support\QuestionText;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,6 +33,18 @@ class Question extends Model
             'approved_at' => 'datetime',
             'rejected_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // The duplicate check's fingerprint follows the current version's
+        // text, however the version is changed (service, factory, seeder).
+        static::saving(function (Question $question) {
+            if ($question->isDirty('current_version_id')) {
+                $text = QuestionVersion::whereKey($question->current_version_id)->value('question_text');
+                $question->text_key = $text === null ? null : QuestionText::key($text);
+            }
+        });
     }
 
     public function directorate(): BelongsTo

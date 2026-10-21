@@ -10,7 +10,7 @@
         "laravel/framework": "^12.69",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.9",
-        "lbuchs/webauthn": "*",
+        "lbuchs/webauthn": "^2.2",
         "pragmarx/google2fa": "^9.1"
     },
     "require-dev": {

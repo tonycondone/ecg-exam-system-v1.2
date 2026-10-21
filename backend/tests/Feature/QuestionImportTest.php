@@ -54,7 +54,6 @@ class QuestionImportTest extends TestCase
         return $this->actingAs($as ?? $this->admin)->post('/api/v1/questions/import/preview', [
             'job_role_id' => $this->lineman->id,
             'subject_id' => $this->safety->id,
-            'marks' => 1,
             'difficulty' => 'medium',
             'file' => $file,
         ], ['Accept' => 'application/json']);
@@ -75,13 +74,15 @@ class QuestionImportTest extends TestCase
             'B. 11,000 V *',
             'Marks: 2',
             'Difficulty: hard',
-            '4. Explain why a line is earthed before work.',
+            '4. Earthing a line before work discharges stored energy.',
+            'Answer: True',
+            'Explanation: Stored and induced charge can still kill.',
+            '5. Explain why a line is earthed before work.',
             'Answer: It discharges stored energy.',
-            'Explanation: Mark against the key points.',
         ]))->assertOk();
 
         $questions = $response->json('data.questions');
-        $this->assertSame(['total' => 4, 'ready' => 4, 'with_problems' => 0], $response->json('data.summary'));
+        $this->assertSame(['total' => 5, 'ready' => 4, 'with_problems' => 1], $response->json('data.summary'));
 
         $this->assertSame('mcq', $questions[0]['question_type']);
         $this->assertSame('A', $questions[0]['correct_answer']);
@@ -93,13 +94,16 @@ class QuestionImportTest extends TestCase
         // The * marks the answer and is removed from the option text.
         $this->assertSame('B', $questions[2]['correct_answer']);
         $this->assertSame('11,000 V', $questions[2]['options'][1]['text']);
-        $this->assertSame(2, $questions[2]['marks']);
+        // An old "Marks: 2" line is skipped: not marks, not part of the question.
+        $this->assertArrayNotHasKey('marks', $questions[2]);
+        $this->assertStringNotContainsString('Marks', $questions[2]['question_text']);
         $this->assertSame('hard', $questions[2]['difficulty']);
 
-        $this->assertSame('essay', $questions[3]['question_type']);
-        $this->assertSame('It discharges stored energy.', $questions[3]['correct_answer']);
-        $this->assertSame('Mark against the key points.', $questions[3]['explanation']);
-        $this->assertSame(1, $questions[3]['marks']);          // the page's default
+        $this->assertSame('Stored and induced charge can still kill.', $questions[3]['explanation']);
+
+        // Written-answer (essay) questions aren't used: reported, never sent.
+        $this->assertNull($questions[4]['correct_answer']);
+        $this->assertStringStartsWith('Written-answer questions aren\'t used.', $questions[4]['errors'][0]);
 
         $this->assertSame(0, Question::count());               // preview saves nothing
     }
@@ -200,9 +204,9 @@ class QuestionImportTest extends TestCase
             'job_role_id' => $this->lineman->id,
             'subject_id' => $this->safety->id,
             'questions' => [
-                ['question_text' => 'Fine', 'question_type' => 'true_false', 'correct_answer' => 'true', 'marks' => 1, 'difficulty' => 'easy'],
+                ['question_text' => 'Fine', 'question_type' => 'true_false', 'correct_answer' => 'true', 'difficulty' => 'easy'],
                 [
-                    'question_text' => 'Broken', 'question_type' => 'mcq', 'correct_answer' => 'C', 'marks' => 1, 'difficulty' => 'easy',
+                    'question_text' => 'Broken', 'question_type' => 'mcq', 'correct_answer' => 'C', 'difficulty' => 'easy',
                     'options' => [['key' => 'A', 'text' => 'One'], ['key' => 'B', 'text' => 'Two']],
                 ],
             ],
@@ -219,7 +223,6 @@ class QuestionImportTest extends TestCase
         $this->actingAs($this->admin)->post('/api/v1/questions/import/preview', [
             'job_role_id' => $elsewhere->id,
             'subject_id' => Subject::factory()->create(['job_role_id' => $elsewhere->id])->id,
-            'marks' => 1,
             'difficulty' => 'easy',
             'file' => $file,
         ], ['Accept' => 'application/json'])

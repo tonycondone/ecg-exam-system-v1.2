@@ -49,7 +49,6 @@ class GeneratedSetResource extends JsonResource
                     'options' => $version?->options,
                     'correct_answer' => $version?->correct_answer,
                     'explanation' => $version?->explanation,
-                    'marks' => $version?->marks,
                     'difficulty' => $version?->difficulty?->value,
                 ];
             })),

@@ -147,12 +147,12 @@ Common list parameters: `page`, `per_page` (capped at 100 for regular lists,
 
 | Method | Endpoint | Notes |
 |---|---|---|
-| GET | `/questions` | Paginated (flat). Filters: `status`, `job_role_id`, `subject_id`, `difficulty`, `search`, `page`, `per_page`. Admins see only their own; superadmins their directorate's. |
-| POST | `/questions` | Creates in `draft`. Fields: `directorate_id` (must equal the author's), `job_role_id` (inside it), `subject_id` (inside that job role), `question_text`, `question_type` (`mcq`/`true_false`/`essay`), `options[]` (`{key,text}` — required for mcq), `correct_answer`, `marks` (≥1), `difficulty` (`easy`/`medium`/`hard`), `explanation`. |
-| GET | `/questions/{id}` | Includes `current_version`, job role, subject, creator. |
-| PUT | `/questions/{id}` | Same shape (partial allowed). Any edit creates a new `question_versions` row; editing an approved/rejected question resets status to `draft`. |
-| DELETE | `/questions/{id}` | Allowed for the author / directorate superadmin (history-preserving; use `archive` for admin control). |
-| POST | `/questions/{id}/submit` | `draft` → `pending` (author, or superadmin). |
+| GET | `/questions` | Paginated (flat). Filters: `status`, `job_role_id`, `subject_id`, `difficulty`, `search`, `page`, `per_page`. Admins see only their own; superadmins their directorate's, except other people's drafts (a draft is only ever visible to its author). |
+| POST | `/questions` | Creates in `draft`. Fields: `directorate_id` (must equal the author's), `job_role_id` (inside it), `subject_id` (inside that job role), `question_text` (refused with 422 if the job role already has the same question - see the duplicate rule in CHANGES.md), `question_type` (`mcq`/`true_false`), `options[]` (`{key,text}` — required for mcq), `correct_answer`, `difficulty` (`easy`/`medium`/`hard`), `explanation`. |
+| GET | `/questions/{id}` | Includes `current_version`, job role, subject, creator. 403 for someone else's draft. |
+| PUT | `/questions/{id}` | Same shape. A change creates a new `question_versions` row (an unchanged save does not). Editing an approved/rejected question sends it back to `draft` when the author edits it, or to `pending` when a superadmin edits someone else's. |
+| DELETE | `/questions/{id}` | Allowed for whoever may edit it (history-preserving; use `archive` for admin control). |
+| POST | `/questions/{id}/submit` | `draft` → `pending` (author only). |
 | POST | `/questions/{id}/approve` | **Superadmin, own directorate only.** Locks the version, writes `approvals`. |
 | POST | `/questions/{id}/reject` | Same rule; `{ comment }` **required**. |
 | POST | `/questions/{id}/archive` | Superadmin: pull an approved/rejected question out of the active pool. |

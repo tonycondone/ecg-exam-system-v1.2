@@ -193,6 +193,21 @@ class PasskeyTest extends TestCase
         $this->assertFalse($challenge['totp_available']);
     }
 
+    public function test_an_it_admin_reset_also_removes_the_users_passkeys(): void
+    {
+        $user = $this->makeUser();
+        $this->enrolPasskey($user);
+        $itAdmin = User::factory()->itAdmin()->create();
+
+        $this->actingAs($itAdmin)
+            ->postJson("/api/v1/users/{$user->id}/reset-two-factor")
+            ->assertOk();
+
+        // A passkey on a lost device must stop working; the user enrols again.
+        $this->assertSame(0, $user->passkeys()->count());
+        $this->assertFalse($user->fresh()->hasTwoFactorEnabled());
+    }
+
     public function test_a_passkey_only_account_counts_as_fully_enrolled(): void
     {
         $user = $this->makeUser(['two_factor_secret' => 'JBSWY3DPEHPK3PXP']);

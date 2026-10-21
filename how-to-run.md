@@ -346,7 +346,7 @@ Every `setError` target gets a visible `<FormField error=…>` sink, with a test
 
 Those files were deleted in an earlier commit while 10+ files still linked to
 them. Their content is now covered by the repo root `README.md`, `backend/README.md`,
-`frontend/README.md` and [docs/deployment.md](docs/deployment.md). Search the
+`frontend/README.md` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Search the
 repo root `README.md` "Setup mistakes" table for the full list.
 
 ### No frontend dev server on port 3000
@@ -399,5 +399,5 @@ configuration.
 
 Do not use `php artisan serve` in production. Follow
 [backend/README.md](backend/README.md#production-deployment) and
-[docs/deployment.md](docs/deployment.md) for the full production runbook: backups,
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full production runbook: backups,
 Redis setup, migrations, frontend build, checks and rollback.

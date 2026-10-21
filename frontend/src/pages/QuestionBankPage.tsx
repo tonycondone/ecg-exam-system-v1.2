@@ -55,7 +55,6 @@ export function QuestionBankPage() {
       header: 'Difficulty',
       render: (row) => <Badge tone="blue">{row.difficulty ?? '—'}</Badge>,
     },
-    { key: 'marks', header: 'Marks', render: (row) => row.marks ?? 0 },
   ];
 
   return (

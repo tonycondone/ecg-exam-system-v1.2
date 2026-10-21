@@ -18,10 +18,12 @@ namespace App\Services\QuestionImport;
  * - Lettered lines are options (typed "A." / "(a)", or automatic lettering).
  * - "Answer: B" picks the correct option. It may also name the option's text,
  *   or the correct option may be marked with * instead ("C. A harness *").
- * - No options + "Answer: True/False" is a true/false question; no options +
- *   any other answer is a written (essay) question with that model answer.
- * - Optional per-question lines: "Marks: 2", "Difficulty: hard",
- *   "Explanation: ...". Otherwise the defaults chosen on the page apply.
+ * - No options + "Answer: True/False" is a true/false question. Questions are
+ *   multiple choice or true/false only: no options and any other answer is
+ *   reported as a problem, since written-answer questions aren't used.
+ * - Optional per-question lines: "Difficulty: hard" and "Explanation: ...".
+ *   Otherwise the difficulty chosen on the page applies. Questions have no
+ *   marks; "Marks:" lines from older documents are skipped.
  * - Any other line continues the question (or the last option) above it.
  *   Text before the first question (a title, instructions) is ignored.
  *
@@ -38,7 +40,8 @@ class QuestionDocumentParser
 
     private const ANSWER = '/^(?:correct\s+)?(?:answer|ans)\s*[:.\-–]\s*(.+)$/iu';
 
-    private const MARKS = '/^marks?\s*[:\-–]\s*(\d{1,3})\s*$/iu';
+    /** Older documents may still say "Marks: 2"; recognised only so it's skipped. */
+    private const MARKS = '/^marks?\s*[:\-–]\s*\S.*$/iu';
 
     private const DIFFICULTY = '/^difficulty\s*[:\-–]\s*(easy|medium|hard)\s*$/iu';
 
@@ -46,7 +49,7 @@ class QuestionDocumentParser
 
     /**
      * @param list<array{text: string, list: array{id: string, level: int}|null}> $paragraphs
-     * @param array{marks: int, difficulty: string}                               $defaults
+     * @param array{difficulty: string}                                           $defaults
      *
      * @return list<array<string, mixed>>
      */
@@ -64,7 +67,7 @@ class QuestionDocumentParser
                 continue;
             }
 
-            // Answer / marks / difficulty / explanation lines belong to the current question.
+            // Answer, difficulty and explanation lines belong to the current question.
             if ($current !== null && $this->applyDetail($current, $text)) {
                 $lastOption = null;
 
@@ -127,7 +130,6 @@ class QuestionDocumentParser
             'question_text' => $text,
             'options' => [],
             'answer_line' => null,
-            'marks' => null,
             'difficulty' => null,
             'explanation' => null,
         ];
@@ -144,8 +146,8 @@ class QuestionDocumentParser
     {
         if (preg_match(self::ANSWER, $text, $m)) {
             $question['answer_line'] = trim($m[1]);
-        } elseif (preg_match(self::MARKS, $text, $m)) {
-            $question['marks'] = (int) $m[1];
+        } elseif (preg_match(self::MARKS, $text)) {
+            // Skipped: questions no longer have marks.
         } elseif (preg_match(self::DIFFICULTY, $text, $m)) {
             $question['difficulty'] = strtolower($m[1]);
         } elseif (preg_match(self::EXPLANATION, $text, $m)) {
@@ -184,11 +186,11 @@ class QuestionDocumentParser
         }
 
         $answer = $q['answer_line'];
-        $type = 'essay';
+        // Multiple choice unless it turns out to be true/false.
+        $type = 'mcq';
         $correct = null;
 
         if ($options !== []) {
-            $type = 'mcq';
             $keys = array_column($options, 'key');
 
             if (count($options) < 2) {
@@ -214,7 +216,7 @@ class QuestionDocumentParser
             $type = 'true_false';
             $correct = in_array(strtolower($m[1]), ['true', 't'], true) ? 'true' : 'false';
         } elseif ($answer !== null && $answer !== '') {
-            $correct = $answer; // written answer: kept as the model answer for reviewers
+            $errors[] = 'Written-answer questions aren\'t used. Add options (A., B., ...) with "Answer: B", or answer True or False.';
         } else {
             $errors[] = 'No answer found. Add a line like "Answer: True", or the options and "Answer: B".';
         }
@@ -223,18 +225,12 @@ class QuestionDocumentParser
             $errors[] = 'The question has no text.';
         }
 
-        $marks = $q['marks'] ?? $defaults['marks'];
-        if ($marks < 1) {
-            $errors[] = 'Marks must be at least 1.';
-        }
-
         return [
             'number' => $q['number'],
             'question_text' => trim($q['question_text']),
             'question_type' => $type,
             'options' => $type === 'mcq' ? $options : [],
             'correct_answer' => $correct,
-            'marks' => $marks,
             'difficulty' => $q['difficulty'] ?? $defaults['difficulty'],
             'explanation' => $q['explanation'],
             'errors' => $errors,
