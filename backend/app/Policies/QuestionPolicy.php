@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\QuestionStatus;
 use App\Enums\UserRole;
 use App\Models\Question;
 use App\Models\User;
@@ -13,12 +14,31 @@ use App\Services\AuditLogService;
  *  - IT admin:   nothing. IT admins manage accounts and never see a question.
  *  - Admin:      writes questions for any job role in their one directorate,
  *                and sees, edits and submits only the questions they wrote.
- *  - Superadmin: sees every question in their one directorate, approves or
- *                rejects them, can write questions too, archives/restores,
- *                and draws random sets (GeneratedSetPolicy).
+ *  - Superadmin: sees every question in their one directorate once it has
+ *                been submitted, approves or rejects them, can write
+ *                questions too, archives/restores, and draws random sets
+ *                (GeneratedSetPolicy).
+ *
+ * A draft is private to its author, whoever they are: nobody else sees it
+ * until it is submitted (QuestionController::scopeToUser lists the same).
  */
 class QuestionPolicy
 {
+    /**
+     * Whether the user may see (and so open or edit) the question. Shared by
+     * view/update and anything that must not reveal a hidden question, such
+     * as the duplicate message. Never writes an audit entry.
+     */
+    public static function canSee(User $user, Question $question): bool
+    {
+        return match ($user->role) {
+            UserRole::Admin => self::isAuthor($user, $question),
+            UserRole::Superadmin => self::inDirectorate($user, $question)
+                && ($question->status !== QuestionStatus::Draft || self::isAuthor($user, $question)),
+            default => false,
+        };
+    }
+
     private static function auditFailed(User $user, string $action, Question $question): void
     {
         AuditLogService::logFailedAuthorization($user, $action, $question);
@@ -46,11 +66,7 @@ class QuestionPolicy
 
     public function view(User $user, Question $question): bool
     {
-        $allowed = match ($user->role) {
-            UserRole::Admin => self::isAuthor($user, $question),
-            UserRole::Superadmin => self::inDirectorate($user, $question),
-            default => false,
-        };
+        $allowed = self::canSee($user, $question);
 
         if (! $allowed) {
             self::auditFailed($user, 'view', $question);
@@ -65,15 +81,12 @@ class QuestionPolicy
     }
 
     /**
-     * Authors edit their own questions; a superadmin may edit any in their directorate.
+     * Authors edit their own questions; a superadmin may also edit any
+     * submitted question in their directorate (never someone else's draft).
      */
     public function update(User $user, Question $question): bool
     {
-        return match ($user->role) {
-            UserRole::Admin => self::isAuthor($user, $question),
-            UserRole::Superadmin => self::inDirectorate($user, $question),
-            default => false,
-        };
+        return self::canSee($user, $question);
     }
 
     public function delete(User $user, Question $question): bool

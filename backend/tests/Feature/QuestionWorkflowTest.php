@@ -96,6 +96,25 @@ class QuestionWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_saving_without_changes_keeps_the_current_version(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]);
+        $id = $this->actingAs($admin)->postJson('/api/v1/questions', $this->questionPayload())->json('data.id');
+
+        // The editor sends the form back as loaded (empty explanation as "").
+        $unchanged = [...$this->questionPayload(), 'explanation' => ''];
+        $this->actingAs($admin)->putJson("/api/v1/questions/{$id}", $unchanged)->assertOk();
+        $this->actingAs($admin)->putJson("/api/v1/questions/{$id}", $unchanged)->assertOk();
+
+        $question = Question::find($id);
+        $this->assertSame(1, $question->versions()->count());
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'question.updated', 'entity_id' => $id]);
+
+        // A real change still makes a new version.
+        $this->actingAs($admin)->putJson("/api/v1/questions/{$id}", [...$unchanged, 'difficulty' => 'hard'])->assertOk();
+        $this->assertSame(2, $question->versions()->count());
+    }
+
     public function test_superadmin_can_reject_a_pending_question_with_comment(): void
     {
         $admin = User::factory()->create([

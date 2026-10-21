@@ -60,7 +60,14 @@ Three roles. Candidates were turned into deactivated admins.
 |---|---|---|---|
 | Accounts, directorates, job roles, subjects | ✓ | | |
 | Write questions (any job role in their directorate) | | ✓ | ✓ |
-| See questions | never | only their own | all in their directorate |
+| See questions | never | only their own | all submitted ones in their directorate, plus their own drafts |
+
+A **draft is private to whoever wrote it**, superadmins included: nobody else
+sees it, counts it on the dashboard or edits it until it is submitted. When a
+superadmin edits someone else's approved or rejected question it goes straight
+back to Pending for approval; an author editing their own goes back to Draft.
+Saving a question without changing anything no longer adds a version, and the
+editor says "Changes saved." after a save.
 | Approve or reject, archive or restore | | | ✓ |
 | Question bank, question sets | | | ✓ |
 
@@ -83,6 +90,13 @@ Three roles. Candidates were turned into deactivated admins.
   questions go straight to Pending review, ones it couldn't read are listed with
   the reason. Word's automatic numbering works. A sample document can be
   downloaded from the page.
+- **No duplicate questions**: a job role can't hold the same question twice
+  (letter case, spacing and the closing full stop or question mark are
+  ignored). Writing, editing, bulk upload (questions already in the bank, or
+  repeated in the same document) and restoring an archived question are all
+  checked. Draft, pending and approved questions count; rejected and archived
+  ones don't, so a rejected question can be rewritten. Admins are only told
+  "already in the bank", never which colleague's question it matches.
 
 ## 6. Question sets (superadmins)
 
@@ -165,10 +179,11 @@ only affect building, never the live app); see Known follow-ups.
 | `000031` | Removes marks from questions (values are not kept) |
 | `000032` | **Deletes essay questions**, fixing question sets that used them. Not reversible: back up first |
 | `000033` | Passkeys table (`webauthn_credentials`) |
+| `000034` | Question text fingerprint for the duplicate check (filled in for existing questions) |
 
 ## 12. Checks
 
-- Backend: 162 tests. Frontend: 54 tests, lint and type checks clean.
+- Backend: 186 tests. Frontend: 62 tests, lint and type checks clean.
 - `backend/examples/` has small demo scripts (index speed demo, test question
   generator, sample set export); `test-files/` has sample Word documents.
 

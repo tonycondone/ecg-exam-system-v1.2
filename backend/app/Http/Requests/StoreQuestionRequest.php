@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\QuestionType;
+use App\Services\QuestionService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -38,7 +39,12 @@ class StoreQuestionRequest extends FormRequest
                 'required',
                 Rule::exists('subjects', 'id')->where('job_role_id', $this->input('job_role_id')),
             ],
-            'question_text' => ['required', 'string'],
+            'question_text' => ['required', 'string', function ($attribute, $value, $fail) {
+                $duplicate = app(QuestionService::class)->duplicateOf((int) $this->input('job_role_id'), (string) $value);
+                if ($duplicate) {
+                    $fail(QuestionService::duplicateMessage($duplicate, $this->user()));
+                }
+            }],
             'question_type' => ['required', Rule::in(QuestionType::creatable())],
             'options' => ['nullable', 'array', 'required_if:question_type,mcq'],
             'options.*.key' => ['required_with:options', 'string'],

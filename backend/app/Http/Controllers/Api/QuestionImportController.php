@@ -6,10 +6,12 @@ use App\Enums\QuestionType;
 use App\Http\Controllers\Controller;
 use App\Models\JobRole;
 use App\Models\Question;
+use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\QuestionImport\Docx;
 use App\Services\QuestionImport\QuestionDocumentParser;
 use App\Services\QuestionService;
+use App\Support\QuestionText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -70,6 +72,8 @@ class QuestionImportController extends Controller
             ]);
         }
 
+        $items = $this->markDuplicates($items, (int) $data['job_role_id'], $request->user());
+
         $ready = count(array_filter($items, fn ($q) => $q['errors'] === []));
 
         return $this->success([
@@ -86,7 +90,20 @@ class QuestionImportController extends Controller
             ...$this->placementRules($request),
             'file_name' => ['nullable', 'string', 'max:255'],
             'questions' => ['required', 'array', 'min:1', 'max:' . QuestionDocumentParser::MAX_QUESTIONS],
-            'questions.*.question_text' => ['required', 'string'],
+            // Checked again on save: the bank may have changed since the preview.
+            'questions.*.question_text' => ['required', 'string', function ($attribute, $value, $fail) use ($request) {
+                $index = (int) explode('.', $attribute)[1];
+                $key = QuestionText::key((string) $value);
+                foreach (array_slice((array) $request->input('questions'), 0, $index) as $i => $earlier) {
+                    if (QuestionText::key((string) ($earlier['question_text'] ?? '')) === $key) {
+                        return $fail('Question ' . ($index + 1) . ' is the same as question ' . ($i + 1) . '.');
+                    }
+                }
+                $duplicate = $this->questions->duplicateOf((int) $request->input('job_role_id'), (string) $value);
+                if ($duplicate) {
+                    $fail('Question ' . ($index + 1) . ': ' . lcfirst(QuestionService::duplicateMessage($duplicate, $request->user())));
+                }
+            }],
             'questions.*.question_type' => ['required', Rule::in(QuestionType::creatable())],
             // Options only matter for multiple choice; true/false questions have none.
             'questions.*.options' => ['exclude_unless:questions.*.question_type,mcq', 'required', 'array', 'min:2'],
@@ -186,6 +203,39 @@ class QuestionImportController extends Controller
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'Content-Disposition' => 'attachment; filename="question-upload-sample.docx"',
         ]);
+    }
+
+    /**
+     * Add a problem to every question already in the bank for this job role,
+     * or repeated earlier in the same document, so it isn't uploaded twice.
+     *
+     * @param list<array<string, mixed>> $items
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function markDuplicates(array $items, int $jobRoleId, User $user): array
+    {
+        $seen = [];
+        foreach ($items as $i => $item) {
+            if (trim($item['question_text']) === '') {
+                continue;
+            }
+
+            $key = QuestionText::key($item['question_text']);
+            if (isset($seen[$key])) {
+                $items[$i]['errors'][] = "This is the same as question {$seen[$key]} in this document.";
+
+                continue;
+            }
+            $seen[$key] = $item['number'];
+
+            $duplicate = $this->questions->duplicateOf($jobRoleId, $item['question_text']);
+            if ($duplicate) {
+                $items[$i]['errors'][] = QuestionService::duplicateMessage($duplicate, $user);
+            }
+        }
+
+        return $items;
     }
 
     /**

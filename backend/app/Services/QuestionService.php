@@ -8,11 +8,16 @@ use App\Models\Approval;
 use App\Models\Question;
 use App\Models\QuestionVersion;
 use App\Models\User;
+use App\Policies\QuestionPolicy;
+use App\Support\QuestionText;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class QuestionService
 {
+    /** Statuses that count for the duplicate check. */
+    private const LIVE_STATUSES = [QuestionStatus::Draft, QuestionStatus::Pending, QuestionStatus::Approved];
+
     /**
      * Create a new question in `draft` status along with its first
      * (version_number = 1) content version.
@@ -46,6 +51,12 @@ class QuestionService
      */
     public function update(Question $question, array $data, User $editor): Question
     {
+        // Saving without changing anything keeps the current version: no
+        // identical copy in the history, no audit entry, status unchanged.
+        if ($this->sameAsCurrentVersion($question, $data)) {
+            return $question->fresh(['currentVersion']);
+        }
+
         return DB::transaction(function () use ($question, $data, $editor) {
             $old = $question->toArray();
 
@@ -54,10 +65,17 @@ class QuestionService
 
             $updates = ['current_version_id' => $version->id];
 
-            // Editing a previously rejected/approved question sends it back
-            // to draft so it must go through submission/approval again.
+            // Editing a previously rejected/approved question means it must be
+            // approved again. The author gets it back as their draft to
+            // resubmit; anyone else's edit (a superadmin's) goes straight to
+            // Pending - as a draft it would vanish into the author's private
+            // drafts, out of the editor's sight.
             if (in_array($question->status, [QuestionStatus::Rejected, QuestionStatus::Approved], true)) {
-                $updates['status'] = QuestionStatus::Draft;
+                $byAuthor = (int) $question->created_by === (int) $editor->id;
+                $updates['status'] = $byAuthor ? QuestionStatus::Draft : QuestionStatus::Pending;
+                if (! $byAuthor) {
+                    $updates['submitted_at'] = now();
+                }
             }
 
             $question->update($updates);
@@ -198,11 +216,70 @@ class QuestionService
             ? QuestionStatus::Approved
             : QuestionStatus::Rejected;
 
+        // An approved question coming back must not duplicate one written
+        // while it was archived.
+        if ($restoredStatus === QuestionStatus::Approved
+            && $this->duplicateOf($question->job_role_id, (string) $question->currentVersion?->question_text, $question->id)) {
+            throw new RuntimeException('This question can\'t be restored: the same question is already in the bank for this job role.');
+        }
+
         $question->update(['status' => $restoredStatus]);
 
         AuditLogService::log($restorer, 'question.restored', $question, $old, $question->fresh()->toArray());
 
         return $question->fresh(['currentVersion']);
+    }
+
+    /**
+     * The live question (draft, pending or approved) in this job role with
+     * the same text, if any. Rejected and archived questions don't count, so
+     * a rejected question can be rewritten and sent again.
+     */
+    public function duplicateOf(int $jobRoleId, string $text, ?int $exceptQuestionId = null): ?Question
+    {
+        return Question::query()
+            ->where('job_role_id', $jobRoleId)
+            ->where('text_key', QuestionText::key($text)) // kept current by Question::booted()
+            ->whereIn('status', self::LIVE_STATUSES)
+            ->when($exceptQuestionId, fn ($query) => $query->whereKeyNot($exceptQuestionId))
+            ->orderBy('id')
+            ->first();
+    }
+
+    /**
+     * "This question is already in the bank (question 14, approved)." The
+     * number and status are only shown to someone allowed to open it, so
+     * admins never learn about another admin's questions.
+     */
+    public static function duplicateMessage(Question $duplicate, User $viewer): string
+    {
+        // QuestionPolicy::canSee, not can('view'): this is a message, not an
+        // attempt to open the question, so a "no" is not audited.
+        if (QuestionPolicy::canSee($viewer, $duplicate)) {
+            return "This question is already in the bank (question {$duplicate->id}, {$duplicate->status->value}).";
+        }
+
+        return 'This question is already in the bank for this job role.';
+    }
+
+    private function sameAsCurrentVersion(Question $question, array $data): bool
+    {
+        $current = $question->currentVersion;
+        if (! $current) {
+            return false;
+        }
+
+        $type = $data['question_type'] ?? null;
+        $options = fn ($options) => $type === 'mcq'
+            ? array_map(fn ($o) => [(string) ($o['key'] ?? ''), (string) ($o['text'] ?? '')], array_values($options ?? []))
+            : [];
+
+        return $current->question_text === ($data['question_text'] ?? null)
+            && $current->question_type->value === $type
+            && $options($current->options) === $options($data['options'] ?? null)
+            && (string) $current->correct_answer === (string) ($data['correct_answer'] ?? '')
+            && $current->difficulty->value === ($data['difficulty'] ?? 'medium')
+            && (string) $current->explanation === (string) ($data['explanation'] ?? '');
     }
 
     private function createVersion(Question $question, array $data, User $author, int $versionNumber): QuestionVersion
