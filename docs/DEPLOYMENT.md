@@ -18,7 +18,7 @@ tree, adds database indexes, and moves login sessions to Redis.
 
 | Component | Version | Notes |
 |---|---|---|
-| PHP | 8.2+ | Extensions: `pdo_mysql`, `redis` (phpredis), `mbstring`, `openssl`, `fileinfo`, `tokenizer`, `xml`, `ctype`, `bcmath` |
+| PHP | **8.5.12+** recommended; at least 8.2.35, 8.3.36 or 8.4.27 | Older releases are open to the PHP2Shell remote-code-execution flaws (CVE-2026-109618/109619, fixed 21 Oct 2026); the app refuses to start on PHP below 8.2.35. Extensions: `pdo_mysql`, `redis` (phpredis), `mbstring`, `openssl`, `fileinfo`, `tokenizer`, `xml`, `ctype`, `bcmath` |
 | MySQL | 8.0+ | |
 | Redis | 7+ | Holds sessions (db 0) and the cache (db 1) |
 | Node.js | 20+ | Only to build the frontend; not needed at runtime |
@@ -127,7 +127,7 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-sudo systemctl reload php8.2-fpm   # your PHP-FPM service name may differ
+sudo systemctl reload php8.5-fpm   # your PHP-FPM service name may differ
 php artisan up
 ```
 

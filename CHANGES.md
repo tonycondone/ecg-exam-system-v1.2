@@ -164,6 +164,17 @@ editor says "Changes saved." after a save.
 No app code changed. The other 7 findings are in Tailwind 3's build tools (they
 only affect building, never the live app); see Known follow-ups.
 
+**PHP itself (PHP2Shell, 23 Oct 2026).** PHP's 21 October security release fixed
+two critical remote-code-execution flaws in every PHP version serving web
+requests (CVE-2026-109618 and CVE-2026-109619), already being exploited.
+- The app now requires a patched PHP: `composer.json` allows only 8.2.35+, 8.3.36+,
+  8.4.27+ or 8.5.12+, and the app refuses to start below 8.2.35.
+- Development moves to PHP 8.5.12; GitHub checks run the backend on both 8.2 and
+  8.5. The checks could not run before (the workflows ci.yml calls were not
+  callable); that is fixed, and the code-style check now passes.
+- docs/DEPLOYMENT.md, README, how-to-run.md and requirements.txt state the
+  minimum PHP version.
+
 ## 11. Database migrations in this round
 
 | Migration | Change |

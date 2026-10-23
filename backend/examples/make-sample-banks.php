@@ -5,7 +5,7 @@
 //   ecg-questions-with-mistakes.docx     6 questions, 5 with deliberate problems
 // Run from the backend folder:  php examples/make-sample-banks.php
 
-require __DIR__.'/../vendor/autoload.php';
+require __DIR__ . '/../vendor/autoload.php';
 
 use App\Services\QuestionImport\Docx;
 use App\Services\QuestionImport\QuestionDocumentParser;
@@ -49,12 +49,12 @@ $bank = [
 
 $p = ['ECG Lineman - 30 test questions (15 easy, 10 medium, 5 hard)', ''];
 foreach ($bank as $i => [$question, $options, $answer, $difficulty]) {
-    $p[] = ($i + 1).'. '.$question;
+    $p[] = ($i + 1) . '. ' . $question;
     foreach ($options as $k => $option) {
-        $p[] = chr(ord('A') + $k).'. '.$option;
+        $p[] = chr(ord('A') + $k) . '. ' . $option;
     }
-    $p[] = 'Answer: '.$answer;
-    $p[] = 'Difficulty: '.$difficulty;
+    $p[] = 'Answer: ' . $answer;
+    $p[] = 'Difficulty: ' . $difficulty;
     $p[] = '';
 }
 
@@ -93,16 +93,16 @@ $files = [
 
 $parser = new QuestionDocumentParser;
 foreach ($files as $name => $paragraphs) {
-    $out = __DIR__.'/../../test-files/'.$name;
+    $out = __DIR__ . '/../../test-files/' . $name;
     file_put_contents($out, Docx::build($paragraphs));
 
     $questions = $parser->parse(Docx::paragraphs($out), ['difficulty' => 'medium']);
     $byDifficulty = array_count_values(array_column($questions, 'difficulty'));
     $problems = array_filter($questions, fn ($q) => $q['errors'] !== []);
-    echo "{$name}: ".count($questions).' questions ('
-        .implode(', ', array_map(fn ($k, $v) => "{$v} {$k}", array_keys($byDifficulty), $byDifficulty))
-        .'), '.count($problems)." need fixing\n";
+    echo "{$name}: " . count($questions) . ' questions ('
+        . implode(', ', array_map(fn ($k, $v) => "{$v} {$k}", array_keys($byDifficulty), $byDifficulty))
+        . '), ' . count($problems) . " need fixing\n";
     foreach ($problems as $q) {
-        echo "   {$q['number']}) ".$q['errors'][0]."\n";
+        echo "   {$q['number']}) " . $q['errors'][0] . "\n";
     }
 }

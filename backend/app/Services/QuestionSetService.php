@@ -53,7 +53,7 @@ class QuestionSetService
     }
 
     /**
-     * @param  array{easy?: int, medium?: int, hard?: int}  $counts
+     * @param array{easy?: int, medium?: int, hard?: int} $counts
      */
     public function generate(JobRole $jobRole, array $counts, User $generator, ?int $subjectId = null): GeneratedSet
     {
@@ -102,7 +102,9 @@ class QuestionSetService
         });
     }
 
-    /** Approved questions of one difficulty, by the difficulty of their current version. */
+    /**
+     * Approved questions of one difficulty, by the difficulty of their current version.
+     */
     private function pool(JobRole $jobRole, ?int $subjectId, string $difficulty): Builder
     {
         return Question::where('status', QuestionStatus::Approved)
@@ -111,7 +113,9 @@ class QuestionSetService
             ->whereHas('currentVersion', fn ($v) => $v->where('difficulty', $difficulty));
     }
 
-    /** Refuse, naming every difficulty that's short, before anything is drawn. */
+    /**
+     * Refuse, naming every difficulty that's short, before anything is drawn.
+     */
     private function ensureEnough(JobRole $jobRole, array $wanted, ?int $subjectId): void
     {
         $available = $this->available($jobRole, $subjectId);
@@ -125,8 +129,8 @@ class QuestionSetService
 
         if ($short !== []) {
             throw new RuntimeException(
-                "Not enough approved questions for {$jobRole->name}".($subjectId ? ' in this subject' : '')
-                .': you asked for '.implode(', ', $short).'.',
+                "Not enough approved questions for {$jobRole->name}" . ($subjectId ? ' in this subject' : '')
+                . ': you asked for ' . implode(', ', $short) . '.',
             );
         }
     }

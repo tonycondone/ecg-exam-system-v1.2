@@ -7,7 +7,7 @@ from a trusted, approved question bank.
 This repository is a monorepo with two independently deployable applications:
 
 ```
-backend/   Laravel 12 (PHP 8.2+) REST API — auth, RBAC, business logic
+backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API — auth, RBAC, business logic
 frontend/  React 18 + TypeScript SPA — admin console + author/reviewer workspace
 ```
 
@@ -99,7 +99,8 @@ CHANGES.md         Summary of changes since the original exam system
 Exact pinned versions and the verification results behind them are in
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and `requirements.txt` at the repo root.
 
-- **PHP** 8.2+ with `mbstring`, `bcmath`, `openssl`, `pdo_mysql`, `pdo_sqlite`,
+- **PHP** 8.5.12 or newer (at least 8.2.35 / 8.3.36 / 8.4.27: older releases are
+  open to the PHP2Shell flaws, CVE-2026-109618/109619) with `mbstring`, `bcmath`, `openssl`, `pdo_mysql`, `pdo_sqlite`,
   `sqlite3`, `curl`, `dom`, `fileinfo`, `xml`, `tokenizer`, `zip`. The `redis`
   extension is optional — only needed when `CACHE_STORE=redis`.
 - **Composer** 2.x.

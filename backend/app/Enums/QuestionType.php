@@ -15,7 +15,9 @@ enum QuestionType: string
      */
     case Essay = 'essay';
 
-    /** The types a question can be written as. */
+    /**
+     * The types a question can be written as.
+     */
     public static function creatable(): array
     {
         return [self::Mcq->value, self::TrueFalse->value];
