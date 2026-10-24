@@ -257,59 +257,6 @@ its own path.
 Everything below was actually hit during this project. Full symptom/cause/fix
 write-ups with the verification commands are in `backend/README.md`.
 
-| # | Mistake | Fix |
-| --- | --- | --- |
-| 1 | `composer install` died on `ext-fileinfo` (`ext-zip` disabled too) | Enable both in `php.ini`, or set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` |
-| 2 | Composer ran with TLS disabled + `curl error 60` (self-signed cert on the network) | Re-enable TLS/`secure-http` globally and trust the corporate CA |
-| 3 | `composer` and `mysql` not on `PATH` | Add their `bin` directories to `PATH` |
-| 4 | Pint failed on `QuestionPolicy` (unused import) | `./vendor/bin/pint` → PASS |
-| 5 | **2 tests failed:** `Class "App\Policies\AuditLogService" not found` | Missing `use` statement in `QuestionPolicy` |
-| 6 | Every backend request 500: *No application encryption key has been specified* | `php artisan key:generate` |
-| 7 | `.env` was the raw template (placeholder DB, production mode, Redis without phpredis) | Local `.env` values (SQLite + `CACHE_STORE=file`) — see Prerequisites |
-| 8 | Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local` | Rename it away — Laravel loads `.env.{APP_ENV}` |
-| 9 | npm 11 blocked the `esbuild` postinstall script | Warning only — `npm install-scripts approve esbuild` if a build ever fails |
-| 10 | README claimed Laravel 11 and a required `redis` PHP extension | Corrected; see `backend/README.md` |
-| 11 | Folder was not a Git repository | Fixed — repo is on branch `v.2` |
-| 12 | UI5 controls unstyled / locale data fetched from CDN | `ThemeProvider` + `Assets.js` + `styles.css` wired in `main.tsx` |
-| 13 | Migration used MySQL-only `NOW()`/`CONCAT()` → failed on SQLite tests | Driver-aware backfills branching on `getDriverName()` |
-| 14 | Backend 422 field error `setError`'d but rendered nowhere | Every `setError` target gets a visible `<FormField error=…>` sink + test |
-| 15 | **Fresh clone 500s everywhere:** *Please provide a valid cache path* | Storage skeleton was untracked — gitignore placeholders committed with `git add -f` |
-| 16 | `php artisan test` exit 2: `tests/Unit` not found | Stale Unit suite removed from `phpunit.xml` |
-| 17 | All 156 tests reported as "warnings" (exit 0!) with a missing `.env` | Create `.env` like CI does; the warnings were masking real failures |
-| 18 | `.env.example`'s `SANCTUM_STATEFUL_DOMAINS` broke 5 session tests (and CI) | Pinned localhost domains in `phpunit.xml` |
-| 19 | Pint failed on 145 files (CRLF line endings + docblock rules) | `./vendor/bin/pint` → PASS (145 files) |
-
-After the 2026-10-16 audit the local checks were all green: `composer install`,
-Pint, **156 backend tests**, `composer audit`, ESLint + `tsc -b --force` +
-**51 frontend tests** + production build, then a live run: CSRF cookie → login
-→ TOTP 2FA → `/me` → password-change gate → CORS preflight. The same flow was
-driven through the real UI in a headless browser (login → 2FA → IT-admin
-dashboard) with zero unexpected console errors.
-
-## Branch and current state
-
-- Branch: `v.2`
-- Backend: Laravel 12.69.3 on PHP 8.5.11, SQLite at
-  `backend/database/database.sqlite`, seeded for local dev.
-- Frontend: React 18.3.1 / TypeScript 5.9.3 / Vite 5.4.21 / Vitest 2.1.9.
-
-The backend was verified live on the machine this document was written from:
-
-- `php artisan serve` on `http://127.0.0.1:8000` answered `GET /up` with
-  `200` in roughly 30–60 ms per request after warm-up.
-- `.env` is present and local-shaped (SQLite, `CACHE_STORE=file`).
-- `backend/database/database.sqlite` exists and is seeded.
-- Composer vendor is installed (`backend/vendor/autoload.php` present).
-- No frontend dev server was running on port 3000 at the time of writing — start
-  one with `npm run dev` if you need the SPA locally.
-
-## Gitignore notes
-
-Root, `backend/.gitignore` and `frontend/.gitignore` cover `vendor/`,
-`node_modules/`, `dist/`, `.env` (+`.local`), SQLite databases, coverage output,
-`*.bak-codebuff` backups and `composer.phar`. Storage runtime directories are
-ignored by content, but their `.gitignore` placeholders are tracked so a fresh
-clone still has the skeleton.
 
 When committing, confirm with:
 
