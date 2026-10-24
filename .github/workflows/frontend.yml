@@ -11,6 +11,8 @@ on:
     paths:
       - 'frontend/**'
       - '.github/workflows/frontend.yml'
+  # Run as part of ci.yml (Full CI).
+  workflow_call:
 
 jobs:
   frontend:

@@ -26,7 +26,7 @@ class QuestionController extends Controller
      * What a user may list (QuestionPolicy::canSee): an admin only the
      * questions they wrote; a superadmin every question in their directorate
      * except other people's drafts. (IT admins never get here -
-     * QuestionPolicy::viewAny refuses them.)
+     * QuestionPolicy::viewAny refuses them.).
      */
     private function scopeToUser(Builder $query, User $user): void
     {

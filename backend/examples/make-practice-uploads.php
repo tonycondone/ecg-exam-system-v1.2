@@ -203,13 +203,13 @@ foreach ($files as $name => $paragraphs) {
 // typed "1." and "A.".
 $numbered = ['Practice upload 3 - Word automatic numbering', ''];
 foreach ([
-        ['Which document shows a customer how much they owe?', ['A bill or statement', 'A meter seal', 'A token'], 'Answer: A', 'Difficulty: easy'],
-        ['A customer may choose who else can ask about their account.', [], 'Answer: True', 'Difficulty: easy'],
-        ['What does a negative balance on a postpaid account usually mean?', ['The customer owes money', 'The customer is in credit', 'The meter is broken'], 'Answer: A', 'Difficulty: medium'],
-        ['What should be checked first when a prepaid customer says they have no power?', ['Whether the meter has credit and shows an error', 'Their bank balance', 'Their phone number'], 'Answer: A', 'Difficulty: medium'],
-        ['A complaint can be closed before the customer is told the outcome.', [], 'Answer: False', 'Difficulty: medium'],
-        ['Collecting GHS 450,000 of GHS 500,000 billed is what collection efficiency?', ['45%', '90%', '95%', '111%'], 'Answer: B', 'Difficulty: hard'],
-    ] as [$question, $options, $answer, $difficulty]) {
+    ['Which document shows a customer how much they owe?', ['A bill or statement', 'A meter seal', 'A token'], 'Answer: A', 'Difficulty: easy'],
+    ['A customer may choose who else can ask about their account.', [], 'Answer: True', 'Difficulty: easy'],
+    ['What does a negative balance on a postpaid account usually mean?', ['The customer owes money', 'The customer is in credit', 'The meter is broken'], 'Answer: A', 'Difficulty: medium'],
+    ['What should be checked first when a prepaid customer says they have no power?', ['Whether the meter has credit and shows an error', 'Their bank balance', 'Their phone number'], 'Answer: A', 'Difficulty: medium'],
+    ['A complaint can be closed before the customer is told the outcome.', [], 'Answer: False', 'Difficulty: medium'],
+    ['Collecting GHS 450,000 of GHS 500,000 billed is what collection efficiency?', ['45%', '90%', '95%', '111%'], 'Answer: B', 'Difficulty: hard'],
+] as [$question, $options, $answer, $difficulty]) {
     $numbered[] = ['text' => $question, 'list' => ['id' => '1', 'level' => 0]];
     foreach ($options as $option) {
         $numbered[] = ['text' => $option, 'list' => ['id' => '1', 'level' => 1]];

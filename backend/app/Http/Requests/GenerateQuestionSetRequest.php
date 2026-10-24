@@ -40,7 +40,9 @@ class GenerateQuestionSetRequest extends FormRequest
         ];
     }
 
-    /** The whole set must have at least one question, and not too many. */
+    /**
+     * The whole set must have at least one question, and not too many.
+     */
     public function after(): array
     {
         return [
@@ -49,13 +51,15 @@ class GenerateQuestionSetRequest extends FormRequest
                 if ($total < 1) {
                     $validator->errors()->add('counts', 'Ask for at least one question.');
                 } elseif ($total > QuestionSetService::MAX_QUESTIONS) {
-                    $validator->errors()->add('counts', 'A set can have at most '.QuestionSetService::MAX_QUESTIONS.' questions.');
+                    $validator->errors()->add('counts', 'A set can have at most ' . QuestionSetService::MAX_QUESTIONS . ' questions.');
                 }
             },
         ];
     }
 
-    /** @return array{easy: int, medium: int, hard: int} */
+    /**
+     * @return array{easy: int, medium: int, hard: int}
+     */
     public function counts(): array
     {
         $counts = (array) $this->validated('counts');

@@ -10,7 +10,7 @@ numbers where the servers could be stood up.
 Two applications, one repository:
 
 ```
-backend/   Laravel 12 (PHP 8.2+) REST API — auth, RBAC, business logic
+backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API — auth, RBAC, business logic
 frontend/  React 18 + TypeScript SPA — admin console + author/reviewer workspace
 ```
 
@@ -21,7 +21,8 @@ the backend. For background on what the system does, start with the repo root
 
 ## Prerequisites
 
-- **PHP** 8.2+ with `mbstring`, `bcmath`, `openssl`, `pdo_mysql`, `pdo_sqlite`,
+- **PHP** 8.5.12 or newer (at least 8.2.35 / 8.3.36 / 8.4.27: older releases are
+  open to the PHP2Shell flaws, CVE-2026-109618/109619) with `mbstring`, `bcmath`, `openssl`, `pdo_mysql`, `pdo_sqlite`,
   `sqlite3`, `curl`, `dom`, `fileinfo`, `xml`, `tokenizer`, `zip`. The `redis`
   extension is optional — only needed when `CACHE_STORE=redis`.
 - **Composer** 2.x.

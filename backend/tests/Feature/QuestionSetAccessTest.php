@@ -42,7 +42,9 @@ class QuestionSetAccessTest extends TestCase
         ]);
     }
 
-    /** Approved questions of one difficulty (medium unless said otherwise). */
+    /**
+     * Approved questions of one difficulty (medium unless said otherwise).
+     */
     private function approvedQuestions(int $count, array $attributes = [], string $difficulty = 'medium'): void
     {
         $questions = Question::factory()->approved()->count($count)->create(array_merge([
