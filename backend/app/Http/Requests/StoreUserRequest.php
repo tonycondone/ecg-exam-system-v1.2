@@ -44,6 +44,7 @@ class StoreUserRequest extends FormRequest
             'staff_id' => ['nullable', 'string', 'max:50', 'unique:users,staff_id'],
             'password' => ['required', 'string', Password::defaults()],
             'role' => ['required', 'string', Rule::in($allowedRoles)],
+
             'directorate_id' => ['required_unless:role,superadmin,admin,it-admin', 'nullable', 'exists:directorates,id'],
             'status' => ['sometimes', 'in:active,inactive'],
         ];
