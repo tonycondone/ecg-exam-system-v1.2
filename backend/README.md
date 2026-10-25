@@ -66,10 +66,14 @@ composer audit
 - Non-stateful API clients can receive Sanctum bearer tokens. Tokens expire after
   eight hours by default; configure `SANCTUM_TOKEN_EXPIRATION` to change the
   lifetime.
-- IT admins manage accounts and organisation data; admins author their own
-  questions; superadmins review questions within their directorate.
-- Login attempts are rate-limited and repeated failures lock the account until an
-  IT admin unlocks it.
+- **Superadmin (IT)** manages accounts and organisation data; it is the
+  top of the role hierarchy and never sees question content.
+- **Examiner** authors questions for their one directorate and submits
+  them for review.
+- **Exam Moderator** reviews and writes questions for their one directorate,
+  and draws random question sets from the approved bank.
+- Login attempts are rate-limited and repeated failures lock the account until a
+  **Superadmin (IT)** unlocks it.
 - Temporary passwords force a change before anything else is reachable.
   Password and authenticator resets bump `users.session_version`, which signs
   every other session out on its next request.
