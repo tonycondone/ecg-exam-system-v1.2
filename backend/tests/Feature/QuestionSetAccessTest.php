@@ -37,7 +37,7 @@ class QuestionSetAccessTest extends TestCase
         $this->jobRole = JobRole::factory()->create(['directorate_id' => $this->directorate->id]);
         $this->safety = Subject::factory()->create(['job_role_id' => $this->jobRole->id]);
         $this->superadmin = User::factory()->create([
-            'role' => UserRole::Superadmin,
+            'role' => UserRole::Moderator,
             'directorate_id' => $this->directorate->id,
         ]);
     }
@@ -162,7 +162,7 @@ class QuestionSetAccessTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data', ['easy' => 4, 'medium' => 0, 'hard' => 2]);
 
-        $admin = User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]);
+        $admin = User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->directorate->id]);
         $this->actingAs($admin)
             ->getJson("/api/v1/question-sets/available?job_role_id={$this->jobRole->id}")
             ->assertStatus(403);
@@ -172,7 +172,7 @@ class QuestionSetAccessTest extends TestCase
     {
         $this->approvedQuestions(3);
 
-        foreach ([User::factory()->itAdmin()->create(), User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id])] as $user) {
+        foreach ([User::factory()->superadmin()->create(), User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->directorate->id])] as $user) {
             $this->draw($user)->assertStatus(403);
             $this->actingAs($user)->getJson('/api/v1/question-sets')->assertStatus(403);
         }
@@ -180,7 +180,7 @@ class QuestionSetAccessTest extends TestCase
 
     public function test_superadmins_draw_only_from_their_own_directorate(): void
     {
-        $other = User::factory()->create(['role' => UserRole::Superadmin]); // another directorate
+        $other = User::factory()->create(['role' => UserRole::Moderator]); // another directorate
         $this->approvedQuestions(3);
 
         $this->draw($other)->assertStatus(422)->assertJsonValidationErrors([
@@ -196,7 +196,7 @@ class QuestionSetAccessTest extends TestCase
         $this->actingAs($this->superadmin)->getJson("/api/v1/question-sets/{$setId}")->assertOk();
         $this->actingAs($this->superadmin)->getJson('/api/v1/question-sets')->assertOk()->assertJsonPath('data.0.id', $setId);
 
-        $outsider = User::factory()->create(['role' => UserRole::Superadmin]);
+        $outsider = User::factory()->create(['role' => UserRole::Moderator]);
         $this->actingAs($outsider)->getJson("/api/v1/question-sets/{$setId}")->assertStatus(403);
         $this->actingAs($outsider)->getJson('/api/v1/question-sets')->assertOk()->assertJsonCount(0, 'data');
     }
@@ -240,9 +240,9 @@ class QuestionSetAccessTest extends TestCase
         $this->approvedQuestions(1);
         $setId = $this->draw($this->superadmin, ['counts' => ['medium' => 1]])->json('data.id');
 
-        $this->actingAs(User::factory()->create(['role' => UserRole::Superadmin]))
+        $this->actingAs(User::factory()->create(['role' => UserRole::Moderator]))
             ->getJson("/api/v1/question-sets/{$setId}/export")->assertStatus(403);
-        $this->actingAs(User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]))
+        $this->actingAs(User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->directorate->id]))
             ->getJson("/api/v1/question-sets/{$setId}/export")->assertStatus(403);
     }
 

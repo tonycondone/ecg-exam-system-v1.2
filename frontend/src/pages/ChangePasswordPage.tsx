@@ -77,7 +77,7 @@ export function ChangePasswordPage() {
       title="Choose your password"
       lead={
         user
-          ? `Hello ${user.name}. Your IT admin gave you a temporary password. Replace it with one only you know.`
+          ? `Hello ${user.name}. Your Superadmin (IT) gave you a temporary password. Replace it with one only you know.`
           : 'Replace your temporary password with one only you know.'
       }
       onSubmit={handleSubmit(onSubmit)}

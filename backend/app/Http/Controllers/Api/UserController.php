@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class UserController extends Controller
@@ -93,10 +94,10 @@ class UserController extends Controller
         // UserPolicy::update() deliberately allows every authenticated user
         // to edit their *own* record (name/email/password). Role, directorate,
         // status and staff ID are privileged fields - without the gate below, an
-        // admin could PATCH /users/{self} with {"role":"it-admin"} and
+        // examiner could PATCH /users/{self} with {"role":"superadmin"} and
         // escalate to a privileged account, so they are prohibited unless the
-        // actor is an it-admin (README RBAC: only IT admins manage accounts).
-        $mayEditPrivilegedFields = $request->user()->role === UserRole::ItAdmin;
+        // actor is a Superadmin (IT) (README RBAC: only they manage accounts).
+        $mayEditPrivilegedFields = $request->user()->role === UserRole::Superadmin;
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
@@ -106,8 +107,10 @@ class UserController extends Controller
             // and users replace that via POST /me/password. Previously a
             // user could set a new password here without the current one.
             'password' => ['prohibited'],
-            'role' => $mayEditPrivilegedFields
-                ? ['sometimes', 'in:it-admin,admin,superadmin']
+            // Examiner <-> exam moderator only: nobody is made (or unmade) a
+            // Superadmin (IT) from the console.
+            'role' => $mayEditPrivilegedFields && $user->role !== UserRole::Superadmin
+                ? ['sometimes', Rule::in(UserRole::assignableInConsole())]
                 : ['prohibited'],
             'directorate_id' => $mayEditPrivilegedFields
                 ? ['sometimes', 'nullable', 'exists:directorates,id']
@@ -120,11 +123,11 @@ class UserController extends Controller
                 : ['prohibited'],
         ]);
 
-        // Admins and superadmins work in exactly one directorate; IT admins
-        // in none. Check the combination the user will end up with.
+        // Examiners and exam moderators work in exactly one directorate;
+        // Superadmins (IT) in none. Check the combination the user will end up with.
         $role = UserRole::from($data['role'] ?? $user->role->value);
         $directorate = array_key_exists('directorate_id', $data) ? $data['directorate_id'] : $user->directorate_id;
-        if ($role === UserRole::ItAdmin) {
+        if ($role === UserRole::Superadmin) {
             $data['directorate_id'] = null;
         } elseif ($directorate === null) {
             return $this->error('The given data was invalid.', [

@@ -14,22 +14,22 @@ class UserPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->role === UserRole::ItAdmin || $user->role === UserRole::Superadmin || $user->role === UserRole::Admin;
+        return $user->role === UserRole::Superadmin || $user->role === UserRole::Moderator || $user->role === UserRole::Examiner;
     }
 
     public function view(User $user, User $model): bool
     {
-        return $user->id === $model->id || $user->role === UserRole::ItAdmin;
+        return $user->id === $model->id || $user->role === UserRole::Superadmin;
     }
 
     public function create(User $user): bool
     {
-        return $user->role === UserRole::ItAdmin;
+        return $user->role === UserRole::Superadmin;
     }
 
     public function update(User $user, User $model): bool
     {
-        return $user->role === UserRole::ItAdmin || $user->id === $model->id;
+        return $user->role === UserRole::Superadmin || $user->id === $model->id;
     }
 
     /**
@@ -38,7 +38,7 @@ class UserPolicy
      */
     public function unlock(User $user, User $model): bool
     {
-        return $user->role === UserRole::ItAdmin;
+        return $user->role === UserRole::Superadmin;
     }
 
     /**
@@ -46,7 +46,7 @@ class UserPolicy
      */
     public function resetPassword(User $user, User $model): bool
     {
-        return $user->role === UserRole::ItAdmin;
+        return $user->role === UserRole::Superadmin;
     }
 
     /**
@@ -54,11 +54,11 @@ class UserPolicy
      */
     public function resetTwoFactor(User $user, User $model): bool
     {
-        return $user->role === UserRole::ItAdmin;
+        return $user->role === UserRole::Superadmin;
     }
 
     public function delete(User $user, User $model): bool
     {
-        return $user->role === UserRole::ItAdmin && $user->id !== $model->id;
+        return $user->role === UserRole::Superadmin && $user->id !== $model->id;
     }
 }

@@ -52,12 +52,12 @@ class QuestionWorkflowTest extends TestCase
     public function test_admin_can_create_and_submit_a_question_then_superadmin_approves_it(): void
     {
         $admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => $this->directorate->id,
         ]);
 
         $superadmin = User::factory()->create([
-            'role' => UserRole::Superadmin,
+            'role' => UserRole::Moderator,
             'directorate_id' => $this->directorate->id,
         ]);
 
@@ -98,7 +98,7 @@ class QuestionWorkflowTest extends TestCase
 
     public function test_saving_without_changes_keeps_the_current_version(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]);
+        $admin = User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->directorate->id]);
         $id = $this->actingAs($admin)->postJson('/api/v1/questions', $this->questionPayload())->json('data.id');
 
         // The editor sends the form back as loaded (empty explanation as "").
@@ -118,11 +118,11 @@ class QuestionWorkflowTest extends TestCase
     public function test_superadmin_can_reject_a_pending_question_with_comment(): void
     {
         $admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => $this->directorate->id,
         ]);
         $superadmin = User::factory()->create([
-            'role' => UserRole::Superadmin,
+            'role' => UserRole::Moderator,
             'directorate_id' => $this->directorate->id,
         ]);
 
@@ -150,11 +150,11 @@ class QuestionWorkflowTest extends TestCase
     public function test_rejecting_a_question_without_a_comment_fails_validation(): void
     {
         $admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => $this->directorate->id,
         ]);
         $superadmin = User::factory()->create([
-            'role' => UserRole::Superadmin,
+            'role' => UserRole::Moderator,
             'directorate_id' => $this->directorate->id,
         ]);
 
@@ -174,7 +174,7 @@ class QuestionWorkflowTest extends TestCase
     public function test_non_superadmin_cannot_approve_a_question(): void
     {
         $admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => $this->directorate->id,
         ]);
 

@@ -27,7 +27,7 @@ import { useAuth } from '@/hooks/useAuth';
 /** IT admins land on the account console; everyone else on their own dashboard. */
 function RoleDashboard() {
   const { user } = useAuth();
-  return user?.role === 'it-admin' ? <AdminDashboardPage /> : <DashboardPage />;
+  return user?.role === 'superadmin' ? <AdminDashboardPage /> : <DashboardPage />;
 }
 
 /**
@@ -68,7 +68,7 @@ export function AppRoutes() {
         <Route
           path="/questions"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+            <ProtectedRoute allowedRoles={['examiner', 'moderator']}>
               <QuestionsListPage />
             </ProtectedRoute>
           }
@@ -76,7 +76,7 @@ export function AppRoutes() {
         <Route
           path="/questions/new"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+            <ProtectedRoute allowedRoles={['examiner', 'moderator']}>
               <QuestionEditorPage />
             </ProtectedRoute>
           }
@@ -84,7 +84,7 @@ export function AppRoutes() {
         <Route
           path="/questions/import"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+            <ProtectedRoute allowedRoles={['examiner', 'moderator']}>
               <QuestionImportPage />
             </ProtectedRoute>
           }
@@ -92,7 +92,7 @@ export function AppRoutes() {
         <Route
           path="/questions/:id"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'superadmin']}>
+            <ProtectedRoute allowedRoles={['examiner', 'moderator']}>
               <QuestionEditorPage />
             </ProtectedRoute>
           }
@@ -101,7 +101,7 @@ export function AppRoutes() {
         <Route
           path="/approvals"
           element={
-            <ProtectedRoute allowedRoles={['superadmin']}>
+            <ProtectedRoute allowedRoles={['moderator']}>
               <ApprovalQueuePage />
             </ProtectedRoute>
           }
@@ -112,7 +112,7 @@ export function AppRoutes() {
         <Route
           path="/question-bank"
           element={
-            <ProtectedRoute allowedRoles={['superadmin']}>
+            <ProtectedRoute allowedRoles={['moderator']}>
               <QuestionBankPage />
             </ProtectedRoute>
           }
@@ -120,7 +120,7 @@ export function AppRoutes() {
         <Route
           path="/question-sets"
           element={
-            <ProtectedRoute allowedRoles={['superadmin']}>
+            <ProtectedRoute allowedRoles={['moderator']}>
               <QuestionSetsPage />
             </ProtectedRoute>
           }
@@ -128,7 +128,7 @@ export function AppRoutes() {
         <Route
           path="/question-sets/:id"
           element={
-            <ProtectedRoute allowedRoles={['superadmin']}>
+            <ProtectedRoute allowedRoles={['moderator']}>
               <QuestionSetPage />
             </ProtectedRoute>
           }
@@ -137,7 +137,7 @@ export function AppRoutes() {
         <Route
           path="/users"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <UsersPage />
             </ProtectedRoute>
           }
@@ -145,7 +145,7 @@ export function AppRoutes() {
         <Route
           path="/departments"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <DepartmentPage />
             </ProtectedRoute>
           }
@@ -155,7 +155,7 @@ export function AppRoutes() {
         <Route
           path="/directorates"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <DirectoratesPage />
             </ProtectedRoute>
           }
@@ -163,7 +163,7 @@ export function AppRoutes() {
         <Route
           path="/directorates/new"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <DirectorateFormPage />
             </ProtectedRoute>
           }
@@ -171,7 +171,7 @@ export function AppRoutes() {
         <Route
           path="/directorates/:id/edit"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <DirectorateFormPage />
             </ProtectedRoute>
           }
@@ -179,7 +179,7 @@ export function AppRoutes() {
         <Route
           path="/job-roles/new"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <JobRoleFormPage />
             </ProtectedRoute>
           }
@@ -187,7 +187,7 @@ export function AppRoutes() {
         <Route
           path="/job-roles/:id/edit"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <JobRoleFormPage />
             </ProtectedRoute>
           }
@@ -195,7 +195,7 @@ export function AppRoutes() {
         <Route
           path="/subjects/new"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <SubjectFormPage />
             </ProtectedRoute>
           }
@@ -203,7 +203,7 @@ export function AppRoutes() {
         <Route
           path="/job-roles"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <JobRolesPage />
             </ProtectedRoute>
           }
@@ -211,7 +211,7 @@ export function AppRoutes() {
         <Route
           path="/activity"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <ActivityLogPage />
             </ProtectedRoute>
           }
@@ -219,7 +219,7 @@ export function AppRoutes() {
         <Route
           path="/sign-ins"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <SignInHistoryPage />
             </ProtectedRoute>
           }
@@ -227,7 +227,7 @@ export function AppRoutes() {
         <Route
           path="/account"
           element={
-            <ProtectedRoute allowedRoles={['it-admin']}>
+            <ProtectedRoute allowedRoles={['superadmin']}>
               <AccountPage />
             </ProtectedRoute>
           }

@@ -38,7 +38,7 @@ class EssayRemovalTest extends TestCase
         $this->directorate = Directorate::factory()->create();
         $this->jobRole = JobRole::factory()->create(['directorate_id' => $this->directorate->id]);
         $this->subject = Subject::factory()->create(['job_role_id' => $this->jobRole->id]);
-        $this->superadmin = User::factory()->create(['role' => UserRole::Superadmin, 'directorate_id' => $this->directorate->id]);
+        $this->superadmin = User::factory()->create(['role' => UserRole::Moderator, 'directorate_id' => $this->directorate->id]);
     }
 
     private function question(string $type): Question

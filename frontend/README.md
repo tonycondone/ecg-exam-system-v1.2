@@ -37,7 +37,7 @@ src/
                 Pager, Spinner, Badge, AppLayout (UI5 shell controls),
                 ProtectedRoute
   pages/        One component per route (see "Routes" below)
-  pages/admin/  IT-admin console pages (AdminDashboardPage, DirectoratesPage,
+  pages/admin/  Superadmin (IT) console pages (AdminDashboardPage, DirectoratesPage,
                 JobRolesPage, OrganisationFormPages, LogsPages, AccountPage)
   features/     Domain-specific hooks grouped by feature: questions/
   hooks/        useAuth, usePermissions
@@ -71,12 +71,12 @@ This app uses **Laravel Sanctum SPA (cookie) authentication**, not token auth:
 - Users on a temporary password are forced to `/change-password`
   (`POST /me/password`); everything else answers `403 password_change_required`
   until it is replaced.
-- "Forgot password?" is informational only: recovery is admin-driven (an IT admin
+- "Forgot password?" is informational only: recovery is admin-driven (a Superadmin (IT)
   issues a temporary password) because no mail service is configured.
 
 ## Role-based access control
 
-`UserRole = 'it-admin' | 'admin' | 'superadmin'` (this release has no
+`UserRole = 'superadmin' | 'moderator' | 'examiner'` (this release has no
 candidates).
 
 `usePermissions()` centralises role checks (`canApprove`, `canManageUsers`,
@@ -96,20 +96,20 @@ mirror of those policies.
 | `/login/verify` | TwoFactorPage (6-digit TOTP entry) | public (challenge token) |
 | `/forgot-password` | ForgotPasswordPage (informational) | public |
 | `/change-password` | ChangePasswordPage | any signed-in user |
-| `/dashboard` | it-admin → AdminDashboardPage, otherwise DashboardPage | any signed-in user |
-| `/questions` | QuestionsListPage (status tabs incl. archived) | admin, superadmin |
-| `/questions/new`, `/questions/:id` | QuestionEditorPage | admin, superadmin |
-| `/questions/import` | QuestionImportPage (Word upload: preview → confirm) | admin, superadmin |
-| `/approvals` | ApprovalQueuePage (approve / reject-with-comment) | superadmin |
-| `/question-bank` | QuestionBankPage (approved questions, search + difficulty) | superadmin |
-| `/question-sets`, `/question-sets/:id` | QuestionSetsPage / QuestionSetPage (draw + export to Word) | superadmin |
-| `/users` | UsersPage | it-admin |
-| `/departments` | DepartmentPage | it-admin |
-| `/directorates` (+ `/new`, `/:id/edit`) | DirectoratesPage / DirectorateFormPage | it-admin |
-| `/job-roles` (+ `/new`, `/:id/edit`) | JobRolesPage / JobRoleFormPage | it-admin |
-| `/subjects/new` | SubjectFormPage | it-admin |
-| `/activity`, `/sign-ins` | ActivityLogPage, SignInHistoryPage | it-admin |
-| `/account` | AccountPage | it-admin |
+| `/dashboard` | Superadmin (IT) → AdminDashboardPage, otherwise DashboardPage | any signed-in user |
+| `/questions` | QuestionsListPage (status tabs incl. archived) | examiner, exam moderator |
+| `/questions/new`, `/questions/:id` | QuestionEditorPage | examiner, exam moderator |
+| `/questions/import` | QuestionImportPage (Word upload: preview → confirm) | examiner, exam moderator |
+| `/approvals` | ApprovalQueuePage (approve / reject-with-comment) | exam moderator |
+| `/question-bank` | QuestionBankPage (approved questions, search + difficulty) | exam moderator |
+| `/question-sets`, `/question-sets/:id` | QuestionSetsPage / QuestionSetPage (draw + export to Word) | exam moderator |
+| `/users` | UsersPage | Superadmin (IT) |
+| `/departments` | DepartmentPage | Superadmin (IT) |
+| `/directorates` (+ `/new`, `/:id/edit`) | DirectoratesPage / DirectorateFormPage | Superadmin (IT) |
+| `/job-roles` (+ `/new`, `/:id/edit`) | JobRolesPage / JobRoleFormPage | Superadmin (IT) |
+| `/subjects/new` | SubjectFormPage | Superadmin (IT) |
+| `/activity`, `/sign-ins` | ActivityLogPage, SignInHistoryPage | Superadmin (IT) |
+| `/account` | AccountPage | Superadmin (IT) |
 | `/unauthorized` | UnauthorizedPage (403 message) | any |
 | `*` | NotFoundPage (404) | any |
 
@@ -121,8 +121,8 @@ the dashboard as a single `/questions/pipeline` request).
 - **Correct answers never leave the server for anyone who may not see them.**
   `src/types/question.ts` notes that `Question` / `QuestionVersion` carry
   `correct_answer` and `explanation`, and the API only serves them to the
-  question's author and their directorate's superadmins — the same rule the
-  backend `QuestionPolicy` enforces (403 otherwise, audit-logged). IT admins
+  question's author and their directorate's exam moderators — the same rule the
+  backend `QuestionPolicy` enforces (403 otherwise, audit-logged). Superadmins (IT)
   cannot read question content at all.
 - CSRF protection is handled via Sanctum's `XSRF-TOKEN` cookie / `X-XSRF-TOKEN`
   header convention, configured once in `src/api/client.ts`.
@@ -176,7 +176,7 @@ npm run format     # Prettier --write
 | `pages/__tests__/TwoFactorPage.test.tsx` | QR code for first-time setup, six-digit entry/paste, verify call, attempts-left + lockout messages |
 | `pages/__tests__/ChangePasswordPage.test.tsx` | temporary-password gate, password rules, confirmation mismatch, submit |
 | `pages/__tests__/QuestionImportPage.test.tsx` | Word document preview, only ready questions sent for approval, unreadable-document errors |
-| `pages/admin/__tests__/DirectoratesPage.test.tsx` | directorate rows + missing-superadmin flag, search |
+| `pages/admin/__tests__/DirectoratesPage.test.tsx` | directorate rows + missing-moderator flag, search |
 | `pages/admin/__tests__/JobRolesPage.test.tsx` | job-role list, subjects dropdown with counts, filters/preselection |
 | `hooks/__tests__/usePermissions.test.tsx` | role-check helpers per `UserRole`, unauthenticated defaults |
 | `features/questions/__tests__/QuestionPipeline.test.tsx` | stage counts, stage browsing, approve/reject + archive visibility per role |

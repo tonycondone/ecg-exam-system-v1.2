@@ -63,7 +63,7 @@ export function AppLayout() {
   const permissions = usePermissions();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const isItAdmin = user?.role === 'it-admin';
+  const isSuperadmin = user?.role === 'superadmin';
 
   const [mini, setMini] = useState(() => readSetting('sidebar', 'full') === 'mini');
   const [theme, setTheme] = useState(() => readSetting('theme', 'light'));
@@ -96,14 +96,14 @@ export function AppLayout() {
 
   const notify = useCallback((message: string) => setToast(message), []);
 
-  const nav: NavItem[] = isItAdmin
+  const nav: NavItem[] = isSuperadmin
     ? IT_ADMIN_NAV
     : (
       [
         { to: '/dashboard', label: 'Dashboard', icon: 'home', end: true },
         {
           to: '/questions',
-          label: permissions.isAdmin() ? 'My questions' : 'Questions',
+          label: permissions.isExaminer() ? 'My questions' : 'Questions',
           icon: 'doc',
           end: true,
           show: permissions.canManageQuestions(),
@@ -186,7 +186,7 @@ export function AppLayout() {
           >
             <Icon name={dark ? 'sun' : 'moon'} size={20} />
           </button>
-          {isItAdmin && (
+          {isSuperadmin && (
             <Link className="bar-i" to="/activity" aria-label="Activity log">
               <Icon name="bell" size={20} />
             </Link>
@@ -208,7 +208,7 @@ export function AppLayout() {
                   <small>{user?.email}</small>
                   <small>{user ? roleLabel(user.role) : ''}</small>
                 </div>
-                {isItAdmin && (
+                {isSuperadmin && (
                   <Link to="/account">
                     <Icon name="person" size={16} /> Account settings
                   </Link>
@@ -229,7 +229,7 @@ export function AppLayout() {
           <Link to="/dashboard">Home</Link>
           <Icon name="right" size={14} />
           <span>{current}</span>
-          {isItAdmin && onDashboard && (
+          {isSuperadmin && onDashboard && (
             <div className="range" role="group" aria-label="Chart period">
               {RANGES.map((range) => (
                 <button

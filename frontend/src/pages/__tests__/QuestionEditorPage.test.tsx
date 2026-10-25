@@ -32,7 +32,7 @@ const superadmin = {
   name: 'CSD Superadmin',
   email: 'csdsuperadmin@test.com',
   staff_id: null,
-  role: 'superadmin',
+  role: 'moderator',
   status: 'active',
   locked_at: null,
   failed_login_attempts: 0,

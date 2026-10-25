@@ -23,7 +23,7 @@ class RateLimitingTest extends TestCase
     {
         config(['app.api_throttle_per_minute' => 3]);
 
-        $user = User::factory()->create(['role' => UserRole::Admin]);
+        $user = User::factory()->create(['role' => UserRole::Examiner]);
 
         foreach (range(1, 3) as $i) {
             $this->actingAs($user)->getJson('/api/v1/me')->assertOk();

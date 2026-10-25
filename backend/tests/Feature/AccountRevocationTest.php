@@ -49,7 +49,7 @@ class AccountRevocationTest extends TestCase
 
     public function test_deactivation_by_it_admin_revokes_existing_tokens(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $user = User::factory()->create();
         $token = $user->createToken('api')->plainTextToken;
 

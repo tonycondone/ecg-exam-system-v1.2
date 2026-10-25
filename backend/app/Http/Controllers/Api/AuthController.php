@@ -23,7 +23,7 @@ class AuthController extends Controller
 {
     use CompletesLogins;
 
-    private const LOCKED_MESSAGE = 'Account locked after too many failed login attempts. Contact your IT administrator.';
+    private const LOCKED_MESSAGE = 'Account locked after too many failed login attempts. Contact your Superadmin (IT).';
 
     private const CHALLENGE_EXPIRED_MESSAGE = 'Your sign-in session expired. Please sign in again.';
 
@@ -143,7 +143,7 @@ class AuthController extends Controller
         }
         if ($user->hasTwoFactorEnabled()) {
             return $this->error(
-                'Two-factor authentication is already set up. Contact your IT administrator to reset it.',
+                'Two-factor authentication is already set up. Contact your Superadmin (IT) to reset it.',
                 [],
                 409,
             );
@@ -247,7 +247,7 @@ class AuthController extends Controller
 
         if (! $user->must_change_password) {
             return $this->error(
-                'Password changes must be requested from your IT administrator.',
+                'Password changes must be requested from your Superadmin (IT).',
                 [],
                 403,
             );

@@ -15,18 +15,18 @@ class GeneratedSetPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->role === UserRole::Superadmin;
+        return $user->role === UserRole::Moderator;
     }
 
     public function view(User $user, GeneratedSet $set): bool
     {
-        return $user->role === UserRole::Superadmin
+        return $user->role === UserRole::Moderator
             && $user->directorate_id !== null
             && (int) $user->directorate_id === (int) $set->directorate_id;
     }
 
     public function create(User $user): bool
     {
-        return $user->role === UserRole::Superadmin && $user->directorate_id !== null;
+        return $user->role === UserRole::Moderator && $user->directorate_id !== null;
     }
 }

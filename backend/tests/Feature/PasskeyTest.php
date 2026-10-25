@@ -197,7 +197,7 @@ class PasskeyTest extends TestCase
     {
         $user = $this->makeUser();
         $this->enrolPasskey($user);
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         $this->actingAs($itAdmin)
             ->postJson("/api/v1/users/{$user->id}/reset-two-factor")

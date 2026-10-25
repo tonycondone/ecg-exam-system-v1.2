@@ -38,7 +38,7 @@ class QuestionImportTest extends TestCase
         $this->directorate = Directorate::factory()->create();
         $this->lineman = JobRole::factory()->create(['directorate_id' => $this->directorate->id]);
         $this->safety = Subject::factory()->create(['job_role_id' => $this->lineman->id]);
-        $this->admin = User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]);
+        $this->admin = User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->directorate->id]);
     }
 
     private function docx(array $paragraphs, string $name = 'questions.docx'): UploadedFile
@@ -194,7 +194,7 @@ class QuestionImportTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'question.imported', 'user_id' => $this->admin->id]);
 
         // A superadmin of the directorate now sees them waiting.
-        $superadmin = User::factory()->create(['role' => UserRole::Superadmin, 'directorate_id' => $this->directorate->id]);
+        $superadmin = User::factory()->create(['role' => UserRole::Moderator, 'directorate_id' => $this->directorate->id]);
         $this->actingAs($superadmin)->getJson('/api/v1/questions/approval-queue')->assertJsonCount(2, 'data');
     }
 
@@ -232,7 +232,7 @@ class QuestionImportTest extends TestCase
 
     public function test_it_admins_cannot_upload_questions(): void
     {
-        $this->preview($this->docx(['1. Copper conducts electricity.', 'Answer: True']), User::factory()->itAdmin()->create())
+        $this->preview($this->docx(['1. Copper conducts electricity.', 'Answer: True']), User::factory()->superadmin()->create())
             ->assertStatus(403);
     }
 

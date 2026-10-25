@@ -71,7 +71,7 @@ describe('AppLayout', () => {
   });
 
   it('gives IT admins the account console menu and no question pages', () => {
-    const nav = renderLayout('it-admin');
+    const nav = renderLayout('superadmin');
 
     for (const label of ['Dashboard', 'Users', 'Directorates', 'Job roles', 'Activity log', 'Sign-in history', 'Account settings']) {
       expect(nav.getByRole('link', { name: label })).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('AppLayout', () => {
   });
 
   it('gives admins their own questions only', () => {
-    const nav = renderLayout('admin');
+    const nav = renderLayout('examiner');
 
     for (const label of ['Dashboard', 'My questions', 'New question']) {
       expect(nav.getByRole('link', { name: label })).toBeInTheDocument();
@@ -94,7 +94,7 @@ describe('AppLayout', () => {
   });
 
   it('lets every role switch to dark mode', async () => {
-    for (const role of ['admin', 'superadmin', 'it-admin'] as UserRole[]) {
+    for (const role of ['examiner', 'moderator', 'superadmin'] as UserRole[]) {
       localStorage.setItem('theme', 'light');
       renderLayout(role);
 
@@ -108,7 +108,7 @@ describe('AppLayout', () => {
   });
 
   it('gives superadmins review, the bank and question sets', () => {
-    const nav = renderLayout('superadmin');
+    const nav = renderLayout('moderator');
 
     for (const label of ['Dashboard', 'Questions', 'New question', 'Approvals', 'Question bank', 'Question sets']) {
       expect(nav.getByRole('link', { name: label })).toBeInTheDocument();

@@ -30,7 +30,7 @@ class QuestionController extends Controller
      */
     private function scopeToUser(Builder $query, User $user): void
     {
-        if ($user->role !== UserRole::Superadmin) {
+        if ($user->role !== UserRole::Moderator) {
             $query->where('created_by', $user->id);
 
             return;
@@ -189,7 +189,7 @@ class QuestionController extends Controller
     public function approvalQueue(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Question::class);
-        abort_unless($request->user()->role === UserRole::Superadmin, 403, 'Only superadmins review questions.');
+        abort_unless($request->user()->role === UserRole::Moderator, 403, 'Only exam moderators review questions.');
 
         $user = $request->user();
         $query = Question::query()

@@ -29,10 +29,10 @@ class TaxonomyAuthorizationTest extends TestCase
         $this->directorate = Directorate::factory()->create();
     }
 
-    private function admin(): User
+    private function examiner(): User
     {
         return User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => $this->directorate->id,
         ]);
     }
@@ -44,7 +44,7 @@ class TaxonomyAuthorizationTest extends TestCase
 
     public function test_admin_cannot_create_a_subject(): void
     {
-        $response = $this->actingAs($this->admin())->postJson('/api/v1/subjects', [
+        $response = $this->actingAs($this->examiner())->postJson('/api/v1/subjects', [
             'job_role_id' => $this->jobRole()->id,
             'name' => 'Sneaky subject',
         ]);
@@ -56,7 +56,7 @@ class TaxonomyAuthorizationTest extends TestCase
     public function test_admin_cannot_update_or_delete_a_subject(): void
     {
         $subject = Subject::factory()->create(['job_role_id' => $this->jobRole()->id]);
-        $admin = $this->admin();
+        $admin = $this->examiner();
 
         $this->actingAs($admin)
             ->putJson("/api/v1/subjects/{$subject->id}", ['name' => 'Hijacked subject'])
@@ -69,7 +69,7 @@ class TaxonomyAuthorizationTest extends TestCase
 
     public function test_programs_topics_and_cohorts_no_longer_exist(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         foreach (['programs', 'topics', 'cohorts'] as $removed) {
             $this->actingAs($itAdmin)->getJson("/api/v1/{$removed}")->assertNotFound();
@@ -78,7 +78,7 @@ class TaxonomyAuthorizationTest extends TestCase
 
     public function test_admin_cannot_create_a_job_role(): void
     {
-        $response = $this->actingAs($this->admin())
+        $response = $this->actingAs($this->examiner())
             ->postJson("/api/v1/directorates/{$this->directorate->id}/roles", ['name' => 'Sneaky role']);
 
         $response->assertStatus(403);
@@ -87,7 +87,7 @@ class TaxonomyAuthorizationTest extends TestCase
 
     public function test_it_admin_can_manage_the_taxonomy(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         $subject = Subject::factory()->create(['job_role_id' => $this->jobRole()->id]);
 
@@ -104,7 +104,7 @@ class TaxonomyAuthorizationTest extends TestCase
 
     public function test_job_role_names_are_unique_within_a_directorate(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         JobRole::factory()->create(['directorate_id' => $this->directorate->id, 'name' => 'Lineman']);
 
         $this->actingAs($itAdmin)
@@ -121,7 +121,7 @@ class TaxonomyAuthorizationTest extends TestCase
 
     public function test_subject_names_are_unique_within_a_job_role(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $role = $this->jobRole();
         Subject::factory()->create(['job_role_id' => $role->id, 'name' => 'Safety']);
 
@@ -137,7 +137,7 @@ class TaxonomyAuthorizationTest extends TestCase
 
     public function test_job_roles_and_subjects_with_questions_cannot_be_deleted(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $role = $this->jobRole();
         $subject = Subject::factory()->create(['job_role_id' => $role->id, 'name' => 'Safety']);
         \App\Models\Question::factory()->create([
@@ -159,7 +159,7 @@ class TaxonomyAuthorizationTest extends TestCase
     public function test_staff_can_still_read_the_taxonomy(): void
     {
         $admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => $this->directorate->id,
         ]);
 
@@ -174,7 +174,7 @@ class TaxonomyAuthorizationTest extends TestCase
         $otherDirectorate = Directorate::factory()->create();
         $foreignRole = JobRole::factory()->create(['directorate_id' => $otherDirectorate->id]);
 
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         // /directorates/{directorate}/roles/{role} must not address a job role
         // that belongs to a different directorate.

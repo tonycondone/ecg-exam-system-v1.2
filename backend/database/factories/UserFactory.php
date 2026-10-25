@@ -23,7 +23,7 @@ class UserFactory extends Factory
             'staff_id' => fake()->unique()->numerify('ECG-#####'),
             'email_verified_at' => now(),
             'password' => 'password',
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => Directorate::factory(),
             'status' => 'active',
             'remember_token' => Str::random(10),
@@ -37,27 +37,27 @@ class UserFactory extends Factory
         ]);
     }
 
-    public function itAdmin(): static
+    public function superadmin(): static
     {
         // IT admins never belong to a directorate.
         return $this->state(fn (array $attributes) => [
-            'role' => UserRole::ItAdmin,
+            'role' => UserRole::Superadmin,
             'directorate_id' => null,
         ]);
     }
 
-    public function admin(): static
+    public function examiner(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => Directorate::factory(),
         ]);
     }
 
-    public function superadmin(): static
+    public function moderator(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => UserRole::Superadmin,
+            'role' => UserRole::Moderator,
             'directorate_id' => Directorate::factory(),
         ]);
     }

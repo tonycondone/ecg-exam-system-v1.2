@@ -271,18 +271,18 @@ class User extends Authenticatable
         $this->forceFill(['failed_login_attempts' => 0, 'locked_at' => null])->save();
     }
 
+    public function isModerator(): bool
+    {
+        return $this->role === UserRole::Moderator;
+    }
+
     public function isSuperadmin(): bool
     {
         return $this->role === UserRole::Superadmin;
     }
 
-    public function isItAdmin(): bool
+    public function isExaminer(): bool
     {
-        return $this->role === UserRole::ItAdmin;
-    }
-
-    public function isAdmin(): bool
-    {
-        return $this->role === UserRole::Admin;
+        return $this->role === UserRole::Examiner;
     }
 }

@@ -29,23 +29,23 @@ import type { AccountStatus, ApiError, User, UserRole } from '@/types';
 
 const ROLE_TABS: [UserRole | '', string][] = [
   ['', 'All'],
-  ['it-admin', 'IT admins'],
-  ['superadmin', 'Superadmins'],
-  ['admin', 'Admins'],
+  ['superadmin', 'Superadmins (IT)'],
+  ['moderator', 'Exam Moderators'],
+  ['examiner', 'Examiners'],
 ];
 
+/** Roles a Superadmin (IT) can give in this console (UserRole::assignableInConsole). */
 const ROLE_CHOICES: [UserRole, string, string][] = [
   [
-    'admin',
-    'Admin',
+    'examiner',
+    'Examiner',
     'Writes questions for any job role in their directorate. Sees only their own.',
   ],
   [
-    'superadmin',
-    'Superadmin',
+    'moderator',
+    'Exam Moderator',
     "Approves or rejects their directorate's questions and draws question sets.",
   ],
-  ['it-admin', 'IT admin', 'Manages accounts. Cannot see any questions.'],
 ];
 
 const STATUS_LABELS: Record<AccountStatus, string> = {
@@ -57,8 +57,8 @@ const STATUS_LABELS: Record<AccountStatus, string> = {
 
 const STATUS_VALUES = Object.keys(STATUS_LABELS) as AccountStatus[];
 
-/** Admins and superadmins work inside one directorate; IT admins have none. */
-const needsDirectorate = (role: UserRole) => role !== 'it-admin';
+/** Examiners and exam moderators work inside one directorate; Superadmins (IT) have none. */
+const needsDirectorate = (role: UserRole) => role !== 'superadmin';
 
 /**
  * Create and edit share one form shape; only create validates the
@@ -70,7 +70,7 @@ const userFormSchema = (password: z.ZodString) =>
       name: z.string().trim().min(1, 'Name is required'),
       email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
       staff_id: z.string().trim().max(50, 'Staff ID must be at most 50 characters'),
-      role: z.enum(['it-admin', 'admin', 'superadmin']),
+      role: z.enum(['superadmin', 'examiner', 'moderator']),
       directorate_id: z.string(),
       password,
     })
@@ -522,16 +522,26 @@ function DetailsFields({
             *
           </i>
         </span>
-        <div className="picks">
-          {ROLE_CHOICES.map(([value, label]) => (
-            <label key={value}>
-              <input type="radio" value={value} {...register('role')} /> {label}
-            </label>
-          ))}
-        </div>
-        <p className="under" style={{ margin: '8px 0 0' }}>
-          {ROLE_CHOICES.find(([value]) => value === role)?.[2]}
-        </p>
+        {role === 'superadmin' ? (
+          // Superadmins (IT) are created from the command line and keep their role.
+          <p className="under" style={{ margin: '4px 0 0' }}>
+            <b>{roleLabel('superadmin')}</b>: manages accounts and cannot see any questions.
+            This role can&apos;t be changed here.
+          </p>
+        ) : (
+          <>
+            <div className="picks">
+              {ROLE_CHOICES.map(([value, label]) => (
+                <label key={value}>
+                  <input type="radio" value={value} {...register('role')} /> {label}
+                </label>
+              ))}
+            </div>
+            <p className="under" style={{ margin: '8px 0 0' }}>
+              {ROLE_CHOICES.find(([value]) => value === role)?.[2]}
+            </p>
+          </>
+        )}
       </div>
       {needsDirectorate(role) && (
         <div className="field">
@@ -585,7 +595,7 @@ function CreateUserModal({
       name: '',
       email: '',
       staff_id: '',
-      role: 'admin',
+      role: 'examiner',
       directorate_id: '',
       password: '',
     },
@@ -688,7 +698,8 @@ function EditUserModal({
         payload: {
           name: values.name,
           email: values.email,
-          role: values.role,
+          // A Superadmin (IT)'s role is fixed; the server refuses it in the request.
+          ...(user.role === 'superadmin' ? {} : { role: values.role }),
           staff_id: values.staff_id || null,
           directorate_id: directorateFor(values.role, values.directorate_id),
         },

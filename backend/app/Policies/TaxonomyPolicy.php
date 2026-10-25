@@ -32,16 +32,16 @@ class TaxonomyPolicy
 
     public function create(User $user): bool
     {
-        return $user->role === UserRole::ItAdmin || $user->role === UserRole::Superadmin;
+        return $user->role === UserRole::Superadmin || $user->role === UserRole::Moderator;
     }
 
     public function update(User $user, Model $entity): bool
     {
-        return $user->role === UserRole::ItAdmin || $user->role === UserRole::Superadmin;
+        return $user->role === UserRole::Superadmin || $user->role === UserRole::Moderator;
     }
 
     public function delete(User $user): bool
     {
-        return $user->role === UserRole::ItAdmin;
+        return $user->role === UserRole::Superadmin;
     }
 }

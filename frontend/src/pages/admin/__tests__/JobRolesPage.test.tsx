@@ -32,8 +32,8 @@ const organisation: OrganisationDirectorate[] = [
     code: null,
     description: null,
     users_count: 3,
-    superadmins_count: 1,
-    superadmins: [{ id: 5, name: 'Ama Owusu' }],
+    moderators_count: 1,
+    moderators: [{ id: 5, name: 'Ama Owusu' }],
     job_roles: [
       {
         id: 7,
@@ -54,8 +54,8 @@ const organisation: OrganisationDirectorate[] = [
     code: null,
     description: null,
     users_count: 1,
-    superadmins_count: 0,
-    superadmins: [],
+    moderators_count: 0,
+    moderators: [],
     job_roles: [{ id: 9, name: 'Revenue officer', description: null, questions_count: 0, subjects: [] }],
   },
 ];

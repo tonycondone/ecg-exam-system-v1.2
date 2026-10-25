@@ -42,7 +42,7 @@ class QuestionAccessTest extends TestCase
     {
         return User::factory()->create([
             'role' => $role,
-            'directorate_id' => $role === UserRole::ItAdmin ? null : ($directorate ?? $this->transmission)->id,
+            'directorate_id' => $role === UserRole::Superadmin ? null : ($directorate ?? $this->transmission)->id,
         ]);
     }
 
@@ -73,8 +73,8 @@ class QuestionAccessTest extends TestCase
 
     public function test_it_admins_cannot_see_or_write_questions(): void
     {
-        $itAdmin = $this->user(UserRole::ItAdmin);
-        $question = $this->questionBy($this->user(UserRole::Admin));
+        $itAdmin = $this->user(UserRole::Superadmin);
+        $question = $this->questionBy($this->user(UserRole::Examiner));
 
         $this->actingAs($itAdmin)->getJson('/api/v1/questions')->assertStatus(403);
         $this->actingAs($itAdmin)->getJson("/api/v1/questions/{$question->id}")->assertStatus(403);
@@ -84,8 +84,8 @@ class QuestionAccessTest extends TestCase
 
     public function test_admins_only_see_the_questions_they_wrote(): void
     {
-        $ama = $this->user(UserRole::Admin);
-        $kofi = $this->user(UserRole::Admin);
+        $ama = $this->user(UserRole::Examiner);
+        $kofi = $this->user(UserRole::Examiner);
         $mine = $this->questionBy($ama);
         $theirs = $this->questionBy($kofi);
 
@@ -103,11 +103,11 @@ class QuestionAccessTest extends TestCase
 
     public function test_superadmins_see_every_question_in_their_directorate_only(): void
     {
-        $superadmin = $this->user(UserRole::Superadmin);
-        $inside = $this->questionBy($this->user(UserRole::Admin), ['status' => 'pending', 'submitted_at' => now()]);
+        $superadmin = $this->user(UserRole::Moderator);
+        $inside = $this->questionBy($this->user(UserRole::Examiner), ['status' => 'pending', 'submitted_at' => now()]);
 
         $distribution = Directorate::factory()->create();
-        $outside = $this->questionBy($this->user(UserRole::Admin, $distribution), [
+        $outside = $this->questionBy($this->user(UserRole::Examiner, $distribution), [
             'directorate_id' => $distribution->id,
             'job_role_id' => $role = JobRole::factory()->create(['directorate_id' => $distribution->id])->id,
             'subject_id' => Subject::factory()->create(['job_role_id' => $role])->id,
@@ -124,9 +124,9 @@ class QuestionAccessTest extends TestCase
 
     public function test_drafts_are_private_to_their_author_even_from_superadmins(): void
     {
-        $superadmin = $this->user(UserRole::Superadmin);
-        $otherSuperadmin = $this->user(UserRole::Superadmin);
-        $adminsDraft = $this->questionBy($this->user(UserRole::Admin));
+        $superadmin = $this->user(UserRole::Moderator);
+        $otherSuperadmin = $this->user(UserRole::Moderator);
+        $adminsDraft = $this->questionBy($this->user(UserRole::Examiner));
         $myDraft = $this->questionBy($superadmin);
         $colleaguesDraft = $this->questionBy($otherSuperadmin);
 
@@ -153,8 +153,8 @@ class QuestionAccessTest extends TestCase
 
     public function test_a_superadmins_edit_of_an_approved_question_goes_to_pending_not_the_authors_drafts(): void
     {
-        $superadmin = $this->user(UserRole::Superadmin);
-        $admin = $this->user(UserRole::Admin);
+        $superadmin = $this->user(UserRole::Moderator);
+        $admin = $this->user(UserRole::Examiner);
         $edit = ['question_text' => 'Which PPE is required when working at height?', 'question_type' => 'true_false', 'correct_answer' => 'true', 'difficulty' => 'easy'];
 
         $approved = $this->questionBy($admin, ['status' => 'approved', 'approved_at' => now()]);
@@ -172,7 +172,7 @@ class QuestionAccessTest extends TestCase
 
     public function test_questions_are_written_for_the_authors_own_directorate(): void
     {
-        $admin = $this->user(UserRole::Admin);
+        $admin = $this->user(UserRole::Examiner);
         $other = Directorate::factory()->create();
         $otherRole = JobRole::factory()->create(['directorate_id' => $other->id]);
 
@@ -187,20 +187,20 @@ class QuestionAccessTest extends TestCase
 
     public function test_superadmins_can_write_questions_too(): void
     {
-        $this->actingAs($this->user(UserRole::Superadmin))
+        $this->actingAs($this->user(UserRole::Moderator))
             ->postJson('/api/v1/questions', $this->payload())
             ->assertCreated();
     }
 
     public function test_only_superadmins_review_and_archive(): void
     {
-        $admin = $this->user(UserRole::Admin);
+        $admin = $this->user(UserRole::Examiner);
         $approved = $this->questionBy($admin, ['status' => 'approved', 'approved_at' => now()]);
 
         $this->actingAs($admin)->getJson('/api/v1/questions/approval-queue')->assertStatus(403);
         $this->actingAs($admin)->postJson("/api/v1/questions/{$approved->id}/archive")->assertStatus(403);
 
-        $superadmin = $this->user(UserRole::Superadmin);
+        $superadmin = $this->user(UserRole::Moderator);
         $this->actingAs($superadmin)->getJson('/api/v1/questions/approval-queue')->assertOk();
         $this->actingAs($superadmin)->postJson("/api/v1/questions/{$approved->id}/archive")
             ->assertOk()
@@ -209,10 +209,10 @@ class QuestionAccessTest extends TestCase
 
     public function test_authors_can_delete_their_own_questions(): void
     {
-        $admin = $this->user(UserRole::Admin);
+        $admin = $this->user(UserRole::Examiner);
         $question = $this->questionBy($admin);
 
-        $this->actingAs($this->user(UserRole::Admin))
+        $this->actingAs($this->user(UserRole::Examiner))
             ->deleteJson("/api/v1/questions/{$question->id}")
             ->assertStatus(403);
 

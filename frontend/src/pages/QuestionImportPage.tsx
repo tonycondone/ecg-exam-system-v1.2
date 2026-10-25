@@ -111,7 +111,7 @@ export function QuestionImportPage() {
         <form onSubmit={onRead} className="flex flex-col gap-6">
           <p className="text-sm text-gray-600">
             Upload a Word document of questions with their answers. You&apos;ll see what was read before anything is
-            saved, then every question goes to a superadmin for approval.
+            saved, then every question goes to an exam moderator for approval.
           </p>
 
           <section className="grid gap-4 rounded-lg border border-gray-200 bg-white p-5 sm:grid-cols-2">

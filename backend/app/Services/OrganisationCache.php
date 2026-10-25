@@ -49,11 +49,11 @@ class OrganisationCache
                     ->withCount('questions')
                     ->with(['subjects' => fn ($s) => $s->orderBy('name')->withCount('questions')]),
                 // Names only (never question content): who reviews this directorate's questions.
-                'users' => fn ($q) => $q->where('role', UserRole::Superadmin)->where('status', 'active')->orderBy('name'),
+                'users' => fn ($q) => $q->where('role', UserRole::Moderator)->where('status', 'active')->orderBy('name'),
             ])
             ->withCount([
                 'users',
-                'users as superadmins_count' => fn ($q) => $q->where('role', UserRole::Superadmin),
+                'users as moderators_count' => fn ($q) => $q->where('role', UserRole::Moderator),
             ])
             ->orderBy('name')
             ->get()
@@ -63,8 +63,8 @@ class OrganisationCache
                 'code' => $d->code,
                 'description' => $d->description,
                 'users_count' => $d->users_count,
-                'superadmins_count' => $d->superadmins_count,
-                'superadmins' => $d->users->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values()->all(),
+                'moderators_count' => $d->moderators_count,
+                'moderators' => $d->users->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values()->all(),
                 'job_roles' => $d->jobRoles->map(fn (JobRole $r) => [
                     'id' => $r->id,
                     'name' => $r->name,

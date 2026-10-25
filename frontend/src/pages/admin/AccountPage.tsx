@@ -25,7 +25,7 @@ export function AccountPage() {
           {user.staff_id ? `, staff ID ${user.staff_id}` : ''}
         </p>
         <p className="under" style={{ marginBottom: 0 }}>
-          To change your name or email, ask another IT admin.
+          To change your name or email, ask another Superadmin (IT).
         </p>
       </section>
 
@@ -39,7 +39,7 @@ export function AccountPage() {
           </span>
         </p>
         <p className="under" style={{ marginBottom: 0 }}>
-          Forgotten your password or replaced your phone? Ask another IT admin to reset your password or
+          Forgotten your password or replaced your phone? Ask another Superadmin (IT) to reset your password or
           your authenticator from the Users page. You&apos;ll set a new one at your next sign-in.
         </p>
       </section>

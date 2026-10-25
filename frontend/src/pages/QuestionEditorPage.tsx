@@ -170,7 +170,7 @@ export function QuestionEditorPage() {
 
   const awaitingMyReview = existingQuestion?.status === 'pending' && permissions.canApprove();
   const isAuthor = existingQuestion?.created_by === user?.id;
-  const canArchive = isEditing && permissions.isSuperadmin();
+  const canArchive = isEditing && permissions.isModerator();
   const lifecycleError = (archiveMutation.error ?? restoreMutation.error) as ApiError | null;
   // A refusal the form can't show next to a field (no permission, a server
   // error, a problem with one option...) is shown above the buttons instead.
@@ -278,7 +278,7 @@ export function QuestionEditorPage() {
           !loadingSubjects &&
           subjects.length === 0 && (
             <p className="-mt-2 text-xs text-gray-500">
-              This job role has no subjects yet. An IT admin adds them on the Job roles page.
+              This job role has no subjects yet. A Superadmin (IT) adds them on the Job roles page.
             </p>
           )
         )}

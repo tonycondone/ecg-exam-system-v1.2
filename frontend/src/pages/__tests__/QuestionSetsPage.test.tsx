@@ -28,7 +28,7 @@ const superadmin = {
   name: 'Ama Owusu',
   email: 'ama@ecg.test',
   staff_id: null,
-  role: 'superadmin',
+  role: 'moderator',
   status: 'active',
   locked_at: null,
   failed_login_attempts: 0,

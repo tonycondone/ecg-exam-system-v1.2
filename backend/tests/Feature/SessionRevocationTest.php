@@ -40,7 +40,7 @@ class SessionRevocationTest extends TestCase
     public function test_an_it_admin_password_reset_signs_the_user_out_everywhere(): void
     {
         $user = User::factory()->create();
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         $this->actingAs($itAdmin)
             ->postJson("/api/v1/users/{$user->id}/reset-password", ['password' => 'TempPassword123'])
@@ -57,7 +57,7 @@ class SessionRevocationTest extends TestCase
     public function test_an_authenticator_reset_signs_the_user_out_everywhere(): void
     {
         $user = User::factory()->create();
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         $this->actingAs($itAdmin)->postJson("/api/v1/users/{$user->id}/reset-two-factor")->assertOk();
 
@@ -88,7 +88,7 @@ class SessionRevocationTest extends TestCase
     public function test_ordinary_edits_do_not_sign_anyone_out(): void
     {
         $user = User::factory()->create();
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         $this->actingAs($itAdmin)->putJson("/api/v1/users/{$user->id}", ['name' => 'New Name'])->assertOk();
         $this->assertSame(0, $user->fresh()->session_version);

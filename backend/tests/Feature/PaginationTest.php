@@ -19,7 +19,7 @@ class PaginationTest extends TestCase
 
     public function test_lists_use_the_requested_page_size(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         User::factory()->count(12)->create();
 
         $this->actingAs($itAdmin)->getJson('/api/v1/users?per_page=7')
@@ -34,8 +34,8 @@ class PaginationTest extends TestCase
 
     public function test_page_size_is_capped(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
-        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $itAdmin = User::factory()->superadmin()->create();
+        $admin = User::factory()->create(['role' => UserRole::Examiner]);
 
         $this->actingAs($itAdmin)->getJson('/api/v1/users?per_page=100000')->assertJsonPath('meta.per_page', 100);
         $this->actingAs($itAdmin)->getJson('/api/v1/users?per_page=0')->assertJsonPath('meta.per_page', 1);
