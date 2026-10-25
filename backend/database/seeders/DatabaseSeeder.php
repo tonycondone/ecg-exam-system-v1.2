@@ -10,7 +10,8 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seeds a minimal dev environment: one it-admin account and a couple
+     * Seeds a minimal dev environment: one Superadmin (IT) account (its email
+     * keeps the old it-admin name so existing local databases match) and a couple
      * of directorates so the rest of the taxonomy (job roles and
      * their subjects) can be created through the API/UI afterwards.
      */
@@ -27,7 +28,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'IT Administrator',
                 'password' => 'password',
-                'role' => UserRole::ItAdmin,
+                'role' => UserRole::Superadmin,
                 'directorate_id' => null,
                 'status' => 'active',
             ],
@@ -38,7 +39,7 @@ class DatabaseSeeder extends Seeder
             $itAdmin->forceFill(['must_change_password' => true])->save();
         }
 
-        $this->command?->info("Seeded local it-admin user: {$itAdmin->email} (must change password on first login)");
+        $this->command?->info("Seeded local Superadmin (IT): {$itAdmin->email} (must change password on first login)");
 
         $transmission = Directorate::firstOrCreate(
             ['name' => 'Transmission Directorate'],

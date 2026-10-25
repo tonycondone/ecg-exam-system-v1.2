@@ -38,7 +38,10 @@ const questionSchema = z
     { message: 'MCQ questions need at least 2 options', path: ['options'] },
   );
 
-type QuestionFormValues = z.infer<typeof questionSchema>;
+// The form holds raw input (the selects give strings); the schema turns it
+// into these values. Zod 4 types the two sides separately.
+type QuestionFormInput = z.input<typeof questionSchema>;
+type QuestionFormValues = z.output<typeof questionSchema>;
 
 // Multiple choice and true/false only; written-answer (essay) questions aren't used.
 const QUESTION_TYPES: QuestionType[] = ['mcq', 'true_false'];
@@ -75,7 +78,7 @@ export function QuestionEditorPage() {
     setError,
     setValue,
     formState: { errors, isSubmitting, isDirty },
-  } = useForm<QuestionFormValues>({
+  } = useForm<QuestionFormInput, unknown, QuestionFormValues>({
     resolver: zodResolver(questionSchema),
     defaultValues: {
       directorate_id: user?.directorate_id ?? 0,
@@ -167,7 +170,7 @@ export function QuestionEditorPage() {
 
   const awaitingMyReview = existingQuestion?.status === 'pending' && permissions.canApprove();
   const isAuthor = existingQuestion?.created_by === user?.id;
-  const canArchive = isEditing && permissions.isSuperadmin();
+  const canArchive = isEditing && permissions.isModerator();
   const lifecycleError = (archiveMutation.error ?? restoreMutation.error) as ApiError | null;
   // A refusal the form can't show next to a field (no permission, a server
   // error, a problem with one option...) is shown above the buttons instead.
@@ -275,7 +278,7 @@ export function QuestionEditorPage() {
           !loadingSubjects &&
           subjects.length === 0 && (
             <p className="-mt-2 text-xs text-gray-500">
-              This job role has no subjects yet. An IT admin adds them on the Job roles page.
+              This job role has no subjects yet. A Superadmin (IT) adds them on the Job roles page.
             </p>
           )
         )}

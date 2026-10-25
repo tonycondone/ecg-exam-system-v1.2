@@ -35,7 +35,7 @@ class QuestionStructureTest extends TestCase
 
     private function author(): User
     {
-        return User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->transmission->id]);
+        return User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->transmission->id]);
     }
 
     private function payload(array $overrides = []): array
@@ -102,8 +102,8 @@ class QuestionStructureTest extends TestCase
 
     public function test_admins_and_superadmins_need_a_directorate_but_not_a_job_role(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
-        $base = ['password' => 'TempPassword1', 'role' => 'admin'];
+        $itAdmin = User::factory()->superadmin()->create();
+        $base = ['password' => 'TempPassword1', 'role' => 'examiner'];
 
         // Admins write for any job role in their one directorate.
         $this->actingAs($itAdmin)->postJson('/api/v1/users', $base + [
@@ -122,7 +122,7 @@ class QuestionStructureTest extends TestCase
 
     public function test_candidate_is_no_longer_a_role(): void
     {
-        $this->actingAs(User::factory()->itAdmin()->create())->postJson('/api/v1/users', [
+        $this->actingAs(User::factory()->superadmin()->create())->postJson('/api/v1/users', [
             'name' => 'Old Style',
             'email' => 'old@ecg-exam.local',
             'password' => 'TempPassword1',
@@ -131,20 +131,35 @@ class QuestionStructureTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors(['role']);
     }
 
-    public function test_it_admins_have_no_directorate(): void
+    public function test_the_superadmin_role_is_never_given_or_taken_in_the_console(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $author = $this->author();
 
+        // An examiner can't be made a Superadmin (IT) here (only php artisan user:create-superadmin).
         $this->actingAs($itAdmin)
-            ->putJson("/api/v1/users/{$author->id}", ['role' => 'it-admin'])
+            ->putJson("/api/v1/users/{$author->id}", ['role' => 'superadmin'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['role']);
+
+        // ...and a Superadmin (IT) keeps that role; they have no directorate.
+        $other = User::factory()->superadmin()->create();
+        $this->assertNull($other->directorate_id);
+        $this->actingAs($itAdmin)
+            ->putJson("/api/v1/users/{$other->id}", ['role' => 'moderator'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['role']);
+
+        // Examiner <-> exam moderator is a normal change.
+        $this->actingAs($itAdmin)
+            ->putJson("/api/v1/users/{$author->id}", ['role' => 'moderator'])
             ->assertOk()
-            ->assertJsonPath('data.directorate_id', null);
+            ->assertJsonPath('data.role', 'moderator');
     }
 
     public function test_organisation_overview_lists_each_job_roles_subjects(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         $row = collect($this->actingAs($itAdmin)->getJson('/api/v1/admin/organisation')->json('data'))
             ->firstWhere('name', 'Transmission');

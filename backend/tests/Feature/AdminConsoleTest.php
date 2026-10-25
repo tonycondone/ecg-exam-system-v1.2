@@ -18,9 +18,9 @@ class AdminConsoleTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function itAdmin(): User
+    private function superadmin(): User
     {
-        $admin = User::factory()->itAdmin()->create(['name' => 'Ivy Admin']);
+        $admin = User::factory()->superadmin()->create(['name' => 'Ivy Admin']);
         $admin->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now()])->save();
 
         return $admin;
@@ -43,7 +43,7 @@ class AdminConsoleTest extends TestCase
 
     public function test_only_it_admins_can_open_the_console(): void
     {
-        foreach ([UserRole::Superadmin, UserRole::Admin] as $role) {
+        foreach ([UserRole::Moderator, UserRole::Examiner] as $role) {
             $user = User::factory()->create(['role' => $role]);
             foreach (['dashboard', 'activity', 'sign-ins', 'organisation'] as $endpoint) {
                 $this->actingAs($user)->getJson("/api/v1/admin/{$endpoint}")->assertStatus(403);
@@ -53,7 +53,7 @@ class AdminConsoleTest extends TestCase
 
     public function test_dashboard_reports_accounts_and_sign_ins(): void
     {
-        $admin = $this->itAdmin();
+        $admin = $this->superadmin();
         $ready = User::factory()->create();
         $ready->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now()])->save();
         $newStarter = User::factory()->create();
@@ -83,7 +83,7 @@ class AdminConsoleTest extends TestCase
 
     public function test_dashboard_range_can_be_changed(): void
     {
-        $admin = $this->itAdmin();
+        $admin = $this->superadmin();
 
         $this->actingAs($admin)->getJson('/api/v1/admin/dashboard?days=30')->assertJsonCount(30, 'data.series');
         // Anything else falls back to 7 days.
@@ -92,7 +92,7 @@ class AdminConsoleTest extends TestCase
 
     public function test_activity_log_describes_account_events_but_not_sign_ins(): void
     {
-        $admin = $this->itAdmin();
+        $admin = $this->superadmin();
         $ama = User::factory()->create(['name' => 'Ama Mensah']);
         $this->log($admin, 'user.created', 'user', $ama->id);
         $this->log($admin, 'user.password_reset', 'user', $ama->id);
@@ -111,7 +111,7 @@ class AdminConsoleTest extends TestCase
 
     public function test_sign_in_history_lists_successes_and_failures(): void
     {
-        $admin = $this->itAdmin();
+        $admin = $this->superadmin();
         $kofi = User::factory()->create(['name' => 'Kofi Boateng']);
         $this->log($kofi, 'auth.login.failed', 'auth', null, ['email' => $kofi->email, 'reason' => 'invalid_two_factor_code']);
         $this->log($kofi, 'auth.login', 'user', $kofi->id);
@@ -129,10 +129,10 @@ class AdminConsoleTest extends TestCase
 
     public function test_organisation_overview_counts_people_and_lists_job_roles(): void
     {
-        $admin = $this->itAdmin();
+        $admin = $this->superadmin();
         $grid = Directorate::factory()->create(['name' => 'Grid Operations', 'description' => 'Runs the grid']);
-        User::factory()->create(['role' => UserRole::Superadmin, 'directorate_id' => $grid->id, 'name' => 'Ama Owusu']);
-        User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $grid->id]);
+        User::factory()->create(['role' => UserRole::Moderator, 'directorate_id' => $grid->id, 'name' => 'Ama Owusu']);
+        User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $grid->id]);
         $lineman = JobRole::factory()->create(['directorate_id' => $grid->id, 'name' => 'Lineman']);
         \App\Models\Question::factory()->count(2)->create([
             'directorate_id' => $grid->id,
@@ -144,9 +144,9 @@ class AdminConsoleTest extends TestCase
             ->firstWhere('name', 'Grid Operations');
 
         $this->assertSame(2, $row['users_count']);
-        $this->assertSame(1, $row['superadmins_count']);
+        $this->assertSame(1, $row['moderators_count']);
         $this->assertSame('Runs the grid', $row['description']);
-        $this->assertSame(['Ama Owusu'], array_column($row['superadmins'], 'name'));
+        $this->assertSame(['Ama Owusu'], array_column($row['moderators'], 'name'));
         $this->assertSame(['Lineman'], array_column($row['job_roles'], 'name'));
         // A count only: IT admins never receive question content.
         $this->assertSame(2, $row['job_roles'][0]['questions_count']);
@@ -155,7 +155,7 @@ class AdminConsoleTest extends TestCase
 
     public function test_user_list_filters_by_status_and_reports_counts_and_last_login(): void
     {
-        $admin = $this->itAdmin();
+        $admin = $this->superadmin();
         $locked = User::factory()->create(['name' => 'Locked Person']);
         $locked->forceFill(['locked_at' => now()])->save();
         User::factory()->create(['name' => 'Gone Person', 'status' => 'inactive']);
@@ -166,8 +166,8 @@ class AdminConsoleTest extends TestCase
         $this->assertSame('locked', $response->json('data.0.account_status'));
 
         $all = $this->actingAs($admin)->getJson('/api/v1/users')->json();
-        $this->assertSame(1, $all['counts']['it-admin']);
-        $this->assertSame(2, $all['counts']['admin']);
+        $this->assertSame(1, $all['counts']['superadmin']);
+        $this->assertSame(2, $all['counts']['examiner']);
         $me = collect($all['data'])->firstWhere('id', $admin->id);
         $this->assertNotNull($me['last_login_at']);
         $this->assertSame('active', $me['account_status']);

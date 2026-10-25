@@ -34,18 +34,19 @@ The full local `.env` table and why each value matters is in
 a missing `.env` breaks the test suite in a misleading way — see the mistakes table
 below, entry 17.
 
-The local seeder creates demo directorates and an IT-admin account using the
+The local seeder creates demo directorates and a Superadmin (IT) account using the
 development-only credentials `it-admin@ecg-exam.local` / `password`. The account
 is marked to require a password change at sign-in and to enrol an authenticator
 app. **The seeder skips all demo data outside `local` and `testing`. Never use
 these credentials outside a local development environment.**
 
-To bootstrap the first IT admin in a deployed environment, run
-`php artisan user:create-first-it-admin` in an authenticated deployment console.
+To bootstrap the first Superadmin (IT) in a deployed environment, run
+`php artisan user:create-superadmin` in an authenticated deployment console.
 It prompts for the name, email and a confirmed temporary password without putting
 the password in shell history. The account must change its password and enrol in
-2FA at sign-in. The command refuses to create another IT admin when one already
-exists.
+2FA at sign-in. If a Superadmin (IT) already exists, the command asks before
+creating another; it is the only way to add one (the user console creates
+examiners and exam moderators only).
 
 The feature suite uses in-memory SQLite as configured in `phpunit.xml` (156 tests
 / 683 assertions as of the 2026-10-16 audit). `phpunit.xml` also pins
@@ -126,7 +127,7 @@ composer audit
 
    Do **not** run `php artisan migrate --seed` outside local/test environments.
    The seeder intentionally does not create bootstrap users or sample organisation
-   data there. After migrations, provision the first IT admin using the interactive
+   data there. After migrations, provision the first Superadmin (IT) using the interactive
    command described above.
 4. Keep `storage` and `bootstrap/cache` writable by the application user only.
    Serve the app exclusively over HTTPS, and configure the edge proxy to add HSTS

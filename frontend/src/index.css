@@ -1,6 +1,44 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+/*
+ * Theme (was tailwind.config.js before Tailwind 4): the ECG blue, matching the
+ * console tokens in src/ecg-theme.css (.app --blue), and Poppins.
+ */
+@theme {
+  --color-brand-50: #eef3fc;
+  --color-brand-100: #e2ebfb;
+  --color-brand-500: #2f6fe4;
+  --color-brand-600: #0d4fc4;
+  --color-brand-700: #0a3f9d;
+
+  --font-sans: 'Poppins', system-ui, sans-serif;
+}
+
+/*
+ * Tailwind 3 defaults that Tailwind 4 changed, kept so the pages look the same:
+ * - a plain `border` is light grey, not the text colour;
+ * - placeholders are grey-400;
+ * - buttons show the pointer cursor.
+ */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 html,
 body,

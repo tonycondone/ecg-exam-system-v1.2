@@ -9,7 +9,7 @@ export function ForgotPasswordPage() {
     <AuthCard
       icon="key"
       title="Forgot your password?"
-      lead="Passwords are reset by an IT admin. Ask them to set a temporary password for you."
+      lead="Passwords are reset by a Superadmin (IT). Ask them to set a temporary password for you."
     >
       <p className="notice info">
         When you next sign in with the temporary password, you&apos;ll be asked to choose a new

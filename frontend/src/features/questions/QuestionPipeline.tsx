@@ -40,7 +40,7 @@ const STAGES: { status: StageStatus; label: string; icon: IconName }[] = [
 
 export function QuestionPipeline() {
   const permissions = usePermissions();
-  const isSuperadmin = permissions.isSuperadmin();
+  const isModerator = permissions.isModerator();
 
   const { data: pipeline, isLoading } = useQuestionPipeline();
   const [selectedStage, setSelectedStage] = useState<StageStatus>('pending');
@@ -64,7 +64,7 @@ export function QuestionPipeline() {
 
   // Only superadmins review (QuestionPolicy::approve / reject), and only
   // pending questions can be reviewed.
-  const showActions = isSuperadmin && selectedStage === 'pending';
+  const showActions = isModerator && selectedStage === 'pending';
 
   const stageColumns: TableColumn<Question>[] = [
     {
@@ -78,7 +78,7 @@ export function QuestionPipeline() {
     },
     { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? '—' },
     { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? row.subject_id },
-    ...(isSuperadmin
+    ...(isModerator
       ? [
           {
             key: 'author',
@@ -111,7 +111,7 @@ export function QuestionPipeline() {
   // The stage that needs this person's attention turns red, like "Locked
   // out" on the IT admin dashboard: reviews for superadmins, rejected
   // questions (to fix and resubmit) for authors.
-  const urgent: StageStatus = isSuperadmin ? 'pending' : 'rejected';
+  const urgent: StageStatus = isModerator ? 'pending' : 'rejected';
 
   return (
     <>
@@ -141,7 +141,7 @@ export function QuestionPipeline() {
           <h2>{stageLabel} questions</h2>
           <span className="count">
             {total} question{total === 1 ? '' : 's'} in the bank
-            {isSuperadmin ? ' for your directorate' : ' written by you'}
+            {isModerator ? ' for your directorate' : ' written by you'}
           </span>
         </div>
         <div className="box-body" ref={listRef}>

@@ -6,7 +6,7 @@ export function UnauthorizedPage() {
       <h1 className="text-3xl font-bold text-gray-900">403 — Unauthorized</h1>
       <p className="max-w-md text-gray-600">
         You don&apos;t have permission to view this page. If you believe this is a mistake,
-        contact your IT administrator.
+        contact your Superadmin (IT).
       </p>
       <Link to="/dashboard" className="text-brand-600 hover:underline">
         Back to dashboard

@@ -54,9 +54,9 @@ export interface OrganisationDirectorate {
   code: string | null;
   description: string | null;
   users_count: number;
-  superadmins_count: number;
+  moderators_count: number;
   /** Active superadmins, names only. */
-  superadmins: { id: number; name: string }[];
+  moderators: { id: number; name: string }[];
   job_roles: OrganisationJobRole[];
 }
 

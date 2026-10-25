@@ -11,10 +11,11 @@ export function initials(name: string): string {
     .toUpperCase();
 }
 
+/** Display names; they match UserRole::label() on the backend. */
 const ROLE_LABELS: Record<UserRole, string> = {
-  'it-admin': 'IT admin',
-  superadmin: 'Superadmin',
-  admin: 'Examiner',
+  superadmin: 'Superadmin (IT)',
+  moderator: 'Exam Moderator',
+  examiner: 'Examiner',
 };
 
 /** "1 job role", "3 job roles". */

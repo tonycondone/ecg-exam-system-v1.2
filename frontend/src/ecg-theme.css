@@ -21,11 +21,19 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body { margin: 0; font-family: 'Poppins', system-ui, sans-serif; font-size: 14px; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
-h1, h2, h3, p { margin: 0; }
-a { color: var(--link); text-decoration: none; font-weight: 500; }
-a:hover { text-decoration: underline; }
-button { font: inherit; color: inherit; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+/*
+ * Plain-element defaults sit in Tailwind's "base" layer: Tailwind 4 puts its
+ * utilities in a cascade layer, and unlayered rules always beat layered ones,
+ * so outside a layer these would override classes such as mb-6, text-white or
+ * focus-visible:outline-brand-600 on the same element.
+ */
+@layer base {
+  h1, h2, h3, p { margin: 0; }
+  a { color: var(--link); text-decoration: none; font-weight: 500; }
+  a:hover { text-decoration: underline; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+}
 .muted { color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
@@ -563,6 +571,8 @@ body > .menu button.bad { color: var(--red); }
 .act button { height: 28px; padding: 0 12px; border: 1px solid var(--link); border-radius: 3px; background: none; color: var(--link); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .act button:hover { background: var(--blue-soft); }
 .setup { padding: 18px 20px 20px; text-align: center; }
+/* "ring" is also a Tailwind utility (an outline); the chart must not get one. */
+svg.ring { box-shadow: none; }
 .ring circle { fill: none; stroke-width: 3.2; }
 .ring .none { stroke: var(--track); } .ring .blue { stroke: var(--blue); } .ring .yellow { stroke: var(--yellow); } .ring .red { stroke: var(--red-fill); }
 .setup-3 { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; }
@@ -590,8 +600,9 @@ body > .menu button.bad { color: var(--red); }
 [data-theme='dark'] .app .border-gray-100,
 [data-theme='dark'] .app .border-gray-200 { border-color: var(--line); }
 [data-theme='dark'] .app .border-gray-300 { border-color: var(--input-line); }
-[data-theme='dark'] .app .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
-[data-theme='dark'] .app .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--line); }
+/* Tailwind 4 puts the divider border on every child except the last. */
+[data-theme='dark'] .app .divide-gray-100 > :not(:last-child),
+[data-theme='dark'] .app .divide-gray-200 > :not(:last-child) { border-color: var(--line); }
 [data-theme='dark'] .app .text-brand-600,
 [data-theme='dark'] .app .text-brand-700 { color: var(--link); }
 [data-theme='dark'] .app .border-brand-600 { border-color: var(--link); }

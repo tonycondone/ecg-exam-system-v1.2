@@ -111,7 +111,7 @@ export function QuestionImportPage() {
         <form onSubmit={onRead} className="flex flex-col gap-6">
           <p className="text-sm text-gray-600">
             Upload a Word document of questions with their answers. You&apos;ll see what was read before anything is
-            saved, then every question goes to a superadmin for approval.
+            saved, then every question goes to an exam moderator for approval.
           </p>
 
           <section className="grid gap-4 rounded-lg border border-gray-200 bg-white p-5 sm:grid-cols-2">
@@ -267,7 +267,7 @@ function PreviewList({
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+      <section className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-xs">
         <div className="min-w-0 flex-1">
           <p className="font-medium text-gray-900">
             {total} {total === 1 ? 'question' : 'questions'} read from {fileName}

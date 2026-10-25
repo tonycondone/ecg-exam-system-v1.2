@@ -80,7 +80,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'active', 'session.current', 'password.changed'])->group(function () {
 
         // IT admin console (accounts and organisation only - no question data).
-        Route::prefix('admin')->middleware('role:it-admin')->group(function () {
+        Route::prefix('admin')->middleware('role:superadmin')->group(function () {
             Route::get('dashboard', AdminDashboardController::class);
             Route::get('activity', [AdminLogController::class, 'activity']);
             Route::get('sign-ins', [AdminLogController::class, 'signIns']);

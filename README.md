@@ -35,18 +35,18 @@ change is audit-logged.
 - **Auth** — Sanctum SPA cookie sessions with CSRF, plus bearer-token fallback
   for non-browser clients. Sign-in is two-step: password, then a TOTP code from
   an authenticator app (mandatory for every account). Login is throttled and
-  repeated failures lock the account until an IT admin unlocks it. Temporary
+  repeated failures lock the account until a Superadmin (IT) unlocks it. Temporary
   passwords must be replaced before anything else is reachable; password and
   2FA resets sign the user out on every other device.
-- **RBAC** — roles are `it-admin`, `superadmin` and `admin`. Rules are enforced
+- **RBAC** — roles are `superadmin`, `moderator` and `examiner`. Rules are enforced
   server-side in `backend/app/Policies/` and mirrored in the SPA route guards
-  (`frontend/src/hooks/usePermissions.ts`). IT admins manage accounts and
+  (`frontend/src/hooks/usePermissions.ts`). Superadmins (IT) manage accounts and
   organisation data and never see question content.
 - **Question bank** — draft → pending → approved/rejected with versioning.
   Every edit creates a new `question_versions` row. Archive/restore are
-  admin controls. Questions can be bulk-imported from Word (preview → confirm
+  examiner controls. Questions can be bulk-imported from Word (preview → confirm
   → pending).
-- **Question sets** — superadmins draw random sets from approved questions
+- **Question sets** — exam moderators draw random sets from approved questions
   (a clear 422 when the pool is too small). Each drawn row freezes the
   `question_version_id` used at draw time, then the set exports to Word as a
   paper plus answer key.
@@ -54,11 +54,11 @@ change is audit-logged.
   sign-in history and an organisation tree (directorates → job roles → subjects
   with counts only).
 - **Taxonomy** — directorate → job role → subject, plus departments. Managed by
-  IT admins; superadmins may add subjects and job roles within their own
+  Superadmins (IT); exam moderators may add subjects and job roles within their own
   directorate.
 - **UI** — Tailwind plus SAPUI5 / OpenUI5 web components for Fiori-styled
-  controls (`Modal`, `AppLayout`). Dark mode is available to admins and
-  superadmins.
+  controls (`Modal`, `AppLayout`). Dark mode is available to examiners and
+  exam moderators.
 
 ## Repository layout
 
@@ -75,7 +75,7 @@ frontend/
     api/           Axios client + per-resource API modules
     components/    Reusable UI (Button, Table, Modal, Pager, AppLayout …)
     pages/         One component per route
-    pages/admin/   IT-admin console pages
+    pages/admin/   Superadmin (IT) console pages
     features/      Domain hooks grouped by feature (questions/)
     hooks/         useAuth, usePermissions
     routes/        AppRoutes.tsx — central route table with role guards
@@ -165,16 +165,16 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-The local seeder creates demo directorates and an IT-admin account using the
+The local seeder creates demo directorates and a Superadmin (IT) account using the
 development-only credentials `it-admin@ecg-exam.local` / `password`. The account
 is marked to require a password change at sign-in and to enrol an authenticator
 app. **The seeder skips all demo data outside `local` and `testing`. Never use
 these credentials outside a local development environment.**
 
-To bootstrap the first IT admin in a deployed environment, run
-`php artisan user:create-first-it-admin` in an authenticated deployment console.
+To bootstrap the first Superadmin (IT) in a deployed environment, run
+`php artisan user:create-superadmin` in an authenticated deployment console.
 It prompts for name, email and a confirmed temporary password without putting the
-password in shell history. The command refuses to create another IT admin when
+password in shell history. The command asks before creating another Superadmin (IT) when
 one already exists.
 
 ### Frontend (separate terminal)
@@ -200,8 +200,8 @@ Two processes should be running for the local development flow:
 - **Backend** — `php artisan serve` on `http://127.0.0.1:8000`.
 - **Frontend** — `npm run dev` on `http://localhost:3000`.
 
-Open `http://localhost:3000`, sign in with the seeded IT-admin credentials, then
-enter the six-digit TOTP code from your authenticator app. The IT-admin dashboard
+Open `http://localhost:3000`, sign in with the seeded Superadmin (IT) credentials, then
+enter the six-digit TOTP code from your authenticator app. The Superadmin (IT) dashboard
 opens next. First sign-in also forces a password change and 2FA enrolment.
 
 ## Verification
@@ -326,7 +326,7 @@ The production build (`vite.config.ts`) turns sourcemaps off and chunks vendors
 ### Question lifecycle and versioning
 
 Questions move `draft` → `pending` → `approved` / `rejected`, with
-`archived`/`restore` as admin controls that pull a question out of the active
+`archived`/`restore` as exam moderator controls that pull a question out of the active
 pool without destroying history. Every edit — on a draft or on a previously
 approved question — creates a new `question_versions` row; `questions.current_version_id`
 points to the active one. Approving or rejecting a pending version writes an
@@ -344,7 +344,7 @@ one request.
 
 ### Frozen question-set snapshots
 
-When a superadmin draws a question set (`POST /question-sets/generate`),
+When an exam moderator draws a question set (`POST /question-sets/generate`),
 `generated_set_questions.question_version_id` stores the version that was active
 at draw time. Later edits to a question never change an already-drawn set — that
 is the point of the versioning design. Sets export to Word at
@@ -354,20 +354,20 @@ is the point of the versioning design. Sets export to Word at
 
 The SPA (`frontend/src/routes/AppRoutes.tsx`) splits by role:
 
-- **it-admin** lands on the account console: users, directorates, job roles,
-  departments, activity log, sign-in history, account settings. IT admins manage
+- **Superadmin (IT)** lands on the account console: users, directorates, job roles,
+  departments, activity log, sign-in history, account settings. Superadmins (IT) manage
   accounts and never see question content (the API returns 403).
-- **admin / superadmin** get the authoring workspace: question list/editor, Word
-  import, pipeline board. Superadmins additionally get the approval queue,
+- **examiner / exam moderator** get the authoring workspace: question list/editor, Word
+  import, pipeline board. Exam moderators additionally get the approval queue,
   question bank and question sets.
 - **candidates** do not exist in this release (removed on purpose).
 
 ### RBAC
 
-`users.role` enum: `it-admin` → `superadmin` → `admin`. Key policy rules
+`users.role` enum: `superadmin` → `moderator` → `examiner`. Key policy rules
 (from `backend/app/Policies/`, mirrored in `frontend/src/hooks/usePermissions.ts`):
 
-| Action | it-admin | superadmin | admin |
+| Action | Superadmin (IT) | Exam moderator | Examiner |
 | --- | :-: | :-: | :-: |
 | Create/edit users, unlock, reset password/2FA | ✅ | ❌ | ❌ |
 | View users list | ✅ | ✅ | ✅ |
@@ -378,7 +378,7 @@ The SPA (`frontend/src/routes/AppRoutes.tsx`) splits by role:
 | Submit question for review | ❌ | ✅ | ✅ (own) |
 | **Approve / reject / archive question** | ❌ | ✅ (own dir.) | ❌ |
 | Draw question sets | ❌ | ✅ (own dir.) | ❌ |
-| IT admin console (dashboard, logs, organisation) | ✅ | ❌ | ❌ |
+| Superadmin (IT) console (dashboard, logs, organisation) | ✅ | ❌ | ❌ |
 
 Viewing lists of directorates, job roles and subjects is allowed to every
 authenticated role (they feed dropdowns); mutation is restricted as above.
@@ -388,7 +388,7 @@ Authentication is **Laravel Sanctum SPA cookie auth** for the React frontend
 automatic fallback to bearer tokens for non-SPA clients that do not send a
 session. Sign-in is two-step: password, then a TOTP authenticator code
 (mandatory for every account). Repeated failures lock the account until an IT
-admin unlocks it; password and authenticator resets bump `users.session_version`
+Superadmin (IT) unlocks it; password and authenticator resets bump `users.session_version`
 so every other session is signed out on its next request; temporary passwords
 force a change before anything else is reachable.
 
@@ -396,8 +396,8 @@ force a change before anything else is reachable.
 
 The original plan's `roles` table was ambiguous: it conflated an
 organisational/exam category (for example "Power Systems Engineer") with the
-authentication/authorization role already present on `users.role` (admin,
-superadmin, it-admin). This build renames that organisational table to `job_roles`
+authentication/authorization role already present on `users.role` (examiner,
+exam moderator, Superadmin (IT)). This build renames that organisational table to `job_roles`
 to remove the ambiguity. The public API route path stays at
 `/directorates/{directorate}/roles` to match the spec's endpoint naming, even
 though the underlying model and table are `JobRole` / `job_roles`.
@@ -415,7 +415,7 @@ though the underlying model and table are `JobRole` / `job_roles`.
 
 ## Known limitations
 
-- No email service: password recovery is admin-driven (an IT admin issues a
+- No email service: password recovery is admin-driven (a Superadmin (IT) issues a
   temporary password). Two-factor recovery is `php artisan user:reset-2fa`.
 - Essay questions are authored but nothing is auto-marked. This release draws
   and exports sets; there is no online attempt marking.

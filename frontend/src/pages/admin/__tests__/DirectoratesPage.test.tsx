@@ -29,8 +29,8 @@ const organisation: OrganisationDirectorate[] = [
     code: null,
     description: 'Medium and low-voltage network operations',
     users_count: 14,
-    superadmins_count: 1,
-    superadmins: [{ id: 5, name: 'Ama Owusu' }],
+    moderators_count: 1,
+    moderators: [{ id: 5, name: 'Ama Owusu' }],
     job_roles: [
       {
         id: 7,
@@ -48,8 +48,8 @@ const organisation: OrganisationDirectorate[] = [
     code: null,
     description: null,
     users_count: 1,
-    superadmins_count: 0,
-    superadmins: [],
+    moderators_count: 0,
+    moderators: [],
     job_roles: [],
   },
 ];
@@ -81,7 +81,7 @@ describe('DirectoratesPage', () => {
 
     expect(await screen.findByText('Distribution Directorate')).toBeInTheDocument();
     expect(screen.getByText('Ama Owusu')).toBeInTheDocument();
-    expect(screen.getByText('No superadmin yet')).toBeInTheDocument();
+    expect(screen.getByText('No exam moderator yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /No job roles/ })).toBeInTheDocument();
   });
 

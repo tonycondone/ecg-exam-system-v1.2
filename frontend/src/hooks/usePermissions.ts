@@ -4,9 +4,9 @@ import type { UserRole } from '@/types';
 export interface PermissionHelpers {
   role: UserRole | null;
   hasRole: (...roles: UserRole[]) => boolean;
+  isModerator: () => boolean;
+  isExaminer: () => boolean;
   isSuperadmin: () => boolean;
-  isAdmin: () => boolean;
-  isItAdmin: () => boolean;
   /** Only superadmins approve/reject questions. */
   canApprove: () => boolean;
   /** Only it-admin may manage users and directorates. */
@@ -32,12 +32,12 @@ export function usePermissions(): PermissionHelpers {
   return {
     role,
     hasRole,
+    isModerator: () => hasRole('moderator'),
+    isExaminer: () => hasRole('examiner'),
     isSuperadmin: () => hasRole('superadmin'),
-    isAdmin: () => hasRole('admin'),
-    isItAdmin: () => hasRole('it-admin'),
-    canApprove: () => hasRole('superadmin'),
-    canManageUsers: () => hasRole('it-admin'),
-    canManageQuestions: () => hasRole('admin', 'superadmin'),
-    canDrawSets: () => hasRole('superadmin'),
+    canApprove: () => hasRole('moderator'),
+    canManageUsers: () => hasRole('superadmin'),
+    canManageQuestions: () => hasRole('examiner', 'moderator'),
+    canDrawSets: () => hasRole('moderator'),
   };
 }

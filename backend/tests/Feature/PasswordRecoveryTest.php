@@ -27,20 +27,20 @@ class PasswordRecoveryTest extends TestCase
 
     public function test_new_users_must_change_their_temporary_password(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         $this->actingAs($itAdmin)->postJson('/api/v1/users', [
             'name' => 'New Starter',
             'email' => 'new.starter@ecg-exam.local',
             'password' => 'TempPassword1',
-            'role' => 'admin',
+            'role' => 'examiner',
             'directorate_id' => \App\Models\Directorate::factory()->create()->id,
         ])->assertCreated()->assertJsonPath('data.must_change_password', true);
     }
 
     public function test_it_admin_can_reset_a_password(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $user = User::factory()->create(['password' => 'forgotten-password']);
         $user->forceFill(['locked_at' => now(), 'failed_login_attempts' => 3])->save();
         $user->createToken('api');
@@ -61,7 +61,7 @@ class PasswordRecoveryTest extends TestCase
     {
         $target = User::factory()->create();
 
-        foreach ([UserRole::Superadmin, UserRole::Admin] as $role) {
+        foreach ([UserRole::Moderator, UserRole::Examiner] as $role) {
             $actor = User::factory()->create(['role' => $role]);
 
             $this->actingAs($actor)

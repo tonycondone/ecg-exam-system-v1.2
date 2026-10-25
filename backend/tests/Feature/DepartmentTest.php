@@ -20,7 +20,7 @@ class DepartmentTest extends TestCase
 
     public function test_it_admin_can_create_a_department_for_a_directorate(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $directorate = Directorate::factory()->create();
 
         $response = $this->actingAs($itAdmin)->postJson('/api/v1/departments', [
@@ -45,7 +45,7 @@ class DepartmentTest extends TestCase
     {
         $directorate = Directorate::factory()->create();
         $admin = User::factory()->create([
-            'role' => UserRole::Admin,
+            'role' => UserRole::Examiner,
             'directorate_id' => $directorate->id,
         ]);
 
@@ -62,7 +62,7 @@ class DepartmentTest extends TestCase
     public function test_superadmins_cannot_create_a_department(): void
     {
         $directorate = Directorate::factory()->create();
-        $superadmin = User::factory()->create(['role' => UserRole::Superadmin, 'directorate_id' => $directorate->id]);
+        $superadmin = User::factory()->create(['role' => UserRole::Moderator, 'directorate_id' => $directorate->id]);
 
         $response = $this->actingAs($superadmin)->postJson('/api/v1/departments', [
             'directorate_id' => $directorate->id,
@@ -76,7 +76,7 @@ class DepartmentTest extends TestCase
 
     public function test_create_requires_directorate_name_and_unique_code(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         Department::factory()->create(['code' => 'TAKEN']);
 
@@ -91,7 +91,7 @@ class DepartmentTest extends TestCase
 
     public function test_it_admin_can_update_a_department(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $department = Department::factory()->create(['name' => 'Old name']);
 
         $response = $this->actingAs($itAdmin)
@@ -106,7 +106,7 @@ class DepartmentTest extends TestCase
 
     public function test_admins_cannot_delete_a_department(): void
     {
-        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $admin = User::factory()->create(['role' => UserRole::Examiner]);
         $department = Department::factory()->create();
 
         $response = $this->actingAs($admin)
@@ -118,7 +118,7 @@ class DepartmentTest extends TestCase
 
     public function test_it_admin_can_delete_a_department(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $department = Department::factory()->create();
 
         $response = $this->actingAs($itAdmin)

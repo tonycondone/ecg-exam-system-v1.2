@@ -43,8 +43,8 @@ class DuplicateQuestionTest extends TestCase
         $this->directorate = Directorate::factory()->create();
         $this->lineman = JobRole::factory()->create(['directorate_id' => $this->directorate->id]);
         $this->safety = Subject::factory()->create(['job_role_id' => $this->lineman->id]);
-        $this->admin = User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]);
-        $this->superadmin = User::factory()->create(['role' => UserRole::Superadmin, 'directorate_id' => $this->directorate->id]);
+        $this->admin = User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->directorate->id]);
+        $this->superadmin = User::factory()->create(['role' => UserRole::Moderator, 'directorate_id' => $this->directorate->id]);
     }
 
     private function payload(string $text, array $overrides = []): array
@@ -134,7 +134,7 @@ class DuplicateQuestionTest extends TestCase
 
     public function test_admins_are_not_told_which_question_another_admin_wrote(): void
     {
-        $colleague = User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->directorate->id]);
+        $colleague = User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->directorate->id]);
         $this->inBank('Overhead lines are treated as live.', QuestionStatus::Pending, $colleague);
 
         $this->write($this->admin, 'Overhead lines are treated as live.')

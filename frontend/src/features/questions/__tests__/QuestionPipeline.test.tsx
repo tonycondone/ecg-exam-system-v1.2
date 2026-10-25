@@ -42,7 +42,7 @@ function buildUser(role: UserRole): User {
   };
 }
 
-function renderPage(role: UserRole = 'superadmin') {
+function renderPage(role: UserRole = 'moderator') {
   const authValue: AuthContextValue = {
     user: buildUser(role),
     isAuthenticated: true,
@@ -180,14 +180,14 @@ describe('QuestionPipeline', () => {
       data: [{ ...stageQuestion, status: 'pending' }],
       meta: { current_page: 1, last_page: 1, per_page: 25, total: 1 },
     });
-    renderPage('admin');
+    renderPage('examiner');
 
     await screen.findByRole('cell', { name: /P wave represent/i });
     expect(screen.queryByRole('button', { name: 'Question actions' })).not.toBeInTheDocument();
   });
 
   it('hides archive controls from admins', async () => {
-    renderPage('admin');
+    renderPage('examiner');
 
     await screen.findByRole('button', { name: /Pending review/i });
     await waitFor(() => expect(listQuestions).toHaveBeenCalled());

@@ -53,7 +53,7 @@ export function BackToLogin() {
   );
 }
 
-export function HelpRow({ children = 'Contact your IT admin' }: { children?: ReactNode }) {
+export function HelpRow({ children = 'Contact your Superadmin (IT)' }: { children?: ReactNode }) {
   return (
     <div className="links">
       <span>Lost your phone?</span>

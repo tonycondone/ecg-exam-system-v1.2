@@ -33,7 +33,7 @@ const signedInUser: User = {
   name: 'Staff Member',
   email: 'staff@ecg.test',
   staff_id: null,
-  role: 'admin',
+  role: 'examiner',
   status: 'active',
   locked_at: null,
   failed_login_attempts: 0,

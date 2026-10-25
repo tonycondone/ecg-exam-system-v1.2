@@ -31,7 +31,7 @@ class OrganisationCacheTest extends TestCase
     {
         parent::setUp();
 
-        $this->itAdmin = User::factory()->itAdmin()->create();
+        $this->itAdmin = User::factory()->superadmin()->create();
         $this->grid = Directorate::factory()->create(['name' => 'Grid Operations']);
     }
 
@@ -110,16 +110,16 @@ class OrganisationCacheTest extends TestCase
         $this->assertSame(2, $cachedRole['subjects'][0]['questions_count']);
     }
 
-    public function test_people_changes_update_the_cached_superadmins_and_counts(): void
+    public function test_people_changes_update_the_cached_moderators_and_counts(): void
     {
         $this->tree();
 
-        $kofi = User::factory()->create(['role' => UserRole::Admin, 'directorate_id' => $this->grid->id, 'name' => 'Kofi']);
+        $kofi = User::factory()->create(['role' => UserRole::Examiner, 'directorate_id' => $this->grid->id, 'name' => 'Kofi']);
         $this->assertSame(1, $this->cachedGrid()['users_count']);
-        $this->assertSame([], $this->cachedGrid()['superadmins']);
+        $this->assertSame([], $this->cachedGrid()['moderators']);
 
-        $this->actingAs($this->itAdmin)->putJson("/api/v1/users/{$kofi->id}", ['role' => 'superadmin'])->assertOk();
-        $this->assertSame(['Kofi'], array_column($this->cachedGrid()['superadmins'], 'name'));
+        $this->actingAs($this->itAdmin)->putJson("/api/v1/users/{$kofi->id}", ['role' => 'moderator'])->assertOk();
+        $this->assertSame(['Kofi'], array_column($this->cachedGrid()['moderators'], 'name'));
     }
 
     public function test_unrelated_changes_leave_the_cache_alone(): void

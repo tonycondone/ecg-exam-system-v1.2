@@ -2,7 +2,7 @@
 
 A summary of everything changed in this round of work, starting from the
 sign-in screen. The system is now a **question bank** for ECG: people write
-questions for a job role, superadmins approve them, and approved questions are
+questions for a job role, exam moderators approve them, and approved questions are
 drawn into question papers. Exams and candidates have been removed.
 
 How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -14,16 +14,16 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 | Change | What it does |
 |---|---|
 | Staff ID | Accounts can carry an optional, unique staff ID |
-| Lockout | 3 wrong attempts in a row lock the account, whichever computer or network they come from. The count never resets with time; only an IT admin unlocks it (Users page, or `php artisan user:unlock <email>`) |
+| Lockout | 3 wrong attempts in a row lock the account, whichever computer or network they come from. The count never resets with time; only a Superadmin (IT) unlocks it (Users page, or `php artisan user:unlock <email>`) |
 | Password policy | At least 10 characters with upper and lower case letters and a number, and not found in known data breaches (checked against Have I Been Pwned without sending the password) |
 | Timing-safe sign-in | A wrong email takes as long to refuse as a wrong password, so nobody can tell which emails have accounts |
-| Temporary passwords | IT admins create accounts and reset passwords with a temporary password; the person must choose their own before they can do anything else |
-| Forgot password | There is no self-service reset; the page tells people to ask their IT admin |
+| Temporary passwords | Superadmins (IT) create accounts and reset passwords with a temporary password; the person must choose their own before they can do anything else |
+| Forgot password | There is no self-service reset; the page tells people to ask their Superadmin (IT) |
 | Two-factor sign-in | Required for everyone, using Microsoft Authenticator (or any authenticator app). A correct password only gets you to the code step; no session or token exists until the 6-digit code is verified. Secrets are encrypted, a code can't be used twice, and 3 wrong codes lock the account |
 | Passkeys | Instead of typing the 6-digit code, people can confirm sign-in with a passkey (phone, fingerprint, face or Windows Hello). Same rules as the code: the password step only gives a challenge, failed passkey checks count towards the lockout, and a passkey-only account is never asked for a code (Tony Condone) |
-| Lost phone | IT admins can reset someone's authenticator (Users page, or `php artisan user:reset-2fa <email>`); this also removes their passkeys, and they set up a second step again at next sign-in |
+| Lost phone | Superadmins (IT) can reset someone's authenticator (Users page, or `php artisan user:reset-2fa <email>`); this also removes their passkeys, and they set up a second step again at next sign-in |
 | Sign-out everywhere | Deactivating or locking an account ends it immediately. Resetting a password or authenticator signs the person out on every device; replacing a temporary password keeps the current device and signs out the others. Works with database or Redis sessions |
-| Rate limits | The whole API is throttled, with tighter limits on the password and code steps |
+| Rate limits | The whole API is throttled, with tighter limits on the password and code steps. Limits count per person (signed-in user, email, or sign-in attempt for the code/passkey step), so an office or exam hall sharing one IP doesn't block itself; per-IP limits are only high flood ceilings |
 
 ## 2. Look and feel
 
@@ -32,7 +32,7 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
   app.
 - New sign-in screens: password, authenticator setup with a QR code, and a
   6-digit code entry that accepts paste.
-- **IT admin console**: dashboard (sign-ins chart, account totals, setup
+- **Superadmin (IT) console**: dashboard (sign-ins chart, account totals, setup
   progress, recent activity, locked accounts), Users, Directorates, Job roles,
   Activity log, Sign-in history and Account settings.
 - **Dark mode for every role** (moon button in the top bar or the account
@@ -43,7 +43,7 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - **Directorate → Job role → Subject → Question.** Training programs, topics and
   cohorts were removed.
 - **Directorates page** is a list: one row per directorate with people, its
-  superadmin (red when there is none), and its job roles in a compact dropdown.
+  exam moderator (red when there is none), and its job roles in a compact dropdown.
   Add or edit a directorate on its own page.
 - **Job roles page** is a list: one row per job role with its directorate,
   question count, and subjects in a dropdown. Add or edit job roles and add
@@ -54,17 +54,21 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## 4. Roles
 
-Three roles. Candidates were turned into deactivated admins.
+Three roles, with the names agreed with Tony (migration `000035` renamed the
+stored values: it-admin → superadmin, superadmin → moderator, admin → examiner).
+Candidates were turned into deactivated examiners. The user console creates
+examiners and exam moderators; a Superadmin (IT) is created with
+`php artisan user:create-superadmin`.
 
-| | IT admin | Admin | Superadmin |
+| | Superadmin (IT) | Examiner | Exam moderator |
 |---|---|---|---|
 | Accounts, directorates, job roles, subjects | ✓ | | |
 | Write questions (any job role in their directorate) | | ✓ | ✓ |
 | See questions | never | only their own | all submitted ones in their directorate, plus their own drafts |
 
-A **draft is private to whoever wrote it**, superadmins included: nobody else
-sees it, counts it on the dashboard or edits it until it is submitted. When a
-superadmin edits someone else's approved or rejected question it goes straight
+A **draft is private to whoever wrote it**, exam moderators included: nobody else
+sees it, counts it on the dashboard or edits it until it is submitted. When an
+exam moderator edits someone else's approved or rejected question it goes straight
 back to Pending for approval; an author editing their own goes back to Draft.
 Saving a question without changing anything no longer adds a version, and the
 editor says "Changes saved." after a save.
@@ -77,10 +81,10 @@ editor says "Changes saved." after a save.
   questions were removed: they can't be written, edited into or uploaded, and the
   ones that existed were deleted (sets that used one were renumbered, and a set
   left empty was removed).
-- **Dashboard** for admins and superadmins: five stage cards (Draft, Pending
+- **Dashboard** for examiners and exam moderators: five stage cards (Draft, Pending
   review, Approved, Rejected, Archived) in the console style, with the list for
   the chosen stage underneath. The stage needing attention turns red.
-- **Approving**: superadmins approve or reject pending questions from an Actions
+- **Approving**: exam moderators approve or reject pending questions from an Actions
   dropdown on the dashboard and the Approvals page, or from buttons on the
   question itself. Rejecting asks for a reason the author sees.
 - **Archive and restore** are on the question's own page.
@@ -95,10 +99,10 @@ editor says "Changes saved." after a save.
   ignored). Writing, editing, bulk upload (questions already in the bank, or
   repeated in the same document) and restoring an archived question are all
   checked. Draft, pending and approved questions count; rejected and archived
-  ones don't, so a rejected question can be rewritten. Admins are only told
+  ones don't, so a rejected question can be rewritten. Examiners are only told
   "already in the bank", never which colleague's question it matches.
 
-## 6. Question sets (superadmins)
+## 6. Question sets (exam moderators)
 
 - Draw a random set of approved questions for a job role, optionally one
   subject, choosing **how many of each difficulty** (e.g. 30 easy, 15 medium,
@@ -126,7 +130,7 @@ editor says "Changes saved." after a save.
 
 ## 8. Security audit (pull request #1, Tony Condone)
 
-- `php artisan user:create-first-it-admin` creates the first IT admin on a new
+- `php artisan user:create-superadmin` creates the first Superadmin (IT) on a new
   server, asking for the password interactively so it never lands in shell
   history.
 - The database seeder only creates demo accounts on local and test machines.
@@ -191,6 +195,7 @@ requests (CVE-2026-109618 and CVE-2026-109619), already being exploited.
 | `000032` | **Deletes essay questions**, fixing question sets that used them. Not reversible: back up first |
 | `000033` | Passkeys table (`webauthn_credentials`) |
 | `000034` | Question text fingerprint for the duplicate check (filled in for existing questions) |
+| `000035` | Renames the stored roles: it-admin → superadmin (Superadmin (IT)), superadmin → moderator (Exam Moderator), admin → examiner (Examiner). Permissions unchanged; reversible |
 
 ## 12. Checks
 
@@ -204,5 +209,5 @@ requests (CVE-2026-109618 and CVE-2026-109619), already being exploited.
   build tools. Fixing them needs Tailwind 4, which changes some default styles
   and needs Chrome/Edge 111+, Safari 16.4+ or Firefox 128+. Left on Tailwind 3
   until staff browsers are confirmed.
-- A superadmin can currently approve their own question.
+- An exam moderator can currently approve their own question.
 - The README's architecture notes still describe the old exam features.

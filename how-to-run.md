@@ -86,14 +86,14 @@ The full local `.env` table and why each value matters is in
 `php artisan migrate --seed` outside `local`/`testing` environments — the seeder
 intentionally does not create bootstrap users or sample data elsewhere.
 
-The local seeder creates an IT admin with the development-only credentials
+The local seeder creates a Superadmin (IT) with the development-only credentials
 `it-admin@ecg-exam.local` / `password`. The account is marked to require a
 password change at sign-in and to enrol an authenticator app.
 
-To bootstrap the first IT admin in a deployed environment instead of seeding,
-run `php artisan user:create-first-it-admin` in an authenticated deployment
+To bootstrap the first Superadmin (IT) in a deployed environment instead of seeding,
+run `php artisan user:create-superadmin` in an authenticated deployment
 console. It prompts for name, email and a confirmed temporary password without
-putting the password in shell history, and refuses to create another IT admin
+putting the password in shell history, and asks before creating another Superadmin (IT)
 when one already exists.
 
 ## Step 3 — Frontend install
@@ -130,7 +130,7 @@ npm run dev
 
 This starts on `http://localhost:3000`.
 
-Open `http://localhost:3000`, sign in with the seeded IT-admin credentials, then
+Open `http://localhost:3000`, sign in with the seeded Superadmin (IT) credentials, then
 enter the six-digit TOTP code from your authenticator app. First sign-in also
 forces a password change and 2FA enrolment.
 

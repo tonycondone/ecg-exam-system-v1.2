@@ -23,6 +23,7 @@ tree, adds database indexes, and moves login sessions to Redis.
 | Redis | 7+ | Holds sessions (db 0) and the cache (db 1) |
 | Node.js | 20+ | Only to build the frontend; not needed at runtime |
 | HTTPS | required | Session cookies are `Secure`; sign-in will not work over plain HTTP |
+| Browsers (users, lab PCs) | Chrome/Edge 111+, Safari 16.4+, Firefox 128+ | The interface uses Tailwind CSS 4; older browsers show pages unstyled |
 
 The server must be able to reach `https://api.pwnedpasswords.com` (outbound
 HTTPS). New passwords are checked against known data breaches; only the
@@ -35,7 +36,7 @@ deliberately: `PASSWORD_BREACH_CHECK=false`.
 ## 1. Back up first
 
 This release contains a migration that **permanently deletes exam data and
-changes every candidate into a deactivated admin** (see step 4). Take both
+changes every candidate into a deactivated examiner** (see step 4). Take both
 backups before doing anything else:
 
 ```bash
@@ -107,8 +108,32 @@ QUEUE_CONNECTION=sync
 
 > **Never change `APP_KEY` on a live system.** It encrypts every user's
 > authenticator secret. A new key makes all of them unreadable, so every
-> person, IT admins included, has to be reset with `user:reset-2fa` and
+> person, Superadmins (IT) included, has to be reset with `user:reset-2fa` and
 > enrol again. It also signs everyone out.
+
+### Behind a load balancer (two or more app servers)
+
+The app keeps nothing important on an app server, so any number of identical
+copies can sit behind a load balancer. Every copy must have:
+
+- **The same code version and the same `.env`**, above all the same `APP_KEY`
+  (one key encrypts the cookies and authenticator secrets for every server).
+- **The same database and the same Redis.** Sessions, the cache and the rate-limit
+  counters live in Redis (`SESSION_DRIVER=redis`, `CACHE_STORE=redis`), so a user
+  can land on any server and the limits count across all of them. With a
+  per-server store (`file`), limits would multiply and people would be signed out.
+- **`TRUSTED_PROXIES` set to the load balancers' addresses**, with the load
+  balancer sending `X-Forwarded-For` and `X-Forwarded-Proto`. Otherwise every
+  request appears to come from the load balancer: lockouts and rate limits would
+  treat all users as one, and the audit log would record the wrong addresses.
+
+Rate limits are counted per person wherever possible (signed-in user, email,
+sign-in attempt), so an office or exam hall sharing one public IP doesn't block
+itself. The per-IP limits are only flood ceilings; raise `TWO_FACTOR_IP_THROTTLE`
+if a very large group signs in from one address at once.
+
+Run migrations from **one** server only, and update the servers one at a time
+(take one out of the load balancer, update, put it back) outside test days.
 
 ---
 
@@ -136,19 +161,20 @@ The migrations in this release, in order:
 | Migration | What it does | Reversible |
 |---|---|---|
 | `000027_replace_programs_with_job_roles` | Directorate → Job role → Subject structure; removes training programs, topics and cohorts | Structure yes, removed data no |
-| `000028_remove_exams_and_candidates` | **Drops all exam, blueprint and attempt tables.** Changes every `candidate` into an `admin` with status `inactive` and no job role | **No**: restore from the step 1 backup |
+| `000028_remove_exams_and_candidates` | **Drops all exam, blueprint and attempt tables.** Changes every `candidate` into an `examiner` with status `inactive` and no job role | **No**: restore from the step 1 backup |
 | `000029_add_query_indexes` | Adds 8 indexes on questions, audit log and question sets | Yes |
 | `000030_add_session_version_to_users` | Adds `users.session_version`, used to sign out every device after a password or authenticator reset | Yes |
 | `000031_remove_marks_from_questions` | Drops the marks column from questions; their values are lost | Column yes, values no: restore from the step 1 backup |
 | `000032_delete_essay_questions` | **Deletes every essay (written-answer) question** with its versions and approvals; question sets that used one are renumbered, and a set left empty is removed. One audit log entry lists what was deleted | **No**: restore from the step 1 backup |
 | `000033_create_webauthn_credentials_table` | Adds the passkeys table. Set `WEBAUTHN_RP_ID` in `.env` to the site's bare host name (e.g. `questions.ecg.com.gh`, no `https://` or port); passkeys only work over HTTPS | Yes |
 | `000034_add_text_key_to_questions` | Adds `questions.text_key`, a fingerprint of each question's text used to refuse duplicates, and fills it in for existing questions. Duplicates already in the bank are left alone; only new ones are refused | Yes |
+| `000035_rename_user_roles` | Renames the stored roles to the agreed names: `it-admin` → `superadmin` (Superadmin (IT)), `superadmin` → `moderator` (Exam Moderator), `admin` → `examiner` (Examiner). Permissions don't change | Yes |
 
 On a large `audit_logs` table, migration `000029` can take a minute while
 MySQL builds the indexes; that's why the site is in maintenance mode.
 
 After migrating, review the former candidates (Users page → filter
-"Deactivated"). They can't sign in until an IT admin gives each one a
+"Deactivated"). They can't sign in until a Superadmin (IT) gives each one a
 directorate and reactivates them, or deletes them.
 
 ---
@@ -203,19 +229,25 @@ changes, the hash in both places must change with it, or the page won't load.
 Check with your browser's developer tools (Network → the page → Response
 headers) that all five headers arrive.
 
-### First IT admin (new installations only)
+### First Superadmin (IT) (new installations only)
 
 The database seeder only creates demo accounts on local and test machines; it
-does nothing in production. On a fresh server, create the first IT admin
+does nothing in production. On a fresh server, create the first Superadmin (IT)
 interactively (the password is typed, never left in shell history):
 
 ```bash
 cd backend
-php artisan user:create-first-it-admin
+php artisan user:create-superadmin
 ```
 
-It refuses if an IT admin already exists. The new account must change its
-temporary password and link Microsoft Authenticator at first sign-in.
+Run the same command to add another Superadmin (IT) later; it asks for
+confirmation when one already exists. It is the only way to create one: the
+user console creates examiners and exam moderators only. The new account must
+change its temporary password and link Microsoft Authenticator at first sign-in.
+
+> **Upgrading an existing server:** migration `000035` renames the stored roles
+> (it-admin → superadmin, superadmin → moderator, admin → examiner).
+> Permissions don't change, but everyone is shown under the new names.
 
 The frontend's address must be listed in `SANCTUM_STATEFUL_DOMAINS` and
 `CORS_ALLOWED_ORIGINS` in `backend/.env`, or sign-in will fail.
@@ -229,7 +261,7 @@ The frontend's address must be listed in `SANCTUM_STATEFUL_DOMAINS` and
 - **First sign-in after this release asks everyone to link Microsoft
   Authenticator** (scan a QR code, enter the 6-digit code). After that, every
   sign-in asks for a code from the app.
-- If someone loses their phone, an IT admin uses **Users → ⋯ → Reset
+- If someone loses their phone, a Superadmin (IT) uses **Users → ⋯ → Reset
   authenticator**, and they enrol again at their next sign-in.
 
 ---
@@ -238,7 +270,7 @@ The frontend's address must be listed in `SANCTUM_STATEFUL_DOMAINS` and
 
 Work through these on the live site:
 
-1. **Sign in** as an IT admin: password, then authenticator code. The console
+1. **Sign in** as a Superadmin (IT): password, then authenticator code. The console
    dashboard opens.
 2. **Sessions are in Redis:**
    ```bash
@@ -252,7 +284,7 @@ Work through these on the live site:
    One key. Add a job role and reload the page: it appears immediately (the
    cache is rebuilt on every change).
 4. **Resets sign out other devices:** sign in as a test user in a second
-   browser. As IT admin, reset that user's password. In the second browser,
+   browser. As Superadmin (IT), reset that user's password. In the second browser,
    click anything: it's sent back to sign-in with *"You were signed out
    because your password or authenticator was reset."*
 5. **Indexes are in place:**
@@ -260,7 +292,7 @@ Work through these on the live site:
    SHOW INDEX FROM questions WHERE Key_name LIKE 'questions_%status%';
    SHOW INDEX FROM audit_logs WHERE Key_name LIKE 'audit_logs_%created%';
    ```
-6. **Roles behave:** an admin sees only questions they wrote; a superadmin sees
+6. **Roles behave:** an examiner sees only questions they wrote; an exam moderator sees
    their directorate's, can approve or reject, and can draw question sets.
 
 ---
@@ -272,8 +304,8 @@ Work through these on the live site:
 | Nobody can stay signed in | Check Redis is running and `REDIS_PASSWORD` matches `requirepass`. To fall back temporarily: `SESSION_DRIVER=database`, then `php artisan config:cache` |
 | Sign-in fails with a CSRF or 419 error | The frontend's domain is missing from `SANCTUM_STATEFUL_DOMAINS`, or the site isn't on HTTPS |
 | Directorates or job roles look out of date | Someone edited the database directly (which skips the automatic cache refresh). Run `php artisan cache:clear` |
-| The only IT admin is locked out | `php artisan user:unlock <email>` |
-| The only IT admin lost their phone | `php artisan user:reset-2fa <email>`, then they enrol again |
+| The only Superadmin (IT) is locked out | `php artisan user:unlock <email>` |
+| The only Superadmin (IT) lost their phone | `php artisan user:reset-2fa <email>`, then they enrol again |
 | Need to undo the indexes or session versions | `php artisan migrate:rollback --step=2` |
 | Need exam data or candidates back | Not possible by rollback: restore the step 1 `mysqldump` |
 

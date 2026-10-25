@@ -99,7 +99,7 @@ class AccountLockoutTest extends TestCase
 
     public function test_it_admin_can_unlock_an_account(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $user = $this->makeUser(['locked_at' => now(), 'failed_login_attempts' => 3]);
 
         $this->actingAs($itAdmin)
@@ -123,7 +123,7 @@ class AccountLockoutTest extends TestCase
     {
         $user = $this->makeUser(['locked_at' => now(), 'failed_login_attempts' => 3]);
 
-        foreach ([UserRole::Superadmin, UserRole::Admin] as $role) {
+        foreach ([UserRole::Moderator, UserRole::Examiner] as $role) {
             $actor = User::factory()->create(['role' => $role]);
 
             $this->actingAs($actor)

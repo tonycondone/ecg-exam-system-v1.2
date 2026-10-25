@@ -24,8 +24,8 @@ class QuestionPipelineTest extends TestCase
     {
         parent::setUp();
 
-        $this->superadmin = User::factory()->superadmin()->create();
-        $this->author = User::factory()->admin()->create();
+        $this->superadmin = User::factory()->moderator()->create();
+        $this->author = User::factory()->examiner()->create();
     }
 
     private function createQuestion(string $state = 'draft'): Question
@@ -89,7 +89,7 @@ class QuestionPipelineTest extends TestCase
 
     public function test_it_admins_cannot_access_the_pipeline(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         $this->actingAs($itAdmin)
             ->getJson('/api/v1/questions/pipeline')
@@ -184,7 +184,7 @@ class QuestionPipelineTest extends TestCase
     public function test_admin_from_another_directorate_cannot_archive(): void
     {
         $question = $this->createQuestion('approved');
-        $outsider = User::factory()->admin()->create(); // different directorate
+        $outsider = User::factory()->examiner()->create(); // different directorate
 
         $this->actingAs($outsider)
             ->postJson("/api/v1/questions/{$question->id}/archive")

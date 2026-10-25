@@ -17,7 +17,7 @@ Sign-in is two-step (TOTP is mandatory for every account):
 
 | Step | Endpoint | Notes |
 |---|---|---|
-| 1 | `POST /login` | `{ email, password }`. Rate-limited (`throttle:login`, keyed on email + IP, `LOGIN_THROTTLE`, default 5/min). After `LOGIN_MAX_ATTEMPTS` consecutive failures the account locks (`423`-style message; IT admin unlocks via `POST /users/{id}/unlock`). On success returns a short-lived `challenge_token` — **no session yet**: `{ two_factor_required: true, setup_required, passkey_available, totp_available, challenge_token, expires_in }`. |
+| 1 | `POST /login` | `{ email, password }`. Rate-limited (`throttle:login`, keyed on email + IP, `LOGIN_THROTTLE`, default 5/min). After `LOGIN_MAX_ATTEMPTS` consecutive failures the account locks (`423`-style message; Superadmin (IT) unlocks via `POST /users/{id}/unlock`). On success returns a short-lived `challenge_token` — **no session yet**: `{ two_factor_required: true, setup_required, passkey_available, totp_available, challenge_token, expires_in }`. |
 | 2a | `POST /login/two-factor/setup` | `{ challenge_token }` — first sign-in only. Returns QR code (SVG data URI), base32 `secret`, `account`, `issuer`. Throttled (`throttle:two-factor`). |
 | 2b | `POST /login/two-factor` | `{ challenge_token, code }` — completes sign-in, starts the session, returns `{ user: {...} }`. Wrong codes consume attempts; repeated failures lock the account. |
 
@@ -71,7 +71,7 @@ exist, so read the right one:
 ```
 
 Used by: `/users`, `/questions`, `/questions/approval-queue`,
-`/question-sets`, `/admin/activity`, `/admin/sign-ins` (the two admin logs
+`/question-sets`, `/admin/activity`, `/admin/sign-ins` (the two admin-console logs
 omit `links`).
 
 **Embedded shape** — `data` is the paginator object itself (raw-paginator
@@ -91,21 +91,21 @@ Used by: `/directorates`, `/directorates/{id}/roles`, `/subjects`,
 Common list parameters: `page`, `per_page` (capped at 100 for regular lists,
 500 for the short reference lists above).
 
-## IT admin console (`role:it-admin` only)
+## Superadmin (IT) console (`role:superadmin` only)
 
 | Method | Endpoint | Notes |
 |---|---|---|
 | GET | `/admin/dashboard?days=7` | Totals, sign-in stats, 7/14/30/90-day series, 2FA setup progress, locked users, recent activity. |
 | GET | `/admin/activity?page&per_page&search` | Audit-log feed (paginated, flat shape). |
 | GET | `/admin/sign-ins?page&per_page&result=failed` | Sign-in history; `result=failed` filters failures. |
-| GET | `/admin/organisation` | Organisation tree (directorates → job roles → subjects with **counts only** — IT admins never receive question content). Backed by the `organisation.tree` cache, rebuilt on every change. |
+| GET | `/admin/organisation` | Organisation tree (directorates → job roles → subjects with **counts only** — Superadmins (IT) never receive question content). Backed by the `organisation.tree` cache, rebuilt on every change. |
 
-## Users (management: it-admin; list also open to superadmin/admin)
+## Users (management: Superadmin (IT); list also open to exam moderator/examiner)
 
 | Method | Endpoint | Notes |
 |---|---|---|
 | GET | `/users` | Paginated (flat). Filters: `role`, `status` (`active`/`inactive`/`pending`/`locked`), `directorate_id`, `search` (name/email/staff id). Adds `counts` per role for the tabs. |
-| POST | `/users` | `{ name, email, password, role, directorate_id?, staff_id?, status? }`. `directorate_id` required unless role is `it-admin`. Password follows the platform password policy (breach check against Have I Been Pwned enabled by default). Issues a temporary password flow (`must_change_password`). |
+| POST | `/users` | `{ name, email, password, role, directorate_id?, staff_id?, status? }`. `directorate_id` required unless role is `superadmin`. Password follows the platform password policy (breach check against Have I Been Pwned enabled by default). Issues a temporary password flow (`must_change_password`). |
 | PUT | `/users/{id}` | Update profile/role/directorate/status (self-service limited to own profile; cannot escalate own role). |
 | DELETE | `/users/{id}` | Soft delete (not yourself). |
 | POST | `/users/{id}/unlock` | Clears login lockout. |
@@ -117,15 +117,15 @@ Common list parameters: `page`, `per_page` (capped at 100 for regular lists,
 | Method | Endpoint | Notes |
 |---|---|---|
 | GET | `/directorates` | Paginated (embedded shape, up to `per_page=500`). |
-| POST | `/directorates` | `{ name, description? }` — it-admin or superadmin. |
+| POST | `/directorates` | `{ name, description? }` — Superadmin (IT) or exam moderator. |
 | GET | `/directorates/{id}` | |
-| PUT | `/directorates/{id}` | it-admin or superadmin. |
-| DELETE | `/directorates/{id}` | it-admin only. |
+| PUT | `/directorates/{id}` | Superadmin (IT) or exam moderator. |
+| DELETE | `/directorates/{id}` | Superadmin (IT) only. |
 | GET | `/directorates/{id}/roles` | Job roles of the directorate (embedded shape). |
 | POST | `/directorates/{id}/roles` | `{ name, description? }` — unique per directorate. |
-| PUT/DELETE | `/directorates/{id}/roles/{role}` | Delete: it-admin only. |
+| PUT/DELETE | `/directorates/{id}/roles/{role}` | Delete: Superadmin (IT) only. |
 
-## Departments (it-admin only for mutation)
+## Departments (Superadmin (IT) only for mutation)
 
 | Method | Endpoint | Notes |
 |---|---|---|
@@ -139,23 +139,23 @@ Common list parameters: `page`, `per_page` (capped at 100 for regular lists,
 | Method | Endpoint | Notes |
 |---|---|---|
 | GET | `/subjects?job_role_id=` | Paginated (embedded shape); filter by job role. Viewable by every authenticated role (dropdown data). |
-| POST | `/subjects` | `{ job_role_id, name }` — it-admin or superadmin; unique within the job role. |
-| PUT | `/subjects/{id}` | it-admin or superadmin. |
-| DELETE | `/subjects/{id}` | it-admin only. |
+| POST | `/subjects` | `{ job_role_id, name }` — Superadmin (IT) or exam moderator; unique within the job role. |
+| PUT | `/subjects/{id}` | Superadmin (IT) or exam moderator. |
+| DELETE | `/subjects/{id}` | Superadmin (IT) only. |
 
-## Questions (admin + superadmin with a directorate; IT admins get 403)
+## Questions (examiner + exam moderator with a directorate; Superadmins (IT) get 403)
 
 | Method | Endpoint | Notes |
 |---|---|---|
-| GET | `/questions` | Paginated (flat). Filters: `status`, `job_role_id`, `subject_id`, `difficulty`, `search`, `page`, `per_page`. Admins see only their own; superadmins their directorate's, except other people's drafts (a draft is only ever visible to its author). |
+| GET | `/questions` | Paginated (flat). Filters: `status`, `job_role_id`, `subject_id`, `difficulty`, `search`, `page`, `per_page`. Examiners see only their own; exam moderators their directorate's, except other people's drafts (a draft is only ever visible to its author). |
 | POST | `/questions` | Creates in `draft`. Fields: `directorate_id` (must equal the author's), `job_role_id` (inside it), `subject_id` (inside that job role), `question_text` (refused with 422 if the job role already has the same question - see the duplicate rule in CHANGES.md), `question_type` (`mcq`/`true_false`), `options[]` (`{key,text}` — required for mcq), `correct_answer`, `difficulty` (`easy`/`medium`/`hard`), `explanation`. |
 | GET | `/questions/{id}` | Includes `current_version`, job role, subject, creator. 403 for someone else's draft. |
-| PUT | `/questions/{id}` | Same shape. A change creates a new `question_versions` row (an unchanged save does not). Editing an approved/rejected question sends it back to `draft` when the author edits it, or to `pending` when a superadmin edits someone else's. |
-| DELETE | `/questions/{id}` | Allowed for whoever may edit it (history-preserving; use `archive` for admin control). |
+| PUT | `/questions/{id}` | Same shape. A change creates a new `question_versions` row (an unchanged save does not). Editing an approved/rejected question sends it back to `draft` when the author edits it, or to `pending` when an exam moderator edits someone else's. |
+| DELETE | `/questions/{id}` | Allowed for whoever may edit it (history-preserving; use `archive` for examiner control). |
 | POST | `/questions/{id}/submit` | `draft` → `pending` (author only). |
-| POST | `/questions/{id}/approve` | **Superadmin, own directorate only.** Locks the version, writes `approvals`. |
+| POST | `/questions/{id}/approve` | **Exam moderator, own directorate only.** Locks the version, writes `approvals`. |
 | POST | `/questions/{id}/reject` | Same rule; `{ comment }` **required**. |
-| POST | `/questions/{id}/archive` | Superadmin: pull an approved/rejected question out of the active pool. |
+| POST | `/questions/{id}/archive` | Exam moderator: pull an approved/rejected question out of the active pool. |
 | POST | `/questions/{id}/restore` | Put an archived question back. |
 | GET | `/questions/pipeline` | One-shot board payload: counts per status (draft/pending/approved/rejected/archived), total, and samples for draft/pending/rejected. |
 | GET | `/questions/approval-queue` | Pending questions of the reviewer's directorate (paginated, flat). Route is declared before the `{question}` wildcard on purpose. |
@@ -168,10 +168,10 @@ Common list parameters: `page`, `per_page` (capped at 100 for regular lists,
 | POST | `/questions/import/preview` | `multipart/form-data`: `file`, `job_role_id`, `subject_id`, `marks`, `difficulty`. Parses and reports what it understood — **saves nothing**. Returns `{ questions[], summary: { total, ready, with_problems } }`. |
 | POST | `/questions/import` | `{ job_role_id, subject_id, questions[] }` — saves only the confirmed questions; each goes straight to `pending`. |
 
-Authorization for all three: `QuestionPolicy::create` (admin/superadmin of
+Authorization for all three: `QuestionPolicy::create` (admin/exam moderator of
 their directorate).
 
-## Question sets (superadmin, own directorate)
+## Question sets (exam moderator, own directorate)
 
 | Method | Endpoint | Notes |
 |---|---|---|
@@ -195,20 +195,20 @@ This release is a **question bank**: there are no exam/candidate/attempt
 endpoints, no `/exams`, no `/attempts`, no cohorts — those tables and routes
 were removed by migrations `2024_01_01_000027` / `000028` (see
 `docs/DEPLOYMENT.md`). There is also no self-service password-reset endpoint:
-recovery is IT-admin-driven (`POST /users/{id}/reset-password`).
+recovery is Superadmin (IT)-driven (`POST /users/{id}/reset-password`).
 
 ## Security notes
 
 - Candidate-facing payloads no longer exist; question payloads with
   `correct_answer`/`explanation` are served only to the author and their
-  directorate's superadmins — every other role gets `403` (and the denial is
+  directorate's exam moderators — every other role gets `403` (and the denial is
   written to `audit_logs`).
-- IT admin console endpoints return **counts only**, never question content.
+- Superadmin (IT) console endpoints return **counts only**, never question content.
 - All mutating actions that affect question/exam-independent state (question
   CRUD, lifecycle transitions, auth events, question-set generation, account
   resets) are written to `audit_logs` (actor, action, entity, before/after,
   IP, user agent).
-- Policies scope access by `directorate_id` (and authorship for admins); a
+- Policies scope access by `directorate_id` (and authorship for examiners); a
   reviewer can only see/approve questions within their own directorate.
 - Rate limits: login (`LOGIN_THROTTLE`), two-factor endpoints
   (`throttle:two-factor`), everything else under `/api` via the `api`

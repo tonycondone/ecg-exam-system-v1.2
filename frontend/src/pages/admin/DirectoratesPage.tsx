@@ -115,7 +115,7 @@ export function DirectoratesPage() {
               <span>Directorate</span>
               <span>Job roles</span>
               <span>People</span>
-              <span>Superadmin</span>
+              <span>Exam Moderator</span>
               <span />
             </div>
             {shown.length === 0 && (
@@ -152,12 +152,12 @@ export function DirectoratesPage() {
                   }}
                 />
                 <span className={d.users_count === 0 ? 'muted' : ''}>{d.users_count}</span>
-                <span className={d.superadmins.length === 0 ? 'org-sa bad' : 'org-sa'}>
-                  {d.superadmins.length === 0
-                    ? 'No superadmin yet'
-                    : d.superadmins.length === 1
-                      ? d.superadmins[0].name
-                      : `${d.superadmins[0].name}, ${d.superadmins.length - 1} more`}
+                <span className={d.moderators.length === 0 ? 'org-sa bad' : 'org-sa'}>
+                  {d.moderators.length === 0
+                    ? 'No exam moderator yet'
+                    : d.moderators.length === 1
+                      ? d.moderators[0].name
+                      : `${d.moderators[0].name}, ${d.moderators.length - 1} more`}
                 </span>
                 <RowMenu
                   label={`${d.name} actions`}

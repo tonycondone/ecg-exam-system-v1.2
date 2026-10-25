@@ -210,7 +210,7 @@ class TwoFactorTest extends TestCase
 
     public function test_it_admin_can_reset_a_users_two_factor(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $user = $this->makeUser();
         $this->enrol($user);
         $user->createToken('api');
@@ -234,7 +234,7 @@ class TwoFactorTest extends TestCase
     {
         $user = $this->makeUser();
 
-        foreach ([UserRole::Superadmin, UserRole::Admin] as $role) {
+        foreach ([UserRole::Moderator, UserRole::Examiner] as $role) {
             $this->actingAs(User::factory()->create(['role' => $role]))
                 ->postJson("/api/v1/users/{$user->id}/reset-two-factor")
                 ->assertStatus(403);

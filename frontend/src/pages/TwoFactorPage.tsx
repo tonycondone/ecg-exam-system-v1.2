@@ -298,7 +298,7 @@ export function TwoFactorPage() {
   } else {
     lead = passkeyAvailable
       ? "This browser can't use your passkey. Try a browser that supports passkeys."
-      : 'Contact your IT administrator for help signing in.';
+      : 'Contact your Superadmin (IT) for help signing in.';
   }
 
   return (

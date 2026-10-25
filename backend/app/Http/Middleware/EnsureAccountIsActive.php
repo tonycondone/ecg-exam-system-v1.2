@@ -36,7 +36,7 @@ class EnsureAccountIsActive
             return response()->json([
                 'success' => false,
                 'message' => $user->isLocked()
-                    ? 'Account locked. Contact your IT administrator.'
+                    ? 'Account locked. Contact your Superadmin (IT).'
                     : 'Account is inactive.',
                 'errors' => [],
             ], 401);

@@ -20,7 +20,7 @@ class ShapeProbeTest extends TestCase
 
     public function test_questions_list_returns_paginated_envelope_without_secrets(): void
     {
-        $admin = User::factory()->superadmin()->create();
+        $admin = User::factory()->moderator()->create();
 
         // Same directorate as the factory-created questions so the
         // QuestionPolicy directorate scoping lets the reviewer see them.
@@ -49,7 +49,7 @@ class ShapeProbeTest extends TestCase
 
     public function test_it_admins_cannot_probe_the_questions_list(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         Question::factory()->approved()->count(2)->create();
 
@@ -61,7 +61,7 @@ class ShapeProbeTest extends TestCase
 
     public function test_all_question_versions_are_frozen_snapshots_with_status(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->examiner()->create();
 
         $question = Question::factory()->approved()->create([
             'directorate_id' => $admin->directorate_id,

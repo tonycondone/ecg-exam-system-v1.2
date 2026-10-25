@@ -18,13 +18,13 @@ class PasswordPolicyTest extends TestCase
 
     private function createUserWithPassword(string $password)
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
 
         return $this->actingAs($itAdmin)->postJson('/api/v1/users', [
             'name' => 'Policy Test',
             'email' => 'policy.test@ecg-exam.local',
             'password' => $password,
-            'role' => 'admin',
+            'role' => 'examiner',
             'directorate_id' => \App\Models\Directorate::factory()->create()->id,
         ]);
     }
@@ -81,7 +81,7 @@ class PasswordPolicyTest extends TestCase
 
     public function test_temporary_password_reset_follows_the_policy(): void
     {
-        $itAdmin = User::factory()->itAdmin()->create();
+        $itAdmin = User::factory()->superadmin()->create();
         $user = User::factory()->create();
 
         $this->actingAs($itAdmin)

@@ -12,9 +12,13 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('user:create-first-it-admin', function () {
-    if (User::withTrashed()->where('role', UserRole::ItAdmin->value)->exists()) {
-        $this->error('An IT-admin account already exists. Use the admin console to manage accounts.');
+// Superadmins (IT) are created only here - the user console can't give that
+// role (UserRole::canBeAssignedInConsole). The first one is created on a new
+// server; later ones need a confirmation.
+$createSuperadmin = function () {
+    if (User::withTrashed()->where('role', UserRole::Superadmin->value)->exists()
+        && ! $this->confirm('A Superadmin (IT) account already exists. Create another?', false)) {
+        $this->line('Nothing created.');
 
         return 1;
     }
@@ -57,21 +61,28 @@ Artisan::command('user:create-first-it-admin', function () {
     $user = User::create([
         ...$input,
         'password' => $password,
-        'role' => UserRole::ItAdmin,
+        'role' => UserRole::Superadmin,
         'directorate_id' => null,
         'status' => 'active',
     ]);
     $user->forceFill(['must_change_password' => true])->save();
 
     AuditLogService::log(null, 'user.created', $user, null, [
-        'role' => UserRole::ItAdmin->value,
+        'role' => UserRole::Superadmin->value,
         'via' => 'artisan',
     ]);
 
-    $this->info("Created the first IT-admin account for {$user->email}. It must change its password and enroll in 2FA at sign-in.");
+    $this->info("Created a Superadmin (IT) account for {$user->email}. It must change its password and enroll in 2FA at sign-in.");
 
     return 0;
-})->purpose('Interactively create the first IT-admin without exposing its password in shell history');
+};
+
+Artisan::command('user:create-superadmin', $createSuperadmin)
+    ->purpose('Interactively create a Superadmin (IT) without exposing its password in shell history');
+
+// The command's name before the roles were renamed (it-admin -> superadmin).
+Artisan::command('user:create-first-it-admin', $createSuperadmin)
+    ->purpose('Old name of user:create-superadmin');
 
 // Break-glass unlock for whoever runs the server - e.g. when the only
 // it-admin has locked themselves out and nobody can use the in-app Unlock.

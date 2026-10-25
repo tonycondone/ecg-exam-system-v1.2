@@ -32,8 +32,8 @@ class QuestionPolicy
     public static function canSee(User $user, Question $question): bool
     {
         return match ($user->role) {
-            UserRole::Admin => self::isAuthor($user, $question),
-            UserRole::Superadmin => self::inDirectorate($user, $question)
+            UserRole::Examiner => self::isAuthor($user, $question),
+            UserRole::Moderator => self::inDirectorate($user, $question)
                 && ($question->status !== QuestionStatus::Draft || self::isAuthor($user, $question)),
             default => false,
         };
@@ -60,7 +60,7 @@ class QuestionPolicy
      */
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)
+        return in_array($user->role, [UserRole::Examiner, UserRole::Moderator], true)
             && $user->directorate_id !== null;
     }
 
@@ -105,13 +105,13 @@ class QuestionPolicy
      */
     public function submit(User $user, Question $question): bool
     {
-        return in_array($user->role, [UserRole::Admin, UserRole::Superadmin], true)
+        return in_array($user->role, [UserRole::Examiner, UserRole::Moderator], true)
             && self::isAuthor($user, $question);
     }
 
     public function approve(User $user, Question $question): bool
     {
-        $allowed = $user->role === UserRole::Superadmin && self::inDirectorate($user, $question);
+        $allowed = $user->role === UserRole::Moderator && self::inDirectorate($user, $question);
 
         if (! $allowed) {
             self::auditFailed($user, 'approve', $question);
@@ -130,6 +130,6 @@ class QuestionPolicy
      */
     public function archive(User $user, Question $question): bool
     {
-        return $user->role === UserRole::Superadmin && self::inDirectorate($user, $question);
+        return $user->role === UserRole::Moderator && self::inDirectorate($user, $question);
     }
 }

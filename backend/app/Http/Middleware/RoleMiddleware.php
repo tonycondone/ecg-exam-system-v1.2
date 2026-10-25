@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Usage: ->middleware('role:admin,superadmin').
+ * Usage: ->middleware('role:examiner,moderator').
  */
 class RoleMiddleware
 {

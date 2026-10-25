@@ -25,7 +25,7 @@ class PasskeyController extends Controller
 {
     use CompletesLogins;
 
-    private const LOCKED_MESSAGE = 'Account locked after too many failed login attempts. Contact your IT administrator.';
+    private const LOCKED_MESSAGE = 'Account locked after too many failed login attempts. Contact your Superadmin (IT).';
 
     private const EXPIRED_MESSAGE = 'Your sign-in session expired. Please sign in again.';
 

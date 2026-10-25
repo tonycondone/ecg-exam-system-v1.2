@@ -9,11 +9,11 @@ use App\Models\User;
 class DepartmentPolicy
 {
     // Organisation structure is IT admin work, like directorates and job roles.
-    private const ALLOWED_CREATE = [UserRole::ItAdmin];
+    private const ALLOWED_CREATE = [UserRole::Superadmin];
 
-    private const ALLOWED_UPDATE = [UserRole::ItAdmin];
+    private const ALLOWED_UPDATE = [UserRole::Superadmin];
 
-    private const ALLOWED_DELETE = [UserRole::ItAdmin];
+    private const ALLOWED_DELETE = [UserRole::Superadmin];
 
     public function viewAny(User $user): bool
     {

@@ -51,7 +51,7 @@ export function QuestionsListPage() {
     },
     { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? '—' },
     { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? '—' },
-    ...(permissions.isSuperadmin()
+    ...(permissions.isModerator()
       ? [{ key: 'author', header: 'Written by', render: (row: Question) => row.author?.name ?? '—' }]
       : []),
     { key: 'question_type', header: 'Type', render: (row) => row.question_type ?? '—' },
@@ -82,7 +82,7 @@ export function QuestionsListPage() {
   return (
     <div>
       <PageHeader
-        title={permissions.isAdmin() ? 'My questions' : 'Questions'}
+        title={permissions.isExaminer() ? 'My questions' : 'Questions'}
         actions={
           <div className="flex gap-2">
             <Link to="/questions/import">
