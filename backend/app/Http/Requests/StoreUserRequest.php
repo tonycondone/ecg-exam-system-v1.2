@@ -18,7 +18,11 @@ class StoreUserRequest extends FormRequest
     {
         $role = strtolower($this->input('role'));
 
-        if (in_array($role, ['superadmin', 'admin', 'it-admin'], true)) {
+        // Superadmins and IT admins never belong to a directorate; force
+        // null so a submitted value cannot survive. 'admin' may belong to
+        // exactly one directorate, so preserve an explicitly submitted
+        // directorate_id instead of zeroing it out.
+        if (in_array($role, ['superadmin', 'it-admin'], true)) {
             $this->merge(['directorate_id' => null]);
         }
     }
@@ -44,7 +48,7 @@ class StoreUserRequest extends FormRequest
             'staff_id' => ['nullable', 'string', 'max:50', 'unique:users,staff_id'],
             'password' => ['required', 'string', Password::defaults()],
             'role' => ['required', 'string', Rule::in($allowedRoles)],
-            'directorate_id' => ['required_unless:role,superadmin,admin,it-admin', 'nullable', 'exists:directorates,id'],
+            'directorate_id' => ['required_unless:role,superadmin,it-admin', 'nullable', 'exists:directorates,id'],
             'status' => ['sometimes', 'in:active,inactive'],
         ];
     }

@@ -37,12 +37,13 @@ enum UserRole: string
     }
 
     /**
-     * Allowed in StoreUserRequest / front-office sign-up. Superadmin and IT
-     * admin are privileged roles created only through the admin console.
+     * Roles allowed in StoreUserRequest / front-office sign-up. Superadmin,
+     * ItAdmin and Candidate are privileged/legacy: created only through the
+     * admin console or rejected.
      */
     public function canBeRequestedByFrontOffice(): bool
     {
-        return $this !== self::Superadmin && $this !== self::ItAdmin;
+        return $this !== self::Superadmin && $this !== self::ItAdmin && $this !== self::Candidate;
     }
 
     public function label(): string
