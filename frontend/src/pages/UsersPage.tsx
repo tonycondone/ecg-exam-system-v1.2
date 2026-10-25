@@ -32,9 +32,7 @@ const ROLE_TABS: [UserRole | '', string][] = [
   ['it-admin', 'IT admins'],
   ['superadmin', 'Superadmins'],
   ['admin', 'Admins'],
-];
-
-const ROLE_CHOICES: [UserRole, string, string][] = [
+];const ROLE_CHOICES: [UserRole, string, string][] = [
   [
     'admin',
     'Admin',

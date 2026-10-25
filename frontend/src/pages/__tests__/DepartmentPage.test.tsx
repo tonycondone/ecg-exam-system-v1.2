@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import { Pager } from '@/components/Pager';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { usePagination } from '@/hooks/usePagination';
 
 import { MemoryRouter } from 'react-router-dom';
@@ -50,9 +49,9 @@ const departmentsBody = {
     first_page: 1,
     last_page: 3,
     per_page: 1,
-    total: 3,
+    total: 15,
   },
-  meta: { current_page: 2, from: 2, last_page: 3, per_page: 1, to: 2, total: 3 },
+  meta: { current_page: 2, from: 2, last_page: 3, per_page: 1, to: 2, total: 15 },
   links: { first: '/api/v1/departments', last: '/api/v1/departments', prev: '/api/v1/departments?page=1', next: '/api/v1/departments?page=3' },
   message: '',
 };
@@ -75,6 +74,7 @@ const directoratesBody = {
 
 const setHeight = (height: number) => {
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+  window.dispatchEvent(new Event('resize'));
 };
 
 beforeEach(() => {
@@ -85,8 +85,6 @@ beforeEach(() => {
     return Promise.reject(new Error(`unexpected request: ${url}`));
   });
 });
-
-afterEach(() => setHeight(768));
 
 afterEach(() => setHeight(768));
 
@@ -110,12 +108,15 @@ describe('DepartmentPage', () => {
     renderPage();
     expect(await screen.findByText('Grid Operations Department')).toBeInTheDocument();
 
-    // usePagination defaults to a browser-height page size (window.innerHeight - 260 - 120),
-    // and our test env is tiny. Wait for the resize path to settle on the page we mocked
-    // (current_page 2) before asserting on the pager copy.
+    // Shrink the test window so the pagination hook fits fewer rows per page
+    // and the pager re-renders (it is hidden when everything fits on one page).
+    setHeight(300);
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+    });
     await waitFor(
       () => {
-        expect(screen.getByText(/Showing \d+–\d+ of 3 departments/)).toBeInTheDocument();
+        expect(screen.getByText(/Showing \d+–\d+ of 15 departments/)).toBeInTheDocument();
       },
       { timeout: 1500 },
     );

@@ -14,7 +14,7 @@ export function initials(name: string): string {
 const ROLE_LABELS: Record<UserRole, string> = {
   'it-admin': 'IT admin',
   superadmin: 'Superadmin',
-  admin: 'Admin',
+  admin: 'Examiner',
 };
 
 /** "1 job role", "3 job roles". */
