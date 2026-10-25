@@ -8,15 +8,17 @@ use RuntimeException;
  * Application RBAC role for `users.role`. Not to be confused with the
  * `job_roles` table (job roles / designations within a directorate).
  *
- * Roles are listed in descending privilege order.
- *     *  - Superadmin: accounts and organisation structure; never sees questions.
- *  - Admin:      IT administration: accounts, sessions, and the admin console;
- *                never writes questions and has no directorate.
- *  - Examiner:   writes questions for their one directorate.
- *  - Moderator:  reviews and writes questions for their one directorate and
- *                draws random question sets.
- *  - Candidate:  inactive legacy role preserved from the removed exam/candidate
- *                tables; users may not be created or changed into it.
+ * The human-readable labels (see `label()`) are four roles, in descending
+ * privilege order:
+ *
+ * 1. Superadmin (IT) — accounts and organisation structure; never sees
+ *    question content. The internal values `superadmin` and `it-admin`
+ *    both present this role.
+ * 2. Examiner — writes questions for their one directorate.
+ * 3. Exam Moderator — reviews and writes questions for their one directorate
+ *    and draws random question sets.
+ * 4. Candidate — inactive legacy role preserved from the removed exam/candidate
+ *    tables; users may not be created or changed into it.
  */
 enum UserRole: string
 {
@@ -49,11 +51,12 @@ enum UserRole: string
     public function label(): string
     {
         return match ($this) {
-            self::Superadmin => 'Superadmin',
-            self::Admin => 'Admin',
-            self::ItAdmin => 'It admin',
-            self::Examiner => 'Examiner',
-            self::Moderator => 'Moderator',
+            // The top account and structure role. The IT-admin role is the
+            // top of the hierarchy, so it reads as Superadmin (IT). These two
+            // internal values present the same human role.
+            self::Superadmin, self::ItAdmin => 'Superadmin (IT)',
+            self::Admin => 'Examiner',
+            self::Moderator => 'Exam Moderator',
             self::Candidate => 'Candidate',
         };
     }

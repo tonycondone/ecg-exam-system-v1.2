@@ -30,9 +30,21 @@ This is a question bank and question-set system. It is **not** an exam delivery 
 
 ### People model
 
-- Three RBAC roles only: `superadmin`, `moderator`, `examiner`.
-- No `candidate` role in `UserRole` and none in `users.role` at the database level.
-- Migration `2024_01_01_000028_remove_exams_and_candidates` explicitly removed the candidate concept. The `up()` for that migration converted any existing `candidate` rows to `admin`/`inactive`.
+Four RBAC roles, in privilege order. The application stores the role as an
+enum on `users.role` (values `superadmin`, `it-admin`, `admin`, `moderator`,
+`candidate`), but the *human-readable* role labels are:
+
+1. **Superadmin (IT)** — accounts and organisation structure; never sees
+   question content.
+2. **Examiner** — writes questions for their one directorate.
+3. **Exam Moderator** — reviews and writes questions for their one directorate
+   and draws random question sets.
+4. **Candidate** — inactive legacy role preserved from the removed exam/
+   candidate tables; users may not be created or changed into it.
+
+Internal enum values are unchanged (`superadmin`, `it-admin`, `admin`,
+`moderator`, `candidate`), so existing data and the migration `000028` stay
+valid; only the human-readable labels differ.
 - Users carry `staff_id`, directorate, account status, login lockout, TOTP 2FA, passkey/WebAuthn, session version revocation, forced password change.
 
 ### Organisation taxonomy
