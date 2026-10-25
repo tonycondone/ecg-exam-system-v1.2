@@ -35,7 +35,7 @@ class StoreUserRequest extends FormRequest
     {
         $allowedRoles = array_values(array_filter(
             array_map(static fn (UserRole $role) => $role->value, UserRole::cases()),
-            static fn (string $role) => UserRole::from($role)->canBeRequestedByFrontOffice()
+            static fn (string $role) => UserRole::from($role)->canBeRequestedByFrontOffice(),
         ));
 
         return [
