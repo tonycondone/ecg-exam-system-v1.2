@@ -29,13 +29,13 @@ function buildUser(role: UserRole): User {
 function makeProviders({ queryClient }: { queryClient: QueryClient }) {
   const notify = vi.fn();
   const authValue: AuthContextValue = {
-    user: buildUser('it-admin'),
+    user: buildUser('it-admin' as UserRole),
     isAuthenticated: true,
     isLoading: false,
-    login: vi.fn().mockResolvedValue({ user: buildUser('it-admin'), needs_two_factor: false }),
+    login: vi.fn().mockResolvedValue({ user: buildUser('it-admin' as UserRole), needs_two_factor: false }),
     verifyTwoFactor: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
-    changePassword: vi.fn().mockResolvedValue(buildUser('it-admin')),
+    changePassword: vi.fn().mockResolvedValue(buildUser('it-admin' as UserRole)),
     signIn: vi.fn(),
   };
 
@@ -78,9 +78,9 @@ describe('UsersPage role tabs and role cards', () => {
     expect(tabs).toHaveLength(4);
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
       'All',
-      'IT admins',
-      'Superadmins',
-      'Admins',
+      'Superadmins (IT)',
+      'Exam Moderators',
+      'Examiners',
     ]);
   });
 });
