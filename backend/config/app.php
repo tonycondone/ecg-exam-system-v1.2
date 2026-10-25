@@ -47,6 +47,12 @@ return [
 
     'login_throttle_per_minute' => (int) env('LOGIN_THROTTLE', 5),
 
+    // Second sign-in step (code or passkey): tries per sign-in attempt, and a
+    // flood ceiling per IP that a whole office or exam hall can share.
+    'two_factor_throttle_per_minute' => (int) env('TWO_FACTOR_THROTTLE', 10),
+
+    'two_factor_ip_throttle_per_minute' => (int) env('TWO_FACTOR_IP_THROTTLE', 300),
+
     // Consecutive failed logins (from any IP, with no time-based reset)
     // before an account is locked. A successful login resets the count;
     // a locked account stays locked until an it-admin unlocks it.

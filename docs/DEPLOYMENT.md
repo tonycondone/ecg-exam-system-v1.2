@@ -110,6 +110,30 @@ QUEUE_CONNECTION=sync
 > person, IT admins included, has to be reset with `user:reset-2fa` and
 > enrol again. It also signs everyone out.
 
+### Behind a load balancer (two or more app servers)
+
+The app keeps nothing important on an app server, so any number of identical
+copies can sit behind a load balancer. Every copy must have:
+
+- **The same code version and the same `.env`**, above all the same `APP_KEY`
+  (one key encrypts the cookies and authenticator secrets for every server).
+- **The same database and the same Redis.** Sessions, the cache and the rate-limit
+  counters live in Redis (`SESSION_DRIVER=redis`, `CACHE_STORE=redis`), so a user
+  can land on any server and the limits count across all of them. With a
+  per-server store (`file`), limits would multiply and people would be signed out.
+- **`TRUSTED_PROXIES` set to the load balancers' addresses**, with the load
+  balancer sending `X-Forwarded-For` and `X-Forwarded-Proto`. Otherwise every
+  request appears to come from the load balancer: lockouts and rate limits would
+  treat all users as one, and the audit log would record the wrong addresses.
+
+Rate limits are counted per person wherever possible (signed-in user, email,
+sign-in attempt), so an office or exam hall sharing one public IP doesn't block
+itself. The per-IP limits are only flood ceilings; raise `TWO_FACTOR_IP_THROTTLE`
+if a very large group signs in from one address at once.
+
+Run migrations from **one** server only, and update the servers one at a time
+(take one out of the load balancer, update, put it back) outside test days.
+
 ---
 
 ## 4. Deploy the backend

@@ -59,6 +59,49 @@ class RateLimitingTest extends TestCase
         ])->assertStatus(401);
     }
 
+    /**
+     * A correct password: the challenge token for the second sign-in step.
+     */
+    private function challengeFor(User $user): string
+    {
+        return $this->postJson('/api/v1/login', ['email' => $user->email, 'password' => 'secret-password'])
+            ->assertOk()
+            ->json('data.challenge_token');
+    }
+
+    public function test_the_second_sign_in_step_is_limited_per_sign_in_not_per_shared_ip(): void
+    {
+        config(['app.two_factor_throttle_per_minute' => 3]);
+
+        // Two colleagues behind the same office IP (every test request comes from 127.0.0.1).
+        $ama = User::factory()->create(['password' => 'secret-password']);
+        $kofi = User::factory()->create(['password' => 'secret-password']);
+        $amaChallenge = $this->challengeFor($ama);
+        $kofiChallenge = $this->challengeFor($kofi);
+
+        // Neither has a passkey, so each request is refused (422) but still counted.
+        foreach (range(1, 3) as $i) {
+            $this->postJson('/api/v1/login/passkey/options', ['challenge_token' => $amaChallenge])->assertStatus(422);
+        }
+        $this->postJson('/api/v1/login/passkey/options', ['challenge_token' => $amaChallenge])->assertStatus(429);
+
+        // Ama's used-up tries don't touch Kofi's.
+        $this->postJson('/api/v1/login/passkey/options', ['challenge_token' => $kofiChallenge])->assertStatus(422);
+    }
+
+    public function test_a_flood_of_made_up_challenges_from_one_ip_is_stopped(): void
+    {
+        config(['app.two_factor_ip_throttle_per_minute' => 5]);
+
+        foreach (range(1, 5) as $i) {
+            $this->postJson('/api/v1/login/two-factor', ['challenge_token' => "forged-{$i}", 'code' => '123456'])
+                ->assertStatus(401);
+        }
+
+        $this->postJson('/api/v1/login/two-factor', ['challenge_token' => 'forged-6', 'code' => '123456'])
+            ->assertStatus(429);
+    }
+
     public function test_forwarded_for_header_cannot_spoof_the_client_ip(): void
     {
         $user = User::factory()->create([

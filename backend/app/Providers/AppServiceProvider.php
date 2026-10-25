@@ -58,10 +58,21 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('app.login_throttle_per_minute', 5))->by($key);
         });
 
-        // Authenticator-code step: per IP. Code guessing is also capped by
-        // the per-account lockout (wrong codes count as failed logins).
+        // Second sign-in step (authenticator code or passkey): counted per
+        // sign-in attempt - the challenge token a correct password produced -
+        // so people sharing one public IP (an office, the exam hall behind
+        // NAT) don't use up each other's tries. A high per-IP ceiling stops a
+        // flood of made-up tokens. Code guessing is also capped by the
+        // per-account lockout (wrong codes count as failed logins).
         RateLimiter::for('two-factor', function (Request $request) {
-            return Limit::perMinute(10)->by($request->ip());
+            $token = (string) $request->input('challenge_token', '');
+
+            return [
+                Limit::perMinute((int) config('app.two_factor_throttle_per_minute', 10))
+                    ->by('challenge|' . ($token === '' ? 'none|' . $request->ip() : hash('sha256', $token))),
+                Limit::perMinute((int) config('app.two_factor_ip_throttle_per_minute', 300))
+                    ->by('ip|' . $request->ip()),
+            ];
         });
 
         // Trusted proxies: only the addresses in TRUSTED_PROXIES are believed

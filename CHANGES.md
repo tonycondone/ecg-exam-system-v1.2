@@ -23,7 +23,7 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 | Passkeys | Instead of typing the 6-digit code, people can confirm sign-in with a passkey (phone, fingerprint, face or Windows Hello). Same rules as the code: the password step only gives a challenge, failed passkey checks count towards the lockout, and a passkey-only account is never asked for a code (Tony Condone) |
 | Lost phone | IT admins can reset someone's authenticator (Users page, or `php artisan user:reset-2fa <email>`); this also removes their passkeys, and they set up a second step again at next sign-in |
 | Sign-out everywhere | Deactivating or locking an account ends it immediately. Resetting a password or authenticator signs the person out on every device; replacing a temporary password keeps the current device and signs out the others. Works with database or Redis sessions |
-| Rate limits | The whole API is throttled, with tighter limits on the password and code steps |
+| Rate limits | The whole API is throttled, with tighter limits on the password and code steps. Limits count per person (signed-in user, email, or sign-in attempt for the code/passkey step), so an office or exam hall sharing one IP doesn't block itself; per-IP limits are only high flood ceilings |
 
 ## 2. Look and feel
 
