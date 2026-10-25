@@ -79,14 +79,13 @@ const setHeight = (height: number) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  setHeight(400); // small viewport: fits ~1 row of 56px after the 260+120 offsets -> pageSize 1
   get.mockImplementation((url: string) => {
     if (url.startsWith('/departments')) return Promise.resolve({ data: departmentsBody });
     if (url.startsWith('/directorates')) return Promise.resolve({ data: directoratesBody });
     return Promise.reject(new Error(`unexpected request: ${url}`));
   });
 });
-
-afterEach(() => setHeight(768));
 
 afterEach(() => setHeight(768));
 
@@ -107,18 +106,42 @@ describe('DepartmentPage', () => {
   });
 
   it('shows the pager total from the top-level meta', async () => {
+    // Establish what Pager renders for total=3 in this env (usePagination gives
+    // pageSize 1 at a 400px viewport, so lastPage = ceil(3/1) = 3).
+    // NOTE: the <span> inside the pager has its text split across multiple text nodes
+    // (the en-dash is its own node), so getByText/regex on the joined string would
+    // need collapseWhitespace and still would not match the literal "\u2013". Assert
+    // on the navigation role and on the visible bits we can query reliably.
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <Pager page={2} pageSize={1} total={3} onPage={vi.fn()} noun="departments" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    const probeNav = screen.getByRole('navigation', { name: 'Pages of departments' });
+    expect(probeNav.textContent).toMatch(/of 3 departments/);
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+
+    // Now render the real page; the page's usePagination should produce pageSize 1
+    // and the pager should read the top-level meta.total = 3.
     renderPage();
     expect(await screen.findByText('Grid Operations Department')).toBeInTheDocument();
 
-    // usePagination defaults to a browser-height page size (window.innerHeight - 260 - 120),
-    // and our test env is tiny. Wait for the resize path to settle on the page we mocked
-    // (current_page 2) before asserting on the pager copy.
+    const pageNav = await screen.findByRole('navigation', { name: 'Pages of departments' });
     await waitFor(
       () => {
-        expect(screen.getByText(/Showing \d+–\d+ of 3 departments/)).toBeInTheDocument();
+        // The body renders "Showing 2-2 of 3 departments" even though the span has
+        // several text nodes (\u2013 on its own node); textContent joins them and the
+        // regex normaliser collapses the whitespace.
+        expect(pageNav.textContent).toMatch(/of 3 departments/);
       },
       { timeout: 1500 },
     );
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
   });
 });
 

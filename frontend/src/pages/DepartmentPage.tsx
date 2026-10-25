@@ -29,7 +29,9 @@ const departmentSchema = z.object({
   description: z.string().max(1000, 'Description is too long').optional(),
 });
 
-type DepartmentFormValues = z.infer<typeof departmentSchema>;
+// Raw form input in, validated values out (Zod 4 types the two sides separately).
+type DepartmentFormFields = z.input<typeof departmentSchema>;
+type DepartmentFormValues = z.output<typeof departmentSchema>;
 
 export function DepartmentPage() {
   const queryClient = useQueryClient();
@@ -53,7 +55,7 @@ export function DepartmentPage() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<DepartmentFormValues>({
+  } = useForm<DepartmentFormFields, unknown, DepartmentFormValues>({
     resolver: zodResolver(departmentSchema),
     defaultValues: { directorate_id: 0, name: '', code: '', description: '' },
   });
