@@ -107,10 +107,14 @@ class UserController extends Controller
             // and users replace that via POST /me/password. Previously a
             // user could set a new password here without the current one.
             'password' => ['prohibited'],
-            // Examiner <-> exam moderator only: nobody is made (or unmade) a
-            // Superadmin (IT) from the console.
-            'role' => $mayEditPrivilegedFields && $user->role !== UserRole::Superadmin
-                ? ['sometimes', Rule::in(UserRole::assignableInConsole())]
+            // Any role except Candidate - but never your own: the only
+            // Superadmin (IT) must not lock everyone out of account management.
+            'role' => $mayEditPrivilegedFields
+                ? ['sometimes', Rule::in(UserRole::assignableInConsole()), function ($attribute, $value, $fail) use ($request, $user) {
+                    if ($request->user()->is($user) && $value !== $user->role->value) {
+                        $fail('You can\'t change your own role. Ask another Superadmin (IT).');
+                    }
+                }]
                 : ['prohibited'],
             'directorate_id' => $mayEditPrivilegedFields
                 ? ['sometimes', 'nullable', 'exists:directorates,id']

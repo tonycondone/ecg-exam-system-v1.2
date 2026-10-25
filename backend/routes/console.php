@@ -12,9 +12,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Superadmins (IT) are created only here - the user console can't give that
-// role (UserRole::canBeAssignedInConsole). The first one is created on a new
-// server; later ones need a confirmation.
+// Creates the first Superadmin (IT) on a new server; later ones are normally
+// added from the Users page, and here only after a confirmation.
 $createSuperadmin = function () {
     if (User::withTrashed()->where('role', UserRole::Superadmin->value)->exists()
         && ! $this->confirm('A Superadmin (IT) account already exists. Create another?', false)) {

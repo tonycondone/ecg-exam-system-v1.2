@@ -56,9 +56,9 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 Three roles, with the names agreed with Tony (migration `000035` renamed the
 stored values: it-admin → superadmin, superadmin → moderator, admin → examiner).
-Candidates were turned into deactivated examiners. The user console creates
-examiners and exam moderators; a Superadmin (IT) is created with
-`php artisan user:create-superadmin`.
+Candidates were turned into deactivated examiners. A Superadmin (IT) creates
+all three roles from the Users page (the first Superadmin on a new server comes
+from `php artisan user:create-superadmin`). Nobody can change their own role.
 
 | | Superadmin (IT) | Examiner | Exam moderator |
 |---|---|---|---|

@@ -240,10 +240,11 @@ cd backend
 php artisan user:create-superadmin
 ```
 
-Run the same command to add another Superadmin (IT) later; it asks for
-confirmation when one already exists. It is the only way to create one: the
-user console creates examiners and exam moderators only. The new account must
-change its temporary password and link Microsoft Authenticator at first sign-in.
+After that, a Superadmin (IT) adds further Superadmins (IT), exam moderators
+and examiners from the Users page (the command still works, and asks before
+creating another Superadmin). The new account must change its temporary
+password and link Microsoft Authenticator at first sign-in. Nobody can change
+their own role, so there is always someone left to manage accounts.
 
 > **Upgrading an existing server:** migration `000035` renames the stored roles
 > (it-admin → superadmin, superadmin → moderator, admin → examiner).
