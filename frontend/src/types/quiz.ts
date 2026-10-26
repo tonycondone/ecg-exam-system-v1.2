@@ -23,6 +23,37 @@ export interface Quiz {
   updated_at: string;
 }
 
+export type EmailStatus = 'not_sent' | 'queued' | 'sent' | 'failed';
+
+/** A candidate on a quiz's list. */
+export interface QuizCandidate {
+  id: number;
+  candidate: { id: number; name: string; email: string; phone: string | null; staff_id: string | null };
+  email_status: EmailStatus;
+  email_error: string | null;
+  email_sent_at: string | null;
+  started?: boolean;
+  created_at: string;
+}
+
+/** One row as read from an uploaded list (nothing saved yet). */
+export interface CandidateRow {
+  row: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  staff_id: string | null;
+  /** Empty when the row is ready to add. */
+  errors: string[];
+  /** Already known from an earlier quiz: their record is reused. */
+  known: boolean;
+}
+
+export interface CandidatePreview {
+  candidates: CandidateRow[];
+  summary: { total: number; ready: number; with_problems: number };
+}
+
 export interface QuizFormInput {
   title: string;
   instructions: string | null;

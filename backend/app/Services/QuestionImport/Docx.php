@@ -2,6 +2,7 @@
 
 namespace App\Services\QuestionImport;
 
+use App\Support\ZipFile;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -12,7 +13,7 @@ use RuntimeException;
  * paragraphs - no extra PHP extension or library needed.
  *
  * A .docx is a zip archive; the text lives in word/document.xml. Reading
- * pulls that one file out of the archive (zlib's gzinflate) and returns its
+ * pulls that one file out of the archive (ZipFile) and returns its
  * paragraphs in order, noting which ones use Word's automatic numbering
  * (1. 2. 3. / A. B. C. that the user didn't type themselves). Writing builds
  * a minimal document, for the downloadable sample and for tests.
@@ -150,73 +151,27 @@ class Docx
     }
 
     /**
-     * Pull one file out of a zip archive (stored or deflated entries).
+     * Pull one file out of the archive.
      */
     private static function extract(string $path, string $wanted): string
     {
-        $zip = @file_get_contents($path);
-        if ($zip === false || strlen($zip) < 22) {
-            throw new RuntimeException('This file could not be read as a Word document.');
+        $notWord = 'This file is not a Word (.docx) document. Save it as .docx and try again.';
+
+        try {
+            $files = ZipFile::read($path, fn (string $name) => $name === $wanted, self::MAX_XML_BYTES);
+        } catch (RuntimeException $e) {
+            throw new RuntimeException(match ($e->getCode()) {
+                ZipFile::TOO_LARGE => 'This document is too large to read.',
+                ZipFile::CORRUPT => 'This Word document could not be unpacked. Save it again as .docx and retry.',
+                default => @filesize($path) >= 22 ? $notWord : 'This file could not be read as a Word document.',
+            });
         }
 
-        // End of central directory: the last 22+ bytes, signature PK\5\6.
-        $eocd = strrpos($zip, "PK\x05\x06");
-        if ($eocd === false) {
-            throw new RuntimeException('This file is not a Word (.docx) document. Save it as .docx and try again.');
-        }
-        $end = unpack('vdisk/vcdDisk/vdiskEntries/ventries/Vsize/Voffset', substr($zip, $eocd + 4, 16));
-
-        $pos = $end['offset'];
-        for ($i = 0; $i < $end['entries']; $i++) {
-            if (substr($zip, $pos, 4) !== "PK\x01\x02") {
-                break;
-            }
-            $entry = unpack('vmade/vneeded/vflags/vmethod/vtime/vdate/Vcrc/Vcompressed/Vsize/vnameLength/vextraLength/vcommentLength/vdisk/vinternal/Vexternal/Voffset', substr($zip, $pos + 4, 42));
-            // Some zip tools (older Windows ones) write "word\document.xml".
-            $name = str_replace('\\', '/', substr($zip, $pos + 46, $entry['nameLength']));
-            $pos += 46 + $entry['nameLength'] + $entry['extraLength'] + $entry['commentLength'];
-
-            if ($name !== $wanted) {
-                continue;
-            }
-            if ($entry['size'] > self::MAX_XML_BYTES) {
-                throw new RuntimeException('This document is too large to read.');
-            }
-
-            $local = unpack('vnameLength/vextraLength', substr($zip, $entry['offset'] + 26, 4));
-            $data = substr($zip, $entry['offset'] + 30 + $local['nameLength'] + $local['extraLength'], $entry['compressed']);
-
-            $content = match ($entry['method']) {
-                0 => $data,
-                8 => @gzinflate($data, self::MAX_XML_BYTES),
-                default => false,
-            };
-            if ($content === false) {
-                throw new RuntimeException('This Word document could not be unpacked. Save it again as .docx and retry.');
-            }
-
-            return $content;
-        }
-
-        throw new RuntimeException('This file is not a Word (.docx) document. Save it as .docx and try again.');
+        return $files[$wanted] ?? throw new RuntimeException($notWord);
     }
 
-    /**
-     * A zip archive with stored (uncompressed) entries.
-     */
     private static function zip(array $files): string
     {
-        $data = '';
-        $directory = '';
-        foreach ($files as $name => $content) {
-            $crc = crc32($content);
-            $size = strlen($content);
-            $offset = strlen($data);
-            $header = pack('vvvvvVVVvv', 20, 0, 0, 0, 0, $crc, $size, $size, strlen($name), 0);
-            $data .= "PK\x03\x04" . $header . $name . $content;
-            $directory .= "PK\x01\x02" . pack('vvvvvvVVVvvvvvVV', 20, 20, 0, 0, 0, 0, $crc, $size, $size, strlen($name), 0, 0, 0, 0, 0, $offset) . $name;
-        }
-
-        return $data . $directory . "PK\x05\x06" . pack('vvvvVVv', 0, 0, count($files), count($files), strlen($directory), strlen($data), 0);
+        return ZipFile::build($files);
     }
 }

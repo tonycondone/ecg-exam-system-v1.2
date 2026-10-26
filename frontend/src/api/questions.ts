@@ -1,4 +1,5 @@
 import apiClient from './client';
+import { saveDownload } from './download';
 import type {
   ApiSuccessResponse,
   Approval,
@@ -182,22 +183,6 @@ export async function importQuestions(
     })),
   });
   return { created: data.data.created, message: data.message };
-}
-
-/** Save a downloaded file, using the server's file name when it gives one. */
-async function saveDownload(path: string, fallbackName: string): Promise<void> {
-  const response = await apiClient.get<Blob>(path, { responseType: 'blob' });
-  const disposition = String(response.headers['content-disposition'] ?? '');
-  const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? fallbackName;
-
-  const url = URL.createObjectURL(response.data);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 
 /** The sample Word document, saved to the user's computer. */

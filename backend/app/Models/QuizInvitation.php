@@ -8,12 +8,21 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A candidate invited to one quiz. Holds their personal access code (hashed,
- * like a password; the plain code only ever appears in the email or the
- * downloaded code list), whether the code email arrived, and the wrong-code
- * count that blocks guessing.
+ * like a password; the plain code only ever appears in the email, and is
+ * null until the first email), whether the code email arrived, and the
+ * wrong-code count that blocks guessing.
  */
 class QuizInvitation extends Model
 {
+    /** email_status values */
+    public const EMAIL_NOT_SENT = 'not_sent';
+
+    public const EMAIL_QUEUED = 'queued';
+
+    public const EMAIL_SENT = 'sent';
+
+    public const EMAIL_FAILED = 'failed';
+
     protected $fillable = [
         'quiz_id',
         'candidate_id',

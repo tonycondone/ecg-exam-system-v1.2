@@ -205,6 +205,25 @@ later updates.
 
 Audit actions: `quiz.created`, `quiz.updated`, `quiz.deleted`.
 
+### A quiz's candidates
+
+Added from an Excel (`.xlsx`) or `.csv` list: a heading row with **Name** and
+**Email** (Phone and Staff ID optional; any order; spellings like "Email
+Address", "Full Name", "Mobile", "Staff No" are recognised), then one
+candidate per row. A candidate is one person per email across all quizzes.
+The list can't change once the quiz has closed (**422**). Access codes are
+not created here; each is made when its email is sent.
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/quizzes/{id}/candidates` | Paginated, by name; `?search=` matches name, email or staff ID. Each row: `candidate {name, email, phone, staff_id}`, `email_status` (`not_sent`, `queued`, `sent`, `failed`), `started`. |
+| GET | `/quizzes/{id}/candidates/template` | Empty Excel list with the headings (every column formatted as text, so phone numbers keep their leading 0). |
+| POST | `/quizzes/{id}/candidates/preview` | `multipart/form-data`: `file` (.xlsx or .csv, max 5 MB, max 2000 rows). **Saves nothing.** Returns `{ candidates[]: {row, name, email, phone, staff_id, errors[], known}, summary: {total, ready, with_problems} }`. Problems: missing name or email, invalid email or phone, same email twice in the file, already on this quiz. `known` = already a candidate from an earlier quiz. |
+| POST | `/quizzes/{id}/candidates` | `{ file_name?, candidates[]: {row?, name, email, phone?, staff_id?} }`. Every row is checked again (**422** listing "Row N: ..." problems; nothing is added). A known candidate's name is updated, and their phone / staff ID when given. |
+| DELETE | `/quizzes/{id}/candidates/{invitationId}` | **422** once that candidate has started. The person's record is kept. |
+
+Audit actions: `quiz.candidates_added`, `quiz.candidate_removed`.
+
 ## What this API does NOT have (by design)
 
 This release is a **question bank**: there are no exam/candidate/attempt

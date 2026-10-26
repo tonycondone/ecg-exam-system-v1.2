@@ -1,5 +1,14 @@
 import apiClient from './client';
-import type { ApiSuccessResponse, PaginatedResponse, Quiz, QuizFormInput } from '@/types';
+import { saveDownload } from './download';
+import type {
+  ApiSuccessResponse,
+  CandidatePreview,
+  CandidateRow,
+  PaginatedResponse,
+  Quiz,
+  QuizCandidate,
+  QuizFormInput,
+} from '@/types';
 
 /** Exam moderators: their directorate's quizzes, latest opening first. */
 export async function listQuizzes(
@@ -27,4 +36,44 @@ export async function updateQuiz(id: number, payload: QuizFormInput): Promise<Qu
 /** Refused (422) once a candidate has started. */
 export async function deleteQuiz(id: number): Promise<void> {
   await apiClient.delete(`/quizzes/${id}`);
+}
+
+/** A quiz's candidates, by name; search matches name, email or staff ID. */
+export async function listQuizCandidates(
+  quizId: number,
+  params: { page?: number; per_page?: number; search?: string } = {},
+): Promise<PaginatedResponse<QuizCandidate>> {
+  const { data } = await apiClient.get<PaginatedResponse<QuizCandidate>>(`/quizzes/${quizId}/candidates`, { params });
+  return data;
+}
+
+/** The empty Excel list with the headings. */
+export function downloadCandidateTemplate(quizId: number): Promise<void> {
+  return saveDownload(`/quizzes/${quizId}/candidates/template`, 'candidates-template.xlsx');
+}
+
+/** Read an Excel (.xlsx) or .csv list and show what was understood. Saves nothing. */
+export async function previewCandidates(quizId: number, file: File): Promise<CandidatePreview> {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await apiClient.post<ApiSuccessResponse<CandidatePreview>>(`/quizzes/${quizId}/candidates/preview`, form);
+  return data.data;
+}
+
+/** Add the confirmed rows to the quiz. */
+export async function addCandidates(
+  quizId: number,
+  rows: CandidateRow[],
+  fileName: string,
+): Promise<{ added: number; message: string }> {
+  const { data } = await apiClient.post<ApiSuccessResponse<{ added: number }>>(`/quizzes/${quizId}/candidates`, {
+    file_name: fileName,
+    candidates: rows.map(({ row, name, email, phone, staff_id }) => ({ row, name, email, phone, staff_id })),
+  });
+  return { added: data.data.added, message: data.message };
+}
+
+/** Refused (422) once the candidate has started or the quiz has closed. */
+export async function removeCandidate(quizId: number, invitationId: number): Promise<void> {
+  await apiClient.delete(`/quizzes/${quizId}/candidates/${invitationId}`);
 }

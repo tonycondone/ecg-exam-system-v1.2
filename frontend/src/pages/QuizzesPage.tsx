@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { createQuiz, deleteQuiz, getQuiz, listQuizzes, updateQuiz } from '@/api/quizzes';
 import { listQuestionSets } from '@/api/questions';
+import { QuizCandidates } from '@/features/quizzes/QuizCandidates';
 import { useJobRoles } from '@/features/taxonomy/useTaxonomy';
 import { useAuth } from '@/hooks/useAuth';
 import { usePagination } from '@/hooks/usePagination';
@@ -232,6 +233,11 @@ function QuizForm({ quiz }: { quiz?: Quiz }) {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={quiz ? 'Edit quiz' : 'New quiz'} />
+      {!quiz && (
+        <p className="mb-4 text-sm text-gray-600">
+          After you create the quiz, its page opens, where you upload the candidates from Excel.
+        </p>
+      )}
       <form onSubmit={onSubmit} className="grid gap-4 rounded-lg border border-gray-200 bg-white p-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Field id="quiz-title" label="Name" error={fieldError('title')}>
@@ -389,7 +395,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One quiz: its details, and (in the next phase) its candidates. */
+/** One quiz: its details and its candidates. */
 export function QuizPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -471,14 +477,7 @@ export function QuizPage() {
         )}
       </section>
 
-      <section className="rounded-lg border border-gray-200 bg-white p-5">
-        <h2 className="mb-2 text-lg font-semibold text-gray-900">Candidates</h2>
-        <p className="text-sm text-gray-600">
-          {quiz.candidates_count
-            ? `${quiz.candidates_count} candidates invited.`
-            : 'No candidates yet. Uploading the candidate list from Excel comes in the next update.'}
-        </p>
-      </section>
+      <QuizCandidates quiz={quiz} />
     </div>
   );
 }

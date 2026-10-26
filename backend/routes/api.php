@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\QuestionController;
 use App\Http\Controllers\Api\QuestionImportController;
 use App\Http\Controllers\Api\QuestionSetController;
+use App\Http\Controllers\Api\QuizCandidateController;
 use App\Http\Controllers\Api\QuizController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SubjectController;
@@ -137,5 +138,11 @@ Route::prefix('v1')->group(function () {
 
         // Exam moderators: recruitment quizzes built on a drawn question set
         Route::apiResource('quizzes', QuizController::class);
+        // Candidates from an Excel list: preview (nothing saved), then add.
+        Route::get('quizzes/{quiz}/candidates', [QuizCandidateController::class, 'index']);
+        Route::get('quizzes/{quiz}/candidates/template', [QuizCandidateController::class, 'template']);
+        Route::post('quizzes/{quiz}/candidates/preview', [QuizCandidateController::class, 'preview']);
+        Route::post('quizzes/{quiz}/candidates', [QuizCandidateController::class, 'store']);
+        Route::delete('quizzes/{quiz}/candidates/{invitation}', [QuizCandidateController::class, 'destroy'])->scopeBindings();
     });
 });

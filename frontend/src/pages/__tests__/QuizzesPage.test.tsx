@@ -19,6 +19,11 @@ vi.mock('@/api/quizzes', () => ({
   getQuiz: (...args: unknown[]) => getQuiz(...args),
   listQuizzes: vi.fn(),
   deleteQuiz: vi.fn(),
+  listQuizCandidates: () => Promise.resolve({ data: [], meta: { current_page: 1, last_page: 1, per_page: 10, total: 0 } }),
+  downloadCandidateTemplate: vi.fn(),
+  previewCandidates: vi.fn(),
+  addCandidates: vi.fn(),
+  removeCandidate: vi.fn(),
 }));
 vi.mock('@/api/questions', () => ({
   listQuestionSets: (...args: unknown[]) => listQuestionSets(...args),
