@@ -9,12 +9,16 @@ const listQuizCandidates = vi.fn();
 const previewCandidates = vi.fn();
 const addCandidates = vi.fn();
 const removeCandidate = vi.fn();
+const sendCodes = vi.fn();
+const resendCode = vi.fn();
 
 vi.mock('@/api/quizzes', () => ({
   listQuizCandidates: (...args: unknown[]) => listQuizCandidates(...args),
   previewCandidates: (...args: unknown[]) => previewCandidates(...args),
   addCandidates: (...args: unknown[]) => addCandidates(...args),
   removeCandidate: (...args: unknown[]) => removeCandidate(...args),
+  sendCodes: (...args: unknown[]) => sendCodes(...args),
+  resendCode: (...args: unknown[]) => resendCode(...args),
   downloadCandidateTemplate: vi.fn(),
 }));
 
@@ -104,6 +108,50 @@ describe('QuizCandidates', () => {
     await user.upload(screen.getByLabelText('Excel file with candidates'), new File(['x'], 'list.xlsx'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('missing: Email');
+  });
+
+  it('emails codes to the candidates still waiting for one', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    sendCodes.mockResolvedValue({ queued: 2, message: 'Sending 2 codes.' });
+    renderSection({ ...quiz, codes_to_send: 2, codes_sending: 0 });
+
+    await user.click(await screen.findByRole('button', { name: 'Send codes (2)' }));
+
+    expect(window.confirm).toHaveBeenCalledWith('Email an access code to 2 candidates?');
+    await waitFor(() => expect(sendCodes).toHaveBeenCalledWith(5));
+  });
+
+  it('shows a banner while code emails are going out', async () => {
+    renderSection({ ...quiz, codes_to_send: 0, codes_sending: 3 });
+
+    expect(await screen.findByText(/Sending 3 codes/)).toBeInTheDocument();
+  });
+
+  it('shows why an email failed and offers to resend it', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    resendCode.mockResolvedValue('Sending a new code to Abena.');
+    listQuizCandidates.mockResolvedValue({
+      data: [listed('Abena', { email_status: 'failed', email_error: 'Sandbox subdomains are for test purposes only' })],
+      meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 },
+    });
+    renderSection();
+
+    const row = (await screen.findByText('Abena')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Failed')).toBeInTheDocument();
+    expect(within(row).getByText('Sandbox subdomains are for test purposes only')).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: 'Resend code to Abena' }));
+
+    await waitFor(() => expect(resendCode).toHaveBeenCalledWith(5, 5));
+  });
+
+  it('offers no Send codes button when everyone has a code', async () => {
+    renderSection({ ...quiz, codes_to_send: 0 });
+
+    expect(await screen.findByText('Abena')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send codes/ })).not.toBeInTheDocument();
   });
 
   it('offers no changes once the quiz has closed', async () => {

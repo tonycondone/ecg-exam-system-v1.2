@@ -32,9 +32,12 @@ export async function ensureCsrfCookie(): Promise<void> {
   await axios.get(`${sanctumBase}/sanctum/csrf-cookie`, { withCredentials: true });
 }
 
+/** The candidate quiz pages (not the staff /quizzes pages). */
+export const isCandidatePath = (pathname: string) => /^\/quiz(\/|$)/.test(pathname);
+
 function normalizeError(error: AxiosError): ApiError {
   const responseData = error.response?.data as
-    | { message?: string; errors?: Record<string, string[]>; attempts_left?: number }
+    | { message?: string; errors?: Record<string, string[]>; attempts_left?: number; code?: string }
     | undefined;
 
   const normalized: ApiError = Object.assign(
@@ -43,6 +46,7 @@ function normalizeError(error: AxiosError): ApiError {
       status: error.response?.status,
       errors: responseData?.errors,
       attemptsLeft: responseData?.attempts_left,
+      code: responseData?.code,
     },
   );
 
@@ -56,7 +60,12 @@ apiClient.interceptors.response.use(
       // Session expired or not authenticated - send the user back to login,
       // unless we're already there to avoid redirect loops.
       // (/login/verify handles its own 401 - an expired 2FA challenge.)
-      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+      // Quiz candidates (/quiz, /quiz/...) aren't staff: their pages handle it.
+      if (
+        typeof window !== 'undefined' &&
+        !window.location.pathname.startsWith('/login') &&
+        !isCandidatePath(window.location.pathname)
+      ) {
         window.location.href = '/login';
       }
     }

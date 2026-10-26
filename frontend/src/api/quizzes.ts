@@ -73,6 +73,18 @@ export async function addCandidates(
   return { added: data.data.added, message: data.message };
 }
 
+/** Email a code to everyone not yet sent one (or whose email failed). */
+export async function sendCodes(quizId: number): Promise<{ queued: number; message: string }> {
+  const { data } = await apiClient.post<ApiSuccessResponse<{ queued: number }>>(`/quizzes/${quizId}/candidates/send-codes`);
+  return { queued: data.data.queued, message: data.message };
+}
+
+/** A new code for one candidate; their old one stops working once it has gone. */
+export async function resendCode(quizId: number, invitationId: number): Promise<string> {
+  const { data } = await apiClient.post<ApiSuccessResponse<null>>(`/quizzes/${quizId}/candidates/${invitationId}/resend`);
+  return data.message;
+}
+
 /** Refused (422) once the candidate has started or the quiz has closed. */
 export async function removeCandidate(quizId: number, invitationId: number): Promise<void> {
   await apiClient.delete(`/quizzes/${quizId}/candidates/${invitationId}`);

@@ -23,6 +23,9 @@ class QuizInvitation extends Model
 
     public const EMAIL_FAILED = 'failed';
 
+    /** Wrong codes in a row before sign-in is blocked (until a new code is sent). */
+    public const MAX_CODE_ATTEMPTS = 5;
+
     protected $fillable = [
         'quiz_id',
         'candidate_id',
@@ -37,6 +40,7 @@ class QuizInvitation extends Model
 
     protected $hidden = [
         'access_code_hash',
+        'session_token_hash',
     ];
 
     protected function casts(): array
@@ -44,6 +48,7 @@ class QuizInvitation extends Model
         return [
             'email_sent_at' => 'datetime',
             'blocked_until' => 'datetime',
+            'last_signed_in_at' => 'datetime',
             'failed_code_attempts' => 'integer',
         ];
     }
@@ -66,5 +71,10 @@ class QuizInvitation extends Model
     public function attempt(): HasOne
     {
         return $this->hasOne(QuizAttempt::class);
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_until !== null && $this->blocked_until->isFuture();
     }
 }

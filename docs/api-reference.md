@@ -224,6 +224,40 @@ not created here; each is made when its email is sent.
 
 Audit actions: `quiz.candidates_added`, `quiz.candidate_removed`.
 
+### Access codes by email
+
+Each code (8 characters, e.g. `K7PM-Q2XD`, no 0/O/1/I/L) is made as its
+email is sent and stored only as a hash. A new code replaces the old one only
+once its email has gone, so a failed resend never takes away a working code.
+Emails go through the queue (`SendQuizAccessCode`); a failure sets
+`email_status` to `failed` with the mail server's reason in `email_error`.
+Not allowed once the quiz has closed (**422**).
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| POST | `/quizzes/{id}/candidates/send-codes` | Emails a code to every candidate whose status is `not_sent` or `failed` and who hasn't started. Returns `{ queued }`; **422** when there is nobody to send to. The quiz shows `codes_to_send` and `codes_sending` counts. |
+| POST | `/quizzes/{id}/candidates/{invitationId}/resend` | A new code for one candidate; clears their wrong-code count. **422** once they have started. |
+
+Audit actions: `quiz.codes_sent`, `quiz.code_resent`.
+
+## Quiz candidates (public sign-in page `/quiz`)
+
+Candidates are not users. They sign in to one quiz with their email and the
+emailed code; the browser's cookie session (Sanctum stateful request, so call
+`/sanctum/csrf-cookie` first) then holds that invitation and a token. A
+sign-in on another computer replaces the token, which signs the first one
+out. Rate limits count per candidate (and per email for sign-in), not per IP,
+so a lab sharing one address doesn't block itself.
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| POST | `/candidate/sign-in` | `{ email, code }` (code in any case, with or without the dash). **422** with `errors.code`: wrong email or code (same message for both); "Too many wrong codes" after 5 in a row (blocked until a new code is sent); quiz not open yet (says when it opens); quiz closed; already submitted. Throttled 10/min per email. |
+| GET | `/candidate/session` | `{ candidate {name, email}, quiz {title, job_role, instructions, opens_at, closes_at, duration_minutes, question_count, pass_mark_percent, status}, attempt {state: not_started / in_progress / submitted, deadline_at} }`. **401** with `code: signed_out` or `signed_in_elsewhere`. |
+| POST | `/candidate/sign-out` | Ends the candidate session. |
+| POST | `/candidate/attempt` | Starts the quiz: deadline = now + time allowed; every question of the set is copied in, in the set's order. Calling it again resumes (same deadline, saved answers). **422** if the quiz isn't open (a candidate already in it can still finish after the closing time) or has no questions. Returns the same as GET. |
+| GET | `/candidate/attempt` | `{ quiz {title, duration_minutes}, attempt {started_at, deadline_at, submitted_at, server_now}, questions[] {position, question_text, question_type, options[] {key, text}, answer, change_number} }`. Never the correct answer or explanation. True/false questions get options `true` / `false`. **404** `code: not_started`. |
+| PUT | `/candidate/attempt/answers/{position}` | `{ answer (option key, or null to clear), change_number }`. Saved only if `change_number` is higher than the stored one (an older save arriving late returns `ignored: true`). **422** `code: time_up` after the deadline (+30 s grace) or `submitted`; **422** for an answer that isn't one of the question's options. |
+
 ## What this API does NOT have (by design)
 
 This release is a **question bank**: there are no exam/candidate/attempt

@@ -404,6 +404,8 @@ export function QuizPage() {
     queryKey: ['quizzes', Number(id)],
     queryFn: () => getQuiz(Number(id)),
     enabled: !!id,
+    // While code emails are going out, keep the counts and statuses current.
+    refetchInterval: (query) => ((query.state.data?.codes_sending ?? 0) > 0 ? 3000 : false),
   });
   const remove = useMutation({
     mutationFn: () => deleteQuiz(Number(id)),

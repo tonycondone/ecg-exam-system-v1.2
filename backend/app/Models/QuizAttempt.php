@@ -18,7 +18,6 @@ class QuizAttempt extends Model
         'started_at',
         'deadline_at',
         'extra_minutes',
-        'active_device_hash',
         'last_seen_at',
         'submitted_at',
         'submitted_via',
@@ -27,10 +26,6 @@ class QuizAttempt extends Model
         'percent',
         'passed',
         'reopened_by',
-    ];
-
-    protected $hidden = [
-        'active_device_hash',
     ];
 
     protected function casts(): array

@@ -35,6 +35,8 @@ class QuizResource extends JsonResource
             'pass_mark_percent' => $this->pass_mark_percent,
             'status' => $this->status(),
             'candidates_count' => $this->whenCounted('invitations'),
+            'codes_to_send' => $this->when(isset($this->codes_to_send_count), fn () => (int) $this->codes_to_send_count),
+            'codes_sending' => $this->when(isset($this->codes_sending_count), fn () => (int) $this->codes_sending_count),
             'started' => $this->when(isset($this->attempts_count), fn () => $this->attempts_count > 0),
             'creator' => $this->whenLoaded('creator', fn () => $this->creator === null ? null : [
                 'id' => $this->creator->id,

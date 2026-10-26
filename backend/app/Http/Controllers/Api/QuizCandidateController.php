@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\QuizInvitationResource;
+use App\Jobs\SendQuizAccessCode;
 use App\Models\Candidate;
 use App\Models\Quiz;
 use App\Models\QuizInvitation;
@@ -26,9 +27,9 @@ use RuntimeException;
  *      person per email across all quizzes: someone already known is reused
  *      (name updated, phone and staff ID updated when given).
  *
- * Access codes are not made here; each is created when its email is sent.
- * The list can only change until the quiz closes, and a candidate who has
- * started can't be removed.
+ * Access codes are made when their email is sent (sendCodes / resend, via
+ * the SendQuizAccessCode job). The list and the codes can only change until
+ * the quiz closes, and a candidate who has started can't be removed.
  */
 class QuizCandidateController extends Controller
 {
@@ -193,6 +194,73 @@ class QuizCandidateController extends Controller
         ], null);
 
         return $this->success(null, "{$candidate->name} was removed from this quiz.");
+    }
+
+    /**
+     * Email a code to everyone who hasn't been sent one yet or whose email
+     * failed. Candidates already sent a code (or being sent one) are left
+     * alone; use resend for them.
+     */
+    public function sendCodes(Request $request, Quiz $quiz): JsonResponse
+    {
+        $this->authorize('update', $quiz);
+        $this->ensureOpenForChanges($quiz);
+
+        $ids = $quiz->invitations()
+            ->whereIn('email_status', [QuizInvitation::EMAIL_NOT_SENT, QuizInvitation::EMAIL_FAILED])
+            ->whereDoesntHave('attempt')
+            ->pluck('id');
+
+        if ($ids->isEmpty()) {
+            return $this->error('Every candidate on this quiz has already been sent a code.', [], 422);
+        }
+
+        $this->queue($ids->all());
+
+        AuditLogService::log($request->user(), 'quiz.codes_sent', $quiz, null, ['count' => $ids->count()]);
+
+        return $this->success(
+            ['queued' => $ids->count()],
+            $ids->count() === 1 ? 'Sending 1 code.' : "Sending {$ids->count()} codes.",
+        );
+    }
+
+    /**
+     * A new code for one candidate (lost the email, or it failed). Their old
+     * code stops working once the new email has gone.
+     */
+    public function resend(Request $request, Quiz $quiz, QuizInvitation $invitation): JsonResponse
+    {
+        $this->authorize('update', $quiz);
+        $this->ensureOpenForChanges($quiz);
+
+        if ($invitation->attempt()->exists()) {
+            return $this->error('This candidate has already started the quiz, so a new code isn\'t needed.', [], 422);
+        }
+
+        $this->queue([$invitation->id]);
+
+        AuditLogService::log($request->user(), 'quiz.code_resent', $quiz, null, [
+            'candidate_id' => $invitation->candidate_id,
+            'email' => $invitation->candidate->email,
+        ]);
+
+        return $this->success(null, "Sending a new code to {$invitation->candidate->name}.");
+    }
+
+    /**
+     * Mark as "Sending" first, then queue: with QUEUE_CONNECTION=sync each job
+     * runs (and finishes) as it is dispatched.
+     *
+     * @param list<int> $ids
+     */
+    private function queue(array $ids): void
+    {
+        QuizInvitation::whereIn('id', $ids)->update(['email_status' => QuizInvitation::EMAIL_QUEUED, 'email_error' => null]);
+
+        foreach ($ids as $id) {
+            SendQuizAccessCode::dispatch($id);
+        }
     }
 
     private function ensureOpenForChanges(Quiz $quiz): void

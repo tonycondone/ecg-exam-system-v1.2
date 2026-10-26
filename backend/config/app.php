@@ -10,6 +10,10 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Where people open the site (the React app), for links in emails. The
+    // same as APP_URL when one server serves both.
+    'frontend_url' => rtrim((string) env('FRONTEND_URL', env('APP_URL', 'http://localhost')), '/'),
+
     'timezone' => env('APP_TIMEZONE', 'UTC'),
 
     'locale' => env('APP_LOCALE', 'en'),

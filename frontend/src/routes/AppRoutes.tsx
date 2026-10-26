@@ -13,6 +13,8 @@ import { ApprovalQueuePage } from '@/pages/ApprovalQueuePage';
 import { QuestionBankPage } from '@/pages/QuestionBankPage';
 import { QuestionSetPage, QuestionSetsPage } from '@/pages/QuestionSetsPage';
 import { QuizFormPage, QuizPage, QuizzesPage } from '@/pages/QuizzesPage';
+import { CandidateSignInPage, CandidateStartPage } from '@/pages/candidate/CandidatePages';
+import { CandidateQuizPage } from '@/pages/candidate/CandidateQuizPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { DepartmentPage } from '@/pages/DepartmentPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
@@ -47,6 +49,10 @@ export function AppRoutes() {
       <Route path="/login/verify" element={<TwoFactorPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
+      {/* Quiz candidates: no staff account, their own sign-in. */}
+      <Route path="/quiz" element={<CandidateSignInPage />} />
+      <Route path="/quiz/start" element={<CandidateStartPage />} />
+      <Route path="/quiz/take" element={<CandidateQuizPage />} />
       <Route
         path="/change-password"
         element={

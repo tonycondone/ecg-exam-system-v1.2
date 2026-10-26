@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\QuizRequest;
 use App\Http\Resources\QuizResource;
 use App\Models\Quiz;
+use App\Models\QuizInvitation;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,22 @@ class QuizController extends Controller
 {
     private const WITH = ['jobRole', 'questionSet', 'creator'];
 
+    /**
+     * @return array<int|string, mixed>
+     */
+    private static function counts(): array
+    {
+        return [
+            'invitations',
+            'attempts',
+            // "Send codes (n)": not sent yet, or the email failed.
+            'invitations as codes_to_send_count' => fn ($q) => $q
+                ->whereIn('email_status', [QuizInvitation::EMAIL_NOT_SENT, QuizInvitation::EMAIL_FAILED])
+                ->whereDoesntHave('attempt'),
+            'invitations as codes_sending_count' => fn ($q) => $q->where('email_status', QuizInvitation::EMAIL_QUEUED),
+        ];
+    }
+
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Quiz::class);
@@ -26,7 +43,7 @@ class QuizController extends Controller
         $quizzes = Quiz::query()
             ->where('directorate_id', $request->user()->directorate_id)
             ->with(self::WITH)
-            ->withCount(['invitations', 'attempts'])
+            ->withCount(self::counts())
             ->latest('opens_at')
             ->latest('id')
             ->paginate($this->perPage($request));
@@ -85,6 +102,6 @@ class QuizController extends Controller
 
     private function present(Quiz $quiz): QuizResource
     {
-        return new QuizResource($quiz->load(self::WITH)->loadCount(['invitations', 'attempts']));
+        return new QuizResource($quiz->load(self::WITH)->loadCount(self::counts()));
     }
 }

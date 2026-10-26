@@ -7,6 +7,8 @@ import {
   listQuizCandidates,
   previewCandidates,
   removeCandidate,
+  resendCode,
+  sendCodes,
 } from '@/api/quizzes';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
@@ -47,6 +49,8 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
     queryKey: ['quizzes', quiz.id, 'candidates', page, pageSize, search],
     queryFn: () => listQuizCandidates(quiz.id, { page, per_page: pageSize, search: search || undefined }),
     placeholderData: keepPreviousData,
+    refetchInterval: (query) =>
+      (quiz.codes_sending ?? 0) > 0 || query.state.data?.data.some((row) => row.email_status === 'queued') ? 3000 : false,
   });
 
   const refresh = () => {
@@ -80,6 +84,21 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
       refresh();
     },
   });
+  // Progress shows in the "Sending…" banner and each row's status.
+  const send = useMutation({
+    mutationFn: () => sendCodes(quiz.id),
+    onSuccess: () => {
+      setNotice(null);
+      refresh();
+    },
+  });
+  const resend = useMutation({
+    mutationFn: (invitation: QuizCandidate) => resendCode(quiz.id, invitation.id),
+    onSuccess: () => {
+      setNotice(null);
+      refresh();
+    },
+  });
 
   const onFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -95,32 +114,58 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
     {
       key: 'email_status',
       header: 'Code email',
-      render: (row) => <Badge tone={EMAIL_STATUS[row.email_status].tone}>{EMAIL_STATUS[row.email_status].label}</Badge>,
+      render: (row) => (
+        <div>
+          <Badge tone={EMAIL_STATUS[row.email_status].tone}>{EMAIL_STATUS[row.email_status].label}</Badge>
+          {row.email_status === 'failed' && row.email_error && (
+            <p className="mt-1 max-w-64 text-xs text-red-700">{row.email_error}</p>
+          )}
+        </div>
+      ),
     },
     {
       key: 'actions',
       header: '',
-      className: 'text-right',
+      className: 'text-right whitespace-nowrap',
       render: (row) =>
         row.started ? (
           <span className="text-xs text-gray-500">Started</span>
         ) : canChange ? (
-          <Button
-            variant="ghost"
-            className="px-2 py-1"
-            aria-label={`Remove ${row.candidate.name}`}
-            disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(`Remove ${row.candidate.name} from this quiz?`)) remove.mutate(row);
-            }}
-          >
-            Remove
-          </Button>
+          <>
+            {row.email_status !== 'not_sent' && (
+              <Button
+                variant="ghost"
+                className="px-2 py-1"
+                aria-label={`Resend code to ${row.candidate.name}`}
+                disabled={resend.isPending || row.email_status === 'queued'}
+                onClick={() => {
+                  if (window.confirm(`Email ${row.candidate.name} a new code? The code they have now stops working once the new one is sent.`)) {
+                    resend.mutate(row);
+                  }
+                }}
+              >
+                Resend
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              className="px-2 py-1"
+              aria-label={`Remove ${row.candidate.name}`}
+              disabled={remove.isPending}
+              onClick={() => {
+                if (window.confirm(`Remove ${row.candidate.name} from this quiz?`)) remove.mutate(row);
+              }}
+            >
+              Remove
+            </Button>
+          </>
         ) : null,
     },
   ];
 
   const total = quiz.candidates_count ?? 0;
+  const toSend = quiz.codes_to_send ?? 0;
+  const sending = quiz.codes_sending ?? 0;
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-5">
@@ -133,9 +178,24 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
             <Button variant="secondary" isLoading={template.isPending} onClick={() => template.mutate()}>
               Download template
             </Button>
-            <Button isLoading={read.isPending} onClick={() => fileInput.current?.click()}>
+            <Button
+              variant={toSend > 0 ? 'secondary' : 'primary'}
+              isLoading={read.isPending}
+              onClick={() => fileInput.current?.click()}
+            >
               Upload Excel
             </Button>
+            {toSend > 0 && (
+              <Button
+                isLoading={send.isPending}
+                onClick={() => {
+                  const who = toSend === 1 ? '1 candidate' : `${toSend} candidates`;
+                  if (window.confirm(`Email an access code to ${who}?`)) send.mutate();
+                }}
+              >
+                Send codes ({toSend})
+              </Button>
+            )}
             <input
               ref={fileInput}
               type="file"
@@ -149,7 +209,12 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
       </div>
 
       {!canChange && <p className="mb-4 text-sm text-gray-600">This quiz has closed, so the list can no longer change.</p>}
-      {[read, template, remove].map(
+      {sending > 0 && (
+        <p className="mb-4 rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-800" role="status">
+          Sending {sending === 1 ? '1 code' : `${sending} codes`}… The list updates by itself.
+        </p>
+      )}
+      {[read, template, remove, send, resend].map(
         (mutation, i) =>
           mutation.isError && (
             <p key={i} className="mb-4 text-sm text-red-700" role="alert">

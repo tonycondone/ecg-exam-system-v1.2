@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\Admin\DashboardController as AdminDashboardControll
 use App\Http\Controllers\Api\Admin\LogController as AdminLogController;
 use App\Http\Controllers\Api\Admin\OrganisationController as AdminOrganisationController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CandidateAttemptController;
+use App\Http\Controllers\Api\CandidateSessionController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DirectorateController;
 use App\Http\Controllers\Api\PasskeyController;
@@ -59,6 +61,20 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:two-factor');
     Route::post('/login/passkey/register/verify', [PasskeyController::class, 'registerVerify'])
         ->middleware('throttle:two-factor');
+
+    // ---- Quiz candidates -------------------------------------------------
+    // Not users: they sign in to one quiz with their email and emailed
+    // access code (CandidateSessionController).
+    Route::post('/candidate/sign-in', [CandidateSessionController::class, 'signIn'])
+        ->middleware('throttle:candidate-sign-in');
+    Route::middleware('candidate')->group(function () {
+        Route::get('/candidate/session', [CandidateSessionController::class, 'show']);
+        Route::post('/candidate/sign-out', [CandidateSessionController::class, 'signOut']);
+        // Taking the quiz: start (or resume), the questions, save one answer.
+        Route::post('/candidate/attempt', [CandidateAttemptController::class, 'start']);
+        Route::get('/candidate/attempt', [CandidateAttemptController::class, 'show']);
+        Route::put('/candidate/attempt/answers/{position}', [CandidateAttemptController::class, 'answer'])->whereNumber('position');
+    });
 
     // ---- Protected (Sanctum) ---------------------------------------------
     // `active` re-checks status/lockout on every request (not just at login)
@@ -144,5 +160,8 @@ Route::prefix('v1')->group(function () {
         Route::post('quizzes/{quiz}/candidates/preview', [QuizCandidateController::class, 'preview']);
         Route::post('quizzes/{quiz}/candidates', [QuizCandidateController::class, 'store']);
         Route::delete('quizzes/{quiz}/candidates/{invitation}', [QuizCandidateController::class, 'destroy'])->scopeBindings();
+        // Access codes by email (Mailgun), made as each email is sent.
+        Route::post('quizzes/{quiz}/candidates/send-codes', [QuizCandidateController::class, 'sendCodes']);
+        Route::post('quizzes/{quiz}/candidates/{invitation}/resend', [QuizCandidateController::class, 'resend'])->scopeBindings();
     });
 });
