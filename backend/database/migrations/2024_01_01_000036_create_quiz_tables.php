@@ -31,8 +31,11 @@ return new class extends Migration
             $table->string('title');
             $table->text('instructions')->nullable();
             $table->unsignedSmallInteger('duration_minutes');
-            $table->timestamp('opens_at');
-            $table->timestamp('closes_at');
+            // dateTime, not timestamp: on MySQL/MariaDB without
+            // explicit_defaults_for_timestamp a required timestamp gets an
+            // invalid zero default (and the first one "on update now").
+            $table->dateTime('opens_at');
+            $table->dateTime('closes_at');
             $table->unsignedTinyInteger('pass_mark_percent')->default(80);
             $table->timestamps();
 
@@ -70,8 +73,8 @@ return new class extends Migration
             $table->id();
             // Unique: one attempt per invitation (no retakes; a reopen continues it).
             $table->foreignId('quiz_invitation_id')->unique()->constrained()->cascadeOnDelete();
-            $table->timestamp('started_at');
-            $table->timestamp('deadline_at');
+            $table->dateTime('started_at');
+            $table->dateTime('deadline_at');
             $table->unsignedSmallInteger('extra_minutes')->default(0);
             $table->string('active_device_hash')->nullable();
             $table->timestamp('last_seen_at')->nullable();
