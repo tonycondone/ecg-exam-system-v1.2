@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\QuizRequest;
+use App\Http\Resources\QuizResource;
+use App\Models\Quiz;
+use App\Services\AuditLogService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Exam moderators: recruitment quizzes for their own directorate, each built
+ * on a drawn question set. Candidates, codes and attempts come later
+ * (quiz_invitations, quiz_attempts).
+ */
+class QuizController extends Controller
+{
+    private const WITH = ['jobRole', 'questionSet', 'creator'];
+
+    public function index(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Quiz::class);
+
+        $quizzes = Quiz::query()
+            ->where('directorate_id', $request->user()->directorate_id)
+            ->with(self::WITH)
+            ->withCount(['invitations', 'attempts'])
+            ->latest('opens_at')
+            ->latest('id')
+            ->paginate($this->perPage($request));
+
+        return $this->success(QuizResource::collection($quizzes));
+    }
+
+    public function store(QuizRequest $request): JsonResponse
+    {
+        $quiz = Quiz::create([
+            ...$request->validated(),
+            'directorate_id' => $request->user()->directorate_id,
+            'created_by' => $request->user()->id,
+        ]);
+
+        AuditLogService::log($request->user(), 'quiz.created', $quiz, null, $quiz->toArray());
+
+        return $this->success($this->present($quiz), 'Quiz created.', 201);
+    }
+
+    public function show(Quiz $quiz): JsonResponse
+    {
+        $this->authorize('view', $quiz);
+
+        return $this->success($this->present($quiz));
+    }
+
+    public function update(QuizRequest $request, Quiz $quiz): JsonResponse
+    {
+        $old = $quiz->toArray();
+        $quiz->update($request->validated());
+
+        AuditLogService::log($request->user(), 'quiz.updated', $quiz, $old, $quiz->fresh()->toArray());
+
+        return $this->success($this->present($quiz), 'Quiz saved.');
+    }
+
+    /**
+     * Only before anyone has started: afterwards the results are history.
+     */
+    public function destroy(Request $request, Quiz $quiz): JsonResponse
+    {
+        $this->authorize('delete', $quiz);
+
+        if ($quiz->hasStarted()) {
+            return $this->error('Candidates have already started this quiz, so it can no longer be deleted.', [], 422);
+        }
+
+        $old = $quiz->toArray();
+        $quiz->delete();
+
+        AuditLogService::log($request->user(), 'quiz.deleted', $quiz, $old, null);
+
+        return $this->success(null, 'Quiz deleted.');
+    }
+
+    private function present(Quiz $quiz): QuizResource
+    {
+        return new QuizResource($quiz->load(self::WITH)->loadCount(['invitations', 'attempts']));
+    }
+}

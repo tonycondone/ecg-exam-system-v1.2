@@ -169,6 +169,7 @@ The migrations in this release, in order:
 | `000033_create_webauthn_credentials_table` | Adds the passkeys table. Set `WEBAUTHN_RP_ID` in `.env` to the site's bare host name (e.g. `questions.ecg.com.gh`, no `https://` or port); passkeys only work over HTTPS | Yes |
 | `000034_add_text_key_to_questions` | Adds `questions.text_key`, a fingerprint of each question's text used to refuse duplicates, and fills it in for existing questions. Duplicates already in the bank are left alone; only new ones are refused | Yes |
 | `000035_rename_user_roles` | Renames the stored roles to the agreed names: `it-admin` → `superadmin` (Superadmin (IT)), `superadmin` → `moderator` (Exam Moderator), `admin` → `examiner` (Examiner). Permissions don't change | Yes |
+| `000036_create_quiz_tables` | Adds the quiz tables: `quizzes`, `candidates`, `quiz_invitations`, `quiz_attempts`, `attempt_questions`. New tables only; nothing existing changes | Yes |
 
 On a large `audit_logs` table, migration `000029` can take a minute while
 MySQL builds the indexes; that's why the site is in maintenance mode.

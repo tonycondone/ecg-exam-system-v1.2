@@ -12,6 +12,7 @@ import { QuestionImportPage } from '@/pages/QuestionImportPage';
 import { ApprovalQueuePage } from '@/pages/ApprovalQueuePage';
 import { QuestionBankPage } from '@/pages/QuestionBankPage';
 import { QuestionSetPage, QuestionSetsPage } from '@/pages/QuestionSetsPage';
+import { QuizFormPage, QuizPage, QuizzesPage } from '@/pages/QuizzesPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { DepartmentPage } from '@/pages/DepartmentPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
@@ -130,6 +131,39 @@ export function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={['moderator']}>
               <QuestionSetPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/quizzes"
+          element={
+            <ProtectedRoute allowedRoles={['moderator']}>
+              <QuizzesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quizzes/new"
+          element={
+            <ProtectedRoute allowedRoles={['moderator']}>
+              <QuizFormPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quizzes/:id"
+          element={
+            <ProtectedRoute allowedRoles={['moderator']}>
+              <QuizPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/quizzes/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={['moderator']}>
+              <QuizFormPage />
             </ProtectedRoute>
           }
         />

@@ -196,6 +196,7 @@ requests (CVE-2026-109618 and CVE-2026-109619), already being exploited.
 | `000033` | Passkeys table (`webauthn_credentials`) |
 | `000034` | Question text fingerprint for the duplicate check (filled in for existing questions) |
 | `000035` | Renames the stored roles: it-admin → superadmin (Superadmin (IT)), superadmin → moderator (Exam Moderator), admin → examiner (Examiner). Permissions unchanged; reversible |
+| `000036` | Quiz tables (quizzes, candidates, invitations, attempts, answers). New tables only |
 
 ## 12. Checks
 

@@ -176,7 +176,7 @@ their directorate).
 | Method | Endpoint | Notes |
 |---|---|---|
 | POST | `/question-sets/generate` | `{ job_role_id, subject_id?, count }` — `job_role_id` must be in the reviewer's directorate; `count` 1–200. Draws approved questions at random; **422** with a clear message when the pool is too small. Result freezes `question_version_id` per row. |
-| GET | `/question-sets` | History (paginated, flat), newest first. |
+| GET | `/question-sets` | History (paginated, flat), newest first. Optional `?job_role_id=` lists one job role's sets (used by the quiz form). |
 | GET | `/question-sets/{id}` | Set with job role, generator and frozen question versions (incl. answer key). |
 | GET | `/question-sets/{id}/export` | Word document: question paper + answer key on its own page (streams a file). |
 
@@ -188,6 +188,22 @@ Example insufficient-pool error:
   "errors": []
 }
 ```
+
+## Quizzes (exam moderator, own directorate)
+
+A recruitment quiz is built on a drawn question set. Examiners and
+Superadmins (IT) get **403**. Candidates, access codes and attempts come in
+later updates.
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/quizzes` | Paginated, latest opening first. Each has `status` (`scheduled`, `open`, `closed`), `candidates_count` and `started`. |
+| POST | `/quizzes` | `{ title, instructions?, job_role_id, generated_set_id, opens_at, closes_at, duration_minutes, pass_mark_percent? }`. The set must be drawn for that job role in the moderator's directorate; `closes_at` after `opens_at` and in the future; `duration_minutes` 1–300 and no longer than the window; `pass_mark_percent` 1–100, default 80. |
+| GET | `/quizzes/{id}` | One quiz with job role, question set summary and creator. |
+| PUT | `/quizzes/{id}` | Same fields. Once a candidate has started, the job role, question set, time allowed and pass mark can't change (**422**); the name, instructions and window still can. |
+| DELETE | `/quizzes/{id}` | **422** once a candidate has started. |
+
+Audit actions: `quiz.created`, `quiz.updated`, `quiz.deleted`.
 
 ## What this API does NOT have (by design)
 

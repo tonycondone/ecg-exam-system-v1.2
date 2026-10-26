@@ -241,9 +241,9 @@ export async function drawQuestionSet(payload: DrawQuestionSetInput): Promise<Ge
   return data.data;
 }
 
-/** Sets drawn in the superadmin's directorate, newest first. */
+/** Sets drawn in the moderator's directorate, newest first (optionally one job role's). */
 export async function listQuestionSets(
-  params: { page?: number; per_page?: number } = {},
+  params: { page?: number; per_page?: number; job_role_id?: number } = {},
 ): Promise<PaginatedResponse<GeneratedSet>> {
   const { data } = await apiClient.get<PaginatedResponse<GeneratedSet>>('/question-sets', { params });
   return data;

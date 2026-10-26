@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * A quiz as its exam moderators see it. Never includes questions or answers:
+ * those come from the question set page, and candidates get their own view.
+ */
+class QuizResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'instructions' => $this->instructions,
+            'directorate_id' => $this->directorate_id,
+            'job_role_id' => $this->job_role_id,
+            'job_role' => $this->whenLoaded('jobRole', fn () => $this->jobRole === null ? null : [
+                'id' => $this->jobRole->id,
+                'name' => $this->jobRole->name,
+            ]),
+            'generated_set_id' => $this->generated_set_id,
+            'question_set' => $this->whenLoaded('questionSet', fn () => $this->questionSet === null ? null : [
+                'id' => $this->questionSet->id,
+                'question_count' => $this->questionSet->question_count,
+                'generated_at' => $this->questionSet->generated_at,
+            ]),
+            'opens_at' => $this->opens_at,
+            'closes_at' => $this->closes_at,
+            'duration_minutes' => $this->duration_minutes,
+            'pass_mark_percent' => $this->pass_mark_percent,
+            'status' => $this->status(),
+            'candidates_count' => $this->whenCounted('invitations'),
+            'started' => $this->when(isset($this->attempts_count), fn () => $this->attempts_count > 0),
+            'creator' => $this->whenLoaded('creator', fn () => $this->creator === null ? null : [
+                'id' => $this->creator->id,
+                'name' => $this->creator->name,
+            ]),
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
+        ];
+    }
+}

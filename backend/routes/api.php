@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\QuestionController;
 use App\Http\Controllers\Api\QuestionImportController;
 use App\Http\Controllers\Api\QuestionSetController;
+use App\Http\Controllers\Api\QuizController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SubjectController;
 use App\Http\Controllers\Api\UserController;
@@ -133,5 +134,8 @@ Route::prefix('v1')->group(function () {
         Route::get('question-sets/{set}', [QuestionSetController::class, 'show']);
         Route::get('question-sets/{set}/export', [QuestionSetController::class, 'export']);
         Route::post('question-sets/generate', [QuestionSetController::class, 'generate']);
+
+        // Exam moderators: recruitment quizzes built on a drawn question set
+        Route::apiResource('quizzes', QuizController::class);
     });
 });
