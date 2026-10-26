@@ -11,13 +11,23 @@ use Illuminate\Support\Carbon;
 
 /**
  * A recruitment test run by an exam moderator for one job role in their
- * directorate. The paper is a drawn question set (frozen question versions,
- * fixed order); candidates sit it between opens_at and closes_at, with
+ * directorate. Candidates sit it between opens_at and closes_at, with
  * duration_minutes each from the moment they start.
+ *
+ * The questions (question_mode):
+ *   set     the same paper for everyone: a drawn question set (frozen
+ *           question versions, fixed order)
+ *   random  a different paper for each candidate, drawn when they start:
+ *           draw_counts easy / medium / hard approved questions of the job
+ *           role (or of subject_id only), least-used first, shuffled
  */
 class Quiz extends Model
 {
     use HasFactory;
+
+    public const MODE_SET = 'set';
+
+    public const MODE_RANDOM = 'random';
 
     public const DEFAULT_PASS_MARK = 80;
 
@@ -27,7 +37,10 @@ class Quiz extends Model
     protected $fillable = [
         'directorate_id',
         'job_role_id',
+        'question_mode',
         'generated_set_id',
+        'draw_counts',
+        'subject_id',
         'created_by',
         'title',
         'instructions',
@@ -44,7 +57,28 @@ class Quiz extends Model
             'closes_at' => 'datetime',
             'duration_minutes' => 'integer',
             'pass_mark_percent' => 'integer',
+            'draw_counts' => 'array',
         ];
+    }
+
+    public function isRandom(): bool
+    {
+        return $this->question_mode === self::MODE_RANDOM;
+    }
+
+    /**
+     * How many questions each candidate gets.
+     */
+    public function questionCount(): int
+    {
+        return $this->isRandom()
+            ? array_sum(array_map('intval', $this->draw_counts ?? []))
+            : (int) $this->questionSet?->question_count;
+    }
+
+    public function subject(): BelongsTo
+    {
+        return $this->belongsTo(Subject::class);
     }
 
     public function directorate(): BelongsTo

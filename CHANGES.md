@@ -198,6 +198,7 @@ requests (CVE-2026-109618 and CVE-2026-109619), already being exploited.
 | `000035` | Renames the stored roles: it-admin → superadmin (Superadmin (IT)), superadmin → moderator (Exam Moderator), admin → examiner (Examiner). Permissions unchanged; reversible |
 | `000036` | Quiz tables (quizzes, candidates, invitations, attempts, answers). New tables only |
 | `000037` | Candidate sign-in sessions on quiz invitations |
+| `000038` | A different paper per candidate: quiz question mode, draw counts and subject |
 
 ## 12. Checks
 

@@ -32,6 +32,7 @@ const session: CandidateSession = {
     status: 'open',
   },
   attempt: { state: 'not_started', deadline_at: null },
+  result: null,
 };
 
 function renderAt(path: string) {
@@ -94,7 +95,7 @@ describe('candidate quiz pages', () => {
     });
     renderAt('/quiz/start');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('You signed in on another computer');
+    expect(await screen.findByText(/You signed in on another computer/)).toHaveClass('notice', 'info');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 

@@ -8,8 +8,10 @@ use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizInvitation;
 use App\Models\User;
+use App\Support\MailFailure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Tests\TestCase;
@@ -123,12 +125,30 @@ class QuizCodeEmailTest extends TestCase
         config(['mail.mailers.smtp.password' => 'secret-pass']);
         Mail::shouldReceive('to')->andThrow(new RuntimeException("Expected response code 250 but got 421: Sandbox subdomains are for test purposes only (secret-pass)\n"));
 
+        Log::spy();
+
         $this->sendCodes()->assertOk();
 
         $invitation->refresh();
         $this->assertSame(QuizInvitation::EMAIL_FAILED, $invitation->email_status);
-        $this->assertSame('Expected response code 250 but got 421: Sandbox subdomains are for test purposes only (***)', $invitation->email_error);
+        // A plain reason in the list; the server's own words (password masked) in the log.
+        $this->assertSame(
+            'Mailgun\'s test (sandbox) domain only sends to approved addresses. Add this address in Mailgun, or set up ECG\'s own mail domain.',
+            $invitation->email_error,
+        );
         $this->assertNull($invitation->access_code_hash);
+        Log::shouldHaveReceived('warning')->withArgs(fn ($message, $context) => str_contains($context['error'], 'Sandbox subdomains')
+            && str_contains($context['error'], '(***)') && ! str_contains($context['error'], 'secret-pass'));
+    }
+
+    public function test_common_mail_failures_get_plain_reasons(): void
+    {
+        $reason = fn (string $raw) => MailFailure::explain(new RuntimeException($raw));
+
+        $this->assertStringStartsWith('The mail server refused the login', $reason('Expected response code "235" but got code "535", with message "535 Authentication failed"'));
+        $this->assertStringStartsWith('Couldn\'t reach the mail server', $reason('Connection could not be established with host "smtp.mailgun.org:587"'));
+        $this->assertStringStartsWith('The email address was refused', $reason('550 5.1.1 mailbox unavailable'));
+        $this->assertStringStartsWith('The email couldn\'t be sent', $reason('Something unexpected'));
     }
 
     public function test_a_failed_resend_keeps_the_code_already_received(): void

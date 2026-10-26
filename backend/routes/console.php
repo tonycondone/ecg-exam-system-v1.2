@@ -3,8 +3,10 @@
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\QuizMarker;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
@@ -125,3 +127,17 @@ Artisan::command('user:reset-2fa {email}', function (string $email) {
 
     return 0;
 })->purpose('Remove a user\'s authenticator so they re-enrol at next login');
+
+// Submits every quiz attempt whose time has run out (candidates who closed
+// the page or lost power). Scheduled every minute; needs the scheduler
+// (`php artisan schedule:run` every minute from cron, or `schedule:work`).
+Artisan::command('quiz:submit-expired', function (QuizMarker $marker) {
+    $count = $marker->submitAllExpired();
+    if ($count > 0) {
+        $this->info("Submitted {$count} attempt(s) whose time ran out.");
+    }
+
+    return 0;
+})->purpose('Submit and mark quiz attempts whose time has run out');
+
+Schedule::command('quiz:submit-expired')->everyMinute()->withoutOverlapping();

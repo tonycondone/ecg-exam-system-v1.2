@@ -198,9 +198,9 @@ later updates.
 | Method | Endpoint | Notes |
 |---|---|---|
 | GET | `/quizzes` | Paginated, latest opening first. Each has `status` (`scheduled`, `open`, `closed`), `candidates_count` and `started`. |
-| POST | `/quizzes` | `{ title, instructions?, job_role_id, generated_set_id, opens_at, closes_at, duration_minutes, pass_mark_percent? }`. The set must be drawn for that job role in the moderator's directorate; `closes_at` after `opens_at` and in the future; `duration_minutes` 1–300 and no longer than the window; `pass_mark_percent` 1–100, default 80. |
-| GET | `/quizzes/{id}` | One quiz with job role, question set summary and creator. |
-| PUT | `/quizzes/{id}` | Same fields. Once a candidate has started, the job role, question set, time allowed and pass mark can't change (**422**); the name, instructions and window still can. |
+| POST | `/quizzes` | `{ title, instructions?, job_role_id, question_mode, generated_set_id?, draw_counts?, subject_id?, opens_at, closes_at, duration_minutes, pass_mark_percent? }`. `question_mode` `set` (default): the same paper for everyone, `generated_set_id` required, a set drawn for that job role in the moderator's directorate. `random`: a different paper for each candidate, drawn when they start (least-used questions first, shuffled); `draw_counts {easy, medium, hard}` required (1–200 in total, no more of a difficulty than the bank has approved, **422** per difficulty otherwise), `subject_id` optional (a subject of the job role). Then: `closes_at` after `opens_at` and in the future; `duration_minutes` 1–300 and no longer than the window; `pass_mark_percent` 1–100, default 80. |
+| GET | `/quizzes/{id}` | One quiz with job role, question set summary and creator, and `results {started, submitted, passed, average_percent}`. |
+| PUT | `/quizzes/{id}` | Same fields. Once a candidate has started, the job role, the questions (mode, set, counts, subject), time allowed and pass mark can't change (**422**); the name, instructions and window still can. |
 | DELETE | `/quizzes/{id}` | **422** once a candidate has started. |
 
 Audit actions: `quiz.created`, `quiz.updated`, `quiz.deleted`.
@@ -216,7 +216,8 @@ not created here; each is made when its email is sent.
 
 | Method | Endpoint | Notes |
 |---|---|---|
-| GET | `/quizzes/{id}/candidates` | Paginated, by name; `?search=` matches name, email or staff ID. Each row: `candidate {name, email, phone, staff_id}`, `email_status` (`not_sent`, `queued`, `sent`, `failed`), `started`. |
+| GET | `/quizzes/{id}/candidates` | Paginated, by name; `?search=` matches name, email or staff ID; `?result=` is `submitted`, `passed`, `failed`, `in_progress` or `not_started`. Each row: `candidate {name, email, phone, staff_id}`, `email_status` (`not_sent`, `queued`, `sent`, `failed`), `started`, `submitted`, `result {score, max_score, percent, passed, started_at, submitted_at, submitted_via}` (null until submitted). Attempts whose time ran out are submitted first. |
+| GET | `/quizzes/{id}/results/export` | Excel workbook: every candidate with status, score, out of, percent, result, started, submitted, submitted by (Candidate / Time ran out). Audit `quiz.results_exported`. |
 | GET | `/quizzes/{id}/candidates/template` | Empty Excel list with the headings (every column formatted as text, so phone numbers keep their leading 0). |
 | POST | `/quizzes/{id}/candidates/preview` | `multipart/form-data`: `file` (.xlsx or .csv, max 5 MB, max 2000 rows). **Saves nothing.** Returns `{ candidates[]: {row, name, email, phone, staff_id, errors[], known}, summary: {total, ready, with_problems} }`. Problems: missing name or email, invalid email or phone, same email twice in the file, already on this quiz. `known` = already a candidate from an earlier quiz. |
 | POST | `/quizzes/{id}/candidates` | `{ file_name?, candidates[]: {row?, name, email, phone?, staff_id?} }`. Every row is checked again (**422** listing "Row N: ..." problems; nothing is added). A known candidate's name is updated, and their phone / staff ID when given. |
@@ -240,6 +241,19 @@ Not allowed once the quiz has closed (**422**).
 
 Audit actions: `quiz.codes_sent`, `quiz.code_resent`.
 
+### Test day (exam moderator)
+
+`{ minutes }` is 1–240. Each is recorded in the audit log.
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| POST | `/quizzes/{id}/candidates/{invitationId}/extra-time` | `{ minutes }`: added to the deadline of someone sitting the quiz (counted from now if their time has just run out). **422** before they start or after they submit. Audit `quiz.extra_time`. |
+| POST | `/quizzes/{id}/candidates/{invitationId}/reopen` | `{ minutes }`: undoes a submission: the mark is cleared, saved answers are kept, the deadline becomes now + minutes; they sign in again to carry on (also after the quiz has closed). **422** if not submitted. Audit `quiz.attempt_reopened` (with the old mark). |
+| POST | `/quizzes/{id}/candidates/{invitationId}/show-code` | A new access code, returned once (`{ code }`) for the moderator to read out; the old code stops working and a wrong-code block is lifted. **422** after submitting. Audit `quiz.code_shown`. |
+| POST | `/quizzes/{id}/extend` | `{ minutes }`: the quiz closes later (from now if it has closed). Audit `quiz.extended`. |
+
+The candidate list also gives, per row, `blocked` (5 wrong codes) and, while sitting it, `live { answered, questions, deadline_at, last_seen_at, extra_minutes, reopened }`.
+
 ## Quiz candidates (public sign-in page `/quiz`)
 
 Candidates are not users. They sign in to one quiz with their email and the
@@ -251,11 +265,14 @@ so a lab sharing one address doesn't block itself.
 
 | Method | Endpoint | Notes |
 |---|---|---|
-| POST | `/candidate/sign-in` | `{ email, code }` (code in any case, with or without the dash). **422** with `errors.code`: wrong email or code (same message for both); "Too many wrong codes" after 5 in a row (blocked until a new code is sent); quiz not open yet (says when it opens); quiz closed; already submitted. Throttled 10/min per email. |
+| POST | `/candidate/sign-in` | `{ email, code }` (code in any case, with or without the dash). **422** with `errors.code`: wrong email or code (same message for both); "Too many wrong codes" after 5 in a row (blocked until a new code is sent); quiz not open yet (says when it opens); quiz closed (someone already sitting it can still sign in to finish). After submitting, signing in again shows the result while the quiz is open (an attempt whose time ran out is marked first); once it has closed, **422**. Throttled 10/min per email. |
 | GET | `/candidate/session` | `{ candidate {name, email}, quiz {title, job_role, instructions, opens_at, closes_at, duration_minutes, question_count, pass_mark_percent, status}, attempt {state: not_started / in_progress / submitted, deadline_at} }`. **401** with `code: signed_out` or `signed_in_elsewhere`. |
 | POST | `/candidate/sign-out` | Ends the candidate session. |
 | POST | `/candidate/attempt` | Starts the quiz: deadline = now + time allowed; every question of the set is copied in, in the set's order. Calling it again resumes (same deadline, saved answers). **422** if the quiz isn't open (a candidate already in it can still finish after the closing time) or has no questions. Returns the same as GET. |
-| GET | `/candidate/attempt` | `{ quiz {title, duration_minutes}, attempt {started_at, deadline_at, submitted_at, server_now}, questions[] {position, question_text, question_type, options[] {key, text}, answer, change_number} }`. Never the correct answer or explanation. True/false questions get options `true` / `false`. **404** `code: not_started`. |
+| GET | `/candidate/attempt` | `{ quiz {title, duration_minutes}, attempt {started_at, deadline_at, submitted_at, server_now}, result (as from submit, or null), questions[] {position, question_text, question_type, options[] {key, text}, answer, change_number} }`. Never the correct answer or explanation. True/false questions get options `true` / `false`. **404** `code: not_started`. |
+| POST | `/candidate/attempt/submit` | Hands the quiz in and marks it: one mark per correct answer against the frozen question version; stores `score`, `max_score`, `percent`, `passed` (percent ≥ the quiz's pass mark). Returns `{ submitted_at, score, max_score, percent, passed, pass_mark_percent }`; submitting again returns the same result. After the deadline it counts as `time_up`, submitted at the deadline. |
+| GET | `/candidate/attempt/clock` | `{ deadline_at, submitted_at, server_now }`: the deadline as it stands (a moderator may have added time). The quiz page asks every 30 s and just before handing in at zero. |
+| GET | `/candidate/attempt/review` | Only after submitting (**403** `code: not_submitted` before): `{ result, questions[] {position, question_text, question_type, options, answer, correct_answer, is_correct, explanation} }`. Shown on screen only. |
 | PUT | `/candidate/attempt/answers/{position}` | `{ answer (option key, or null to clear), change_number }`. Saved only if `change_number` is higher than the stored one (an older save arriving late returns `ignored: true`). **422** `code: time_up` after the deadline (+30 s grace) or `submitted`; **422** for an answer that isn't one of the question's options. |
 
 ## What this API does NOT have (by design)

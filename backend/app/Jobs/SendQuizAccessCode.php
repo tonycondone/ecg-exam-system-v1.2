@@ -5,12 +5,12 @@ namespace App\Jobs;
 use App\Mail\QuizAccessCodeMail;
 use App\Models\QuizInvitation;
 use App\Support\AccessCode;
+use App\Support\MailFailure;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -49,8 +49,9 @@ class SendQuizAccessCode implements ShouldQueue
             Mail::to($invitation->candidate->email, $invitation->candidate->name)
                 ->send(new QuizAccessCodeMail($invitation, $code));
         } catch (Throwable $e) {
-            Log::warning('Quiz code email failed', ['invitation' => $invitation->id, 'error' => $e->getMessage()]);
-            $this->record($invitation, QuizInvitation::EMAIL_FAILED, self::reason($e));
+            // The mail server's own words go to the log; the list shows a plain reason.
+            Log::warning('Quiz code email failed', ['invitation' => $invitation->id, 'error' => self::masked($e)]);
+            $this->record($invitation, QuizInvitation::EMAIL_FAILED, MailFailure::explain($e));
 
             return;
         }
@@ -72,16 +73,13 @@ class SendQuizAccessCode implements ShouldQueue
     }
 
     /**
-     * The mail server's reason, short enough to show in the list.
+     * The mail server's error for the log, never with the mail password in it.
      */
-    private static function reason(Throwable $e): string
+    private static function masked(Throwable $e): string
     {
         $message = trim(preg_replace('/\s+/', ' ', $e->getMessage()));
         $password = (string) config('mail.mailers.smtp.password');
-        if ($password !== '') {
-            $message = str_replace($password, '***', $message);
-        }
 
-        return Str::limit($message !== '' ? $message : 'The email could not be sent.', 250);
+        return $password === '' ? $message : str_replace($password, '***', $message);
     }
 }

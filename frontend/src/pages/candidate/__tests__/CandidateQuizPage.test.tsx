@@ -8,11 +8,23 @@ import type { CandidateAttempt } from '@/types';
 
 const getAttempt = vi.fn();
 const saveAnswer = vi.fn();
+const submitAttempt = vi.fn();
 
 vi.mock('@/api/candidate', () => ({
   getAttempt: () => getAttempt(),
   saveAnswer: (...args: unknown[]) => saveAnswer(...args),
+  submitAttempt: () => submitAttempt(),
+  getReview: () => getReview(),
+  getClock: () => getClock(),
+  candidateSignOut: () => candidateSignOut(),
 }));
+
+const getClock = vi.fn();
+const candidateSignOut = vi.fn();
+
+const getReview = vi.fn();
+
+const marked = { submitted_at: '2026-11-02T09:40:00Z', score: 1, max_score: 2, percent: 50, passed: false, pass_mark_percent: 80 };
 
 const base = Date.parse('2026-11-02T09:00:00Z');
 
@@ -26,6 +38,7 @@ function attempt(overrides: Partial<CandidateAttempt['attempt']> = {}): Candidat
       server_now: '2026-11-02T09:10:00Z',
       ...overrides,
     },
+    result: null,
     questions: [
       {
         position: 1,
@@ -107,6 +120,30 @@ describe('CandidateQuizPage', () => {
     expect(screen.getByText(/2 of 2 answered/)).toBeInTheDocument();
   });
 
+  it('shows beside the questions what is answered and saved', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    getAttempt.mockResolvedValue(attempt());
+    let finishSave: () => void = () => {};
+    saveAnswer.mockImplementationOnce(
+      (position: number, answer: string | null, change: number) =>
+        new Promise((resolve) => (finishSave = () => resolve({ position, answer, change_number: change, ignored: false }))),
+    );
+    renderPage();
+
+    const panel = await screen.findByRole('complementary', { name: 'Your answers' });
+    expect(within(panel).getByRole('button', { name: 'Question 1: not answered' })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Question 2: answered and saved' })).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(/Red/));
+    expect(within(panel).getByRole('button', { name: 'Question 1: answered, saving' })).toBeInTheDocument();
+    expect(within(panel).getByText('Saving: 1')).toBeInTheDocument();
+
+    finishSave();
+    expect(await within(panel).findByRole('button', { name: 'Question 1: answered and saved' })).toBeInTheDocument();
+    expect(within(panel).getByText('Saved: 2')).toBeInTheDocument();
+    expect(within(panel).getByText('Not answered: 0')).toBeInTheDocument();
+  });
+
   it('keeps an answer that could not be sent and retries it', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     getAttempt.mockResolvedValue(attempt());
@@ -132,7 +169,9 @@ describe('CandidateQuizPage', () => {
     await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith(1, 'B', 2));
   });
 
-  it('locks the answers when the time is up', async () => {
+  it('locks the answers when the time is up and hands the quiz in', async () => {
+    let handIn: (value: typeof marked) => void = () => {};
+    submitAttempt.mockReturnValue(new Promise((resolve) => (handIn = resolve)));
     getAttempt.mockResolvedValue(attempt({ server_now: '2026-11-02T09:59:58Z' }));
     renderPage();
 
@@ -142,7 +181,122 @@ describe('CandidateQuizPage', () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(await screen.findByText("Time's up")).toBeInTheDocument();
     expect(within(question).getByLabelText(/Red/)).toBeDisabled();
-    expect(screen.getAllByText('Time is up. Your answers are saved.').length).toBeGreaterThan(0);
+    expect(submitAttempt).toHaveBeenCalled();
+
+    handIn(marked);
+    expect(await screen.findByText('Your quiz has been submitted.')).toBeInTheDocument();
+  });
+
+  it('submits after confirming, warning about unanswered questions, and shows the mark', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    submitAttempt.mockResolvedValue({ ...marked, score: 2, percent: 100, passed: true });
+    getAttempt.mockResolvedValue(attempt());
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Submit quiz' }));
+
+    expect(confirm.mock.calls[0][0]).toContain('You have answered 1 of 2 questions. 1 question is unanswered');
+    expect(await screen.findByText('Your quiz has been submitted.')).toBeInTheDocument();
+    expect(screen.getByText('Passed')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+  });
+
+  it('does not submit while answers are still unsent', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    saveAnswer.mockRejectedValue(Object.assign(new Error('Network Error'), { status: undefined }));
+    getAttempt.mockResolvedValue(attempt());
+    renderPage();
+
+    await user.click(await screen.findByLabelText(/Red/));
+    await user.click(screen.getByRole('button', { name: 'Submit quiz' }));
+
+    expect(await screen.findByText(/Some answers aren't saved yet/)).toBeInTheDocument();
+    expect(submitAttempt).not.toHaveBeenCalled();
+  });
+
+  it('shows the mark straight away for a quiz already submitted', async () => {
+    getAttempt.mockResolvedValue({ ...attempt({ submitted_at: '2026-11-02T09:40:00Z' }), result: marked });
+    renderPage();
+
+    expect(await screen.findByText('Not passed')).toBeInTheDocument();
+    expect(screen.getByText('The pass mark is 80%.')).toBeInTheDocument();
+  });
+
+  it('after submitting, shows each answer next to the correct one', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    getAttempt.mockResolvedValue({ ...attempt({ submitted_at: '2026-11-02T09:40:00Z' }), result: marked });
+    getReview.mockResolvedValue({
+      result: marked,
+      questions: [
+        {
+          position: 1,
+          question_text: 'Which colour is the earth conductor?',
+          question_type: 'mcq',
+          options: [
+            { key: 'A', text: 'Red' },
+            { key: 'B', text: 'Green and yellow' },
+          ],
+          answer: 'A',
+          correct_answer: 'B',
+          is_correct: false,
+          explanation: 'Green and yellow marks the earth.',
+        },
+      ],
+    });
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Review your answers' }));
+
+    expect(await screen.findByText('Wrong')).toBeInTheDocument();
+    expect(screen.getByText('Red').closest('li')).toHaveTextContent('Your answer');
+    expect(screen.getByText('Green and yellow').closest('li')).toHaveTextContent('Correct answer');
+    expect(screen.getByText('Green and yellow marks the earth.')).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: 'Back to your result' })[0]);
+    expect(await screen.findByText('Your quiz has been submitted.')).toBeInTheDocument();
+  });
+
+  it('carries on instead of handing in when extra time was given at the last moment', async () => {
+    getAttempt.mockResolvedValue(attempt({ server_now: '2026-11-02T09:59:58Z' }));
+    // At time-up the page asks the server first: the moderator added 10 minutes.
+    getClock.mockResolvedValue({ deadline_at: '2026-11-02T10:10:00Z', submitted_at: null, server_now: '2026-11-02T10:00:01Z' });
+    renderPage();
+
+    const question = (await screen.findByText('Which colour is the earth conductor?')).closest('li') as HTMLElement;
+    await vi.advanceTimersByTimeAsync(4000);
+
+    await waitFor(() => expect(getClock).toHaveBeenCalled());
+    expect(submitAttempt).not.toHaveBeenCalled();
+    expect(await screen.findByText(/^(9|10):\d\d$/)).toBeInTheDocument();
+    expect(within(question).getByLabelText(/Red/)).toBeEnabled();
+  });
+
+  it('signs out after saying the answers are saved and the time keeps running', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    candidateSignOut.mockResolvedValue(undefined);
+    getAttempt.mockResolvedValue(attempt());
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+
+    expect(confirm.mock.calls[0][0]).toContain('your time keeps running');
+    expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
+    expect(candidateSignOut).toHaveBeenCalled();
+  });
+
+  it('can sign out from the result page', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    candidateSignOut.mockResolvedValue(undefined);
+    getAttempt.mockResolvedValue({ ...attempt({ submitted_at: '2026-11-02T09:40:00Z' }), result: marked });
+    renderPage();
+
+    expect(await screen.findByText(/sign in again with your code to see this result until the quiz closes/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
   });
 
   it('goes back to sign in when signed in on another computer', async () => {

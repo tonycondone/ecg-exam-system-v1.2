@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\QuestionImportController;
 use App\Http\Controllers\Api\QuestionSetController;
 use App\Http\Controllers\Api\QuizCandidateController;
 use App\Http\Controllers\Api\QuizController;
+use App\Http\Controllers\Api\QuizTestDayController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SubjectController;
 use App\Http\Controllers\Api\UserController;
@@ -74,6 +75,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/candidate/attempt', [CandidateAttemptController::class, 'start']);
         Route::get('/candidate/attempt', [CandidateAttemptController::class, 'show']);
         Route::put('/candidate/attempt/answers/{position}', [CandidateAttemptController::class, 'answer'])->whereNumber('position');
+        Route::post('/candidate/attempt/submit', [CandidateAttemptController::class, 'submit']);
+        Route::get('/candidate/attempt/review', [CandidateAttemptController::class, 'review']);
+        Route::get('/candidate/attempt/clock', [CandidateAttemptController::class, 'clock']);
     });
 
     // ---- Protected (Sanctum) ---------------------------------------------
@@ -163,5 +167,12 @@ Route::prefix('v1')->group(function () {
         // Access codes by email (Mailgun), made as each email is sent.
         Route::post('quizzes/{quiz}/candidates/send-codes', [QuizCandidateController::class, 'sendCodes']);
         Route::post('quizzes/{quiz}/candidates/{invitation}/resend', [QuizCandidateController::class, 'resend'])->scopeBindings();
+        // Test day: extra time, reopen, a code shown on screen, a later closing time.
+        Route::post('quizzes/{quiz}/candidates/{invitation}/extra-time', [QuizTestDayController::class, 'extraTime'])->scopeBindings();
+        Route::post('quizzes/{quiz}/candidates/{invitation}/reopen', [QuizTestDayController::class, 'reopen'])->scopeBindings();
+        Route::post('quizzes/{quiz}/candidates/{invitation}/show-code', [QuizTestDayController::class, 'showCode'])->scopeBindings();
+        Route::post('quizzes/{quiz}/extend', [QuizTestDayController::class, 'extend']);
+        // Results: every candidate with their mark, as Excel.
+        Route::get('quizzes/{quiz}/results/export', [QuizCandidateController::class, 'exportResults']);
     });
 });

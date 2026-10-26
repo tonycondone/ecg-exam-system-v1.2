@@ -20,7 +20,17 @@ vi.mock('@/api/quizzes', () => ({
   sendCodes: (...args: unknown[]) => sendCodes(...args),
   resendCode: (...args: unknown[]) => resendCode(...args),
   downloadCandidateTemplate: vi.fn(),
+  downloadResults: (...args: unknown[]) => downloadResults(...args),
+  giveExtraTime: (...args: unknown[]) => giveExtraTime(...args),
+  reopenAttempt: (...args: unknown[]) => reopenAttempt(...args),
+  showNewCode: (...args: unknown[]) => showNewCode(...args),
 }));
+
+const giveExtraTime = vi.fn();
+const reopenAttempt = vi.fn();
+const showNewCode = vi.fn();
+
+const downloadResults = vi.fn();
 
 const quiz = { id: 5, status: 'scheduled', candidates_count: 2 } as Quiz;
 
@@ -87,14 +97,21 @@ describe('QuizCandidates', () => {
   });
 
   it('lists candidates with their email status, and only those not started can be removed', async () => {
+    const user = userEvent.setup();
     renderSection();
 
     const abena = (await screen.findByText('Abena')).closest('tr') as HTMLElement;
     const yaw = screen.getByText('Yaw').closest('tr') as HTMLElement;
     expect(within(abena).getByText('Not sent')).toBeInTheDocument();
-    expect(within(abena).getByRole('button', { name: 'Remove Abena' })).toBeInTheDocument();
-    expect(within(yaw).getByText('Started')).toBeInTheDocument();
-    expect(within(yaw).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(yaw).getByText('In progress')).toBeInTheDocument();
+
+    await user.click(within(abena).getByRole('button', { name: 'Actions for Abena' }));
+    expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(within(yaw).getByRole('button', { name: 'Actions for Yaw' }));
+    expect(screen.queryByRole('menuitem', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Give extra time…' })).toBeInTheDocument();
   });
 
   it('shows why a file could not be read', async () => {
@@ -107,7 +124,7 @@ describe('QuizCandidates', () => {
 
     await user.upload(screen.getByLabelText('Excel file with candidates'), new File(['x'], 'list.xlsx'));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('missing: Email');
+    expect(await screen.findByText(/missing: Email/)).toHaveAttribute('role', 'alert');
   });
 
   it('emails codes to the candidates still waiting for one', async () => {
@@ -142,7 +159,8 @@ describe('QuizCandidates', () => {
     expect(within(row).getByText('Failed')).toBeInTheDocument();
     expect(within(row).getByText('Sandbox subdomains are for test purposes only')).toBeInTheDocument();
 
-    await user.click(within(row).getByRole('button', { name: 'Resend code to Abena' }));
+    await user.click(within(row).getByRole('button', { name: 'Actions for Abena' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Resend code email' }));
 
     await waitFor(() => expect(resendCode).toHaveBeenCalledWith(5, 5));
   });
@@ -154,12 +172,126 @@ describe('QuizCandidates', () => {
     expect(screen.queryByRole('button', { name: /Send codes/ })).not.toBeInTheDocument();
   });
 
+  it('shows each result, a summary, and exports the results', async () => {
+    const user = userEvent.setup();
+    downloadResults.mockResolvedValue(undefined);
+    listQuizCandidates.mockResolvedValue({
+      data: [
+        listed('Abena', {
+          started: true,
+          submitted: true,
+          result: { score: 8, max_score: 10, percent: 80, passed: true, started_at: '', submitted_at: '', submitted_via: 'candidate' },
+        }),
+        listed('Kofi', {
+          started: true,
+          submitted: true,
+          result: { score: 2, max_score: 3, percent: 66.67, passed: false, started_at: '', submitted_at: '', submitted_via: 'time_up' },
+        }),
+        listed('Yaw', { started: true }),
+      ],
+      meta: { current_page: 1, last_page: 1, per_page: 10, total: 3 },
+    });
+    renderSection({ ...quiz, candidates_count: 4, results: { started: 3, submitted: 2, passed: 1, average_percent: 73.3 } });
+
+    const abena = (await screen.findByText('Abena')).closest('tr') as HTMLElement;
+    expect(within(abena).getByText('8/10 · 80%')).toBeInTheDocument();
+    expect(within(abena).getByText('Passed')).toBeInTheDocument();
+    const kofi = screen.getByText('Kofi').closest('tr') as HTMLElement;
+    expect(within(kofi).getByText('2/3 · 66.7%')).toBeInTheDocument();
+    expect(within(kofi).getByText('Time ran out')).toBeInTheDocument();
+    expect(within(screen.getByText('Yaw').closest('tr') as HTMLElement).getByText('In progress')).toBeInTheDocument();
+
+    const summary = screen.getByLabelText('Results so far');
+    expect(within(summary).getByText('73.3%')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Export results' }));
+    expect(downloadResults).toHaveBeenCalledWith(5);
+  });
+
+  it('filters the list by result', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    await screen.findByText('Abena');
+    await user.selectOptions(screen.getByLabelText('Show'), 'failed');
+
+    await waitFor(() => expect(listQuizCandidates).toHaveBeenLastCalledWith(5, expect.objectContaining({ result: 'failed' })));
+  });
+
   it('offers no changes once the quiz has closed', async () => {
     renderSection({ ...quiz, status: 'closed' });
 
     expect(await screen.findByText('Abena')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Upload Excel' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove Abena' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions for Abena' })).not.toBeInTheDocument();
     expect(screen.getByText(/has closed/)).toBeInTheDocument();
+  });
+
+  it('shows live progress and gives extra time', async () => {
+    const user = userEvent.setup();
+    giveExtraTime.mockResolvedValue('Yaw has 10 more minutes.');
+    const now = Date.now();
+    listQuizCandidates.mockResolvedValue({
+      data: [
+        listed('Yaw', {
+          started: true,
+          live: {
+            answered: 7,
+            questions: 15,
+            deadline_at: new Date(now + 12 * 60_000).toISOString(),
+            last_seen_at: new Date(now - 4 * 60_000).toISOString(),
+            extra_minutes: 0,
+            reopened: false,
+          },
+        }),
+      ],
+      meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 },
+    });
+    renderSection();
+
+    const yaw = (await screen.findByText('Yaw')).closest('tr') as HTMLElement;
+    expect(within(yaw).getByText(/7\/15 answered/)).toBeInTheDocument();
+    expect(within(yaw).getByText(/12 min left/)).toBeInTheDocument();
+    expect(within(yaw).getByText(/not heard from for 4 min/)).toBeInTheDocument();
+
+    await user.click(within(yaw).getByRole('button', { name: 'Actions for Yaw' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Give extra time…' }));
+    await user.click(await screen.findByRole('button', { name: 'Add time' }));
+
+    await waitFor(() => expect(giveExtraTime).toHaveBeenCalledWith(5, 3, 10));
+    expect(await screen.findByText('Yaw has 10 more minutes.')).toBeInTheDocument();
+  });
+
+  it('reopens a submitted quiz and shows a new code once', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    showNewCode.mockResolvedValue('K7PM-Q2XD');
+    listQuizCandidates.mockResolvedValue({
+      data: [
+        listed('Abena', { blocked: true }),
+        listed('Kofi', {
+          started: true,
+          submitted: true,
+          result: { score: 2, max_score: 3, percent: 66.67, passed: false, started_at: '', submitted_at: '', submitted_via: 'time_up' },
+        }),
+      ],
+      meta: { current_page: 1, last_page: 1, per_page: 10, total: 2 },
+    });
+    renderSection();
+
+    const abena = (await screen.findByText('Abena')).closest('tr') as HTMLElement;
+    expect(within(abena).getByText(/Blocked after 5 wrong codes/)).toBeInTheDocument();
+    await user.click(within(abena).getByRole('button', { name: 'Actions for Abena' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Show a new code' }));
+    expect(await screen.findByLabelText('Code K7PM-Q2XD')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    reopenAttempt.mockResolvedValue('Kofi can carry on for 15 minutes.');
+    const kofi = screen.getByText('Kofi').closest('tr') as HTMLElement;
+    await user.click(within(kofi).getByRole('button', { name: 'Actions for Kofi' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Reopen…' }));
+    await user.click(await screen.findByRole('button', { name: 'Reopen' }));
+
+    await waitFor(() => expect(reopenAttempt).toHaveBeenCalledWith(5, 4, 15));
   });
 });

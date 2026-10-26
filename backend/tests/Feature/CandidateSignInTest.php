@@ -125,16 +125,44 @@ class CandidateSignInTest extends TestCase
             ->assertJsonPath('errors.code.0', 'This quiz closed on ' . $this->quiz->closes_at->format('l j F \a\t H:i') . '.');
     }
 
-    public function test_no_sign_in_after_submitting(): void
+    public function test_after_submitting_the_code_shows_the_result_while_the_quiz_is_open(): void
     {
         QuizAttempt::forceCreate([
             'quiz_invitation_id' => $this->invitation->id,
             'started_at' => now()->subMinutes(30),
             'deadline_at' => now()->addMinutes(30),
             'submitted_at' => now(),
+            'score' => 4,
+            'max_score' => 5,
+            'percent' => 80,
+            'passed' => true,
         ]);
 
-        $this->signIn()->assertUnprocessable()->assertJsonPath('errors.code.0', 'You have already submitted this quiz.');
+        // While the quiz is open, the code shows the result again.
+        $this->signIn()->assertOk()
+            ->assertJsonPath('data.attempt.state', 'submitted')
+            ->assertJsonPath('data.result.score', 4)
+            ->assertJsonPath('data.result.passed', true);
+
+        // Once it has closed, no more.
+        $this->flushSession();
+        $this->quiz->update(['opens_at' => now()->subHours(3), 'closes_at' => now()->subMinute()]);
+        $this->signIn()->assertUnprocessable()
+            ->assertJsonPath('errors.code.0', 'This quiz has closed, so your result can no longer be viewed here.');
+    }
+
+    public function test_signing_in_after_the_time_ran_out_shows_the_marked_result(): void
+    {
+        QuizAttempt::forceCreate([
+            'quiz_invitation_id' => $this->invitation->id,
+            'started_at' => now()->subMinutes(40),
+            'deadline_at' => now()->subMinutes(5), // ran out while they were away; not marked yet
+        ]);
+
+        $this->signIn()->assertOk()
+            ->assertJsonPath('data.attempt.state', 'submitted')
+            ->assertJsonPath('data.result.max_score', 0);
+        $this->assertSame('time_up', $this->invitation->attempt()->first()->submitted_via);
     }
 
     public function test_signing_in_on_another_computer_signs_the_first_one_out(): void

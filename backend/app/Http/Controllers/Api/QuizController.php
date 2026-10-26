@@ -8,6 +8,7 @@ use App\Http\Resources\QuizResource;
 use App\Models\Quiz;
 use App\Models\QuizInvitation;
 use App\Services\AuditLogService;
+use App\Services\QuizMarker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,7 +19,7 @@ use Illuminate\Http\Request;
  */
 class QuizController extends Controller
 {
-    private const WITH = ['jobRole', 'questionSet', 'creator'];
+    private const WITH = ['jobRole', 'questionSet', 'subject', 'creator'];
 
     /**
      * @return array<int|string, mixed>
@@ -33,6 +34,9 @@ class QuizController extends Controller
                 ->whereIn('email_status', [QuizInvitation::EMAIL_NOT_SENT, QuizInvitation::EMAIL_FAILED])
                 ->whereDoesntHave('attempt'),
             'invitations as codes_sending_count' => fn ($q) => $q->where('email_status', QuizInvitation::EMAIL_QUEUED),
+            // Results summary.
+            'attempts as submitted_count' => fn ($q) => $q->whereNotNull('submitted_at'),
+            'attempts as passed_count' => fn ($q) => $q->whereNotNull('submitted_at')->where('passed', true),
         ];
     }
 
@@ -64,9 +68,12 @@ class QuizController extends Controller
         return $this->success($this->present($quiz), 'Quiz created.', 201);
     }
 
-    public function show(Quiz $quiz): JsonResponse
+    public function show(Quiz $quiz, QuizMarker $marker): JsonResponse
     {
         $this->authorize('view', $quiz);
+
+        // The results summary counts anyone whose time ran out.
+        $marker->submitExpiredFor($quiz);
 
         return $this->success($this->present($quiz));
     }
@@ -102,6 +109,7 @@ class QuizController extends Controller
 
     private function present(Quiz $quiz): QuizResource
     {
-        return new QuizResource($quiz->load(self::WITH)->loadCount(self::counts()));
+        return new QuizResource($quiz->load(self::WITH)->loadCount(self::counts())
+            ->loadAvg(['attempts as average_percent' => fn ($q) => $q->whereNotNull('submitted_at')], 'percent'));
     }
 }

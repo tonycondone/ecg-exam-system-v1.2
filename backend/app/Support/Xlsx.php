@@ -86,10 +86,11 @@ class Xlsx
 
     /**
      * A one-sheet workbook: the first row bold, every column formatted as
-     * text (so phone numbers keep their leading 0).
+     * text (so phone numbers keep their leading 0), except cells given as
+     * int or float, which are written as numbers.
      *
-     * @param list<list<string>> $rows
-     * @param list<int>          $widths column widths in characters
+     * @param list<list<string|int|float>> $rows
+     * @param list<int>                    $widths column widths in characters
      */
     public static function build(array $rows, array $widths = [], string $sheetName = 'Sheet1'): string
     {
@@ -101,9 +102,13 @@ class Xlsx
         $data = '';
         foreach (array_values($rows) as $r => $row) {
             $data .= '<row r="' . ($r + 1) . '">';
-            foreach (array_values($row) as $c => $text) {
-                $data .= '<c r="' . self::columnName($c) . ($r + 1) . '" t="inlineStr" s="' . ($r === 0 ? 2 : 1) . '">'
-                    . '<is><t xml:space="preserve">' . htmlspecialchars((string) $text, ENT_XML1) . '</t></is></c>';
+            foreach (array_values($row) as $c => $value) {
+                $ref = self::columnName($c) . ($r + 1);
+                // Numbers stay numbers (Excel can sum and sort them); everything else is text.
+                $data .= is_int($value) || is_float($value)
+                    ? '<c r="' . $ref . '" s="0"><v>' . $value . '</v></c>'
+                    : '<c r="' . $ref . '" t="inlineStr" s="' . ($r === 0 ? 2 : 1) . '">'
+                        . '<is><t xml:space="preserve">' . htmlspecialchars((string) $value, ENT_XML1) . '</t></is></c>';
             }
             $data .= '</row>';
         }

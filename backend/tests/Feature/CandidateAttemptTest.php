@@ -10,8 +10,10 @@ use App\Models\GeneratedSetQuestion;
 use App\Models\Question;
 use App\Models\QuestionVersion;
 use App\Models\Quiz;
+use App\Models\QuizAttempt;
 use App\Models\QuizInvitation;
 use App\Models\User;
+use App\Support\Xlsx;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -183,6 +185,176 @@ class CandidateAttemptTest extends TestCase
         GeneratedSetQuestion::query()->delete();
 
         $this->start()->assertUnprocessable()->assertJsonPath('message', 'This quiz has no questions yet. Tell the exam moderator.');
+    }
+
+    public function test_submitting_marks_the_quiz(): void
+    {
+        $this->quiz->update(['pass_mark_percent' => 60]);
+        $this->start();
+        $this->save(1, 'false', 1); // right (true/false)
+        $this->save(2, 'B', 1);     // right
+        $this->save(3, 'C', 1);     // wrong
+
+        $this->postJson('/api/v1/candidate/attempt/submit', [], self::SPA)
+            ->assertOk()
+            ->assertJsonPath('message', 'Your quiz has been submitted.')
+            ->assertJsonPath('data.score', 2)
+            ->assertJsonPath('data.max_score', 3)
+            ->assertJsonPath('data.percent', 66.67)
+            ->assertJsonPath('data.passed', true)
+            ->assertJsonPath('data.pass_mark_percent', 60);
+
+        $attempt = $this->invitation->attempt()->first();
+        $this->assertSame('candidate', $attempt->submitted_via);
+        $this->assertEquals([true, true, false], $attempt->questions->pluck('is_correct')->all());
+
+        // Answers are now fixed, and submitting again changes nothing.
+        $this->save(3, 'A', 2)->assertUnprocessable()->assertJsonPath('code', 'submitted');
+        $this->postJson('/api/v1/candidate/attempt/submit', [], self::SPA)->assertOk()->assertJsonPath('data.score', 2);
+        $this->getJson('/api/v1/candidate/session', self::SPA)
+            ->assertJsonPath('data.attempt.state', 'submitted')
+            ->assertJsonPath('data.result.score', 2);
+    }
+
+    public function test_below_the_pass_mark_fails_and_unanswered_questions_score_nothing(): void
+    {
+        $this->start(); // pass mark 80
+        $this->save(2, 'B', 1); // 1 of 3
+
+        $this->postJson('/api/v1/candidate/attempt/submit', [], self::SPA)
+            ->assertJsonPath('data.score', 1)
+            ->assertJsonPath('data.percent', 33.33)
+            ->assertJsonPath('data.passed', false);
+    }
+
+    public function test_the_scheduled_job_submits_attempts_whose_time_ran_out(): void
+    {
+        $this->start();
+        $this->save(2, 'B', 1);
+        $deadline = $this->invitation->attempt()->first()->deadline_at;
+
+        $this->travel(45)->minutes();
+        $this->artisan('quiz:submit-expired')->assertSuccessful(); // still within the grace period
+        $this->assertNull($this->invitation->attempt()->first()->submitted_at);
+
+        $this->travel(5)->minutes();
+        $this->artisan('quiz:submit-expired')->expectsOutputToContain('Submitted 1 attempt')->assertSuccessful();
+
+        $attempt = $this->invitation->attempt()->first();
+        $this->assertSame('time_up', $attempt->submitted_via);
+        $this->assertEquals($deadline, $attempt->submitted_at); // counted at the deadline
+        $this->assertSame(1, $attempt->score);
+    }
+
+    public function test_coming_back_after_the_time_ran_out_shows_the_result(): void
+    {
+        $this->start();
+        $this->save(2, 'B', 1);
+
+        $this->travel(2)->hours();
+        $this->getJson('/api/v1/candidate/attempt', self::SPA)
+            ->assertOk()
+            ->assertJsonPath('data.result.score', 1)
+            ->assertJsonPath('data.result.max_score', 3);
+    }
+
+    public function test_the_moderator_list_shows_who_has_submitted(): void
+    {
+        $this->start();
+        $this->postJson('/api/v1/candidate/attempt/submit', [], self::SPA);
+
+        $moderator = User::factory()->moderator()->create(['directorate_id' => $this->quiz->directorate_id]);
+        $this->actingAs($moderator)->getJson("/api/v1/quizzes/{$this->quiz->id}/candidates")
+            ->assertJsonPath('data.0.started', true)
+            ->assertJsonPath('data.0.submitted', true);
+    }
+
+    public function test_answers_can_be_reviewed_only_after_submitting(): void
+    {
+        $this->start();
+        $this->getJson('/api/v1/candidate/attempt/review', self::SPA)->assertForbidden()->assertJsonPath('code', 'not_submitted');
+
+        $this->save(2, 'C', 1); // wrong; B is right
+        $this->postJson('/api/v1/candidate/attempt/submit', [], self::SPA);
+
+        $this->getJson('/api/v1/candidate/attempt/review', self::SPA)
+            ->assertOk()
+            ->assertJsonPath('data.result.score', 0)
+            ->assertJsonPath('data.questions.1.question_text', 'Which colour is the earth conductor?')
+            ->assertJsonPath('data.questions.1.answer', 'C')
+            ->assertJsonPath('data.questions.1.correct_answer', 'B')
+            ->assertJsonPath('data.questions.1.is_correct', false)
+            ->assertJsonPath('data.questions.1.explanation', 'Secret explanation.')
+            ->assertJsonPath('data.questions.0.answer', null);
+    }
+
+    public function test_the_moderator_sees_results_filters_and_a_summary(): void
+    {
+        $this->start();
+        $this->save(1, 'false', 1);
+        $this->save(2, 'B', 1);
+        $this->save(3, 'A', 1);
+        $this->postJson('/api/v1/candidate/attempt/submit', [], self::SPA); // 3/3, passed
+
+        $kofi = $this->otherCandidate('kofi@example.com');  // started, then the time ran out
+        QuizAttempt::forceCreate(['quiz_invitation_id' => $kofi->id, 'started_at' => now()->subHours(2), 'deadline_at' => now()->subHour()]);
+        $this->otherCandidate('esi@example.com');            // never started
+
+        $moderator = User::factory()->moderator()->create(['directorate_id' => $this->quiz->directorate_id]);
+        $list = fn (string $filter = '') => $this->actingAs($moderator)->getJson("/api/v1/quizzes/{$this->quiz->id}/candidates?result={$filter}");
+
+        // Opening the results marks Kofi, whose time ran out.
+        $list()->assertOk()->assertJsonCount(3, 'data');
+        $this->assertSame('time_up', $kofi->attempt()->first()->submitted_via);
+
+        $list('passed')->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.candidate.email', 'ama@example.com')
+            ->assertJsonPath('data.0.result.score', 3)
+            ->assertJsonPath('data.0.result.percent', 100)
+            ->assertJsonPath('data.0.result.passed', true);
+        $list('failed')->assertJsonCount(1, 'data')->assertJsonPath('data.0.candidate.email', 'kofi@example.com');
+        $list('not_started')->assertJsonCount(1, 'data')->assertJsonPath('data.0.candidate.email', 'esi@example.com');
+        $list('submitted')->assertJsonCount(2, 'data');
+
+        $this->actingAs($moderator)->getJson("/api/v1/quizzes/{$this->quiz->id}")
+            ->assertJsonPath('data.results', ['started' => 2, 'submitted' => 2, 'passed' => 1, 'average_percent' => 50]);
+    }
+
+    public function test_results_export_as_a_workbook(): void
+    {
+        $this->start();
+        $this->save(2, 'B', 1);
+        $this->postJson('/api/v1/candidate/attempt/submit', [], self::SPA);
+        $this->otherCandidate('esi@example.com');
+
+        $moderator = User::factory()->moderator()->create(['directorate_id' => $this->quiz->directorate_id]);
+        $response = $this->actingAs($moderator)->get("/api/v1/quizzes/{$this->quiz->id}/results/export")->assertOk();
+        $this->assertStringContainsString('-results.xlsx', $response->headers->get('Content-Disposition'));
+
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $response->getContent());
+        $rows = Xlsx::rows($path);
+        unlink($path);
+
+        $this->assertSame(['Name', 'Email', 'Phone', 'Staff ID', 'Status', 'Score', 'Out of', 'Percent', 'Result', 'Started', 'Submitted', 'Submitted by'], $rows[1]);
+        $byEmail = collect(array_slice($rows, 1))->keyBy(1);
+        $this->assertSame(['Submitted', '1', '3', '33.33', 'Not passed'], array_slice($byEmail['ama@example.com'], 4, 5));
+        $this->assertSame('Candidate', $byEmail['ama@example.com'][11]);
+        $this->assertSame('Not started', $byEmail['esi@example.com'][4]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'quiz.results_exported']);
+
+        $examiner = User::factory()->examiner()->create(['directorate_id' => $this->quiz->directorate_id]);
+        $this->actingAs($examiner)->get("/api/v1/quizzes/{$this->quiz->id}/results/export")->assertForbidden();
+    }
+
+    private function otherCandidate(string $email): QuizInvitation
+    {
+        return QuizInvitation::forceCreate([
+            'quiz_id' => $this->quiz->id,
+            'candidate_id' => Candidate::factory()->create(['email' => $email])->id,
+            'email_status' => QuizInvitation::EMAIL_SENT,
+            'imported_by' => $this->invitation->imported_by,
+        ]);
     }
 
     public function test_needs_a_candidate_session(): void

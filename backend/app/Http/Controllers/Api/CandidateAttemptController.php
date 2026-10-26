@@ -7,17 +7,20 @@ use App\Http\Controllers\Controller;
 use App\Models\AttemptQuestion;
 use App\Models\QuizAttempt;
 use App\Models\QuizInvitation;
+use App\Services\QuizMarker;
+use App\Services\QuizPaper;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * A signed-in candidate taking their quiz.
  *
  *   start:  creates the attempt (once): the deadline is now + the time
- *           allowed, and every question of the quiz's set is copied in, in
- *           the set's order (the same for everyone). Starting again resumes.
+ *           allowed, and the candidate's paper is copied in (QuizPaper: the
+ *           quiz's set, or a paper drawn just for them). Starting again resumes.
  *   show:   the questions (never the answers) with what the candidate chose,
  *           the deadline and the server's clock, so a reloaded or different
  *           computer carries on where the candidate left off.
@@ -31,9 +34,14 @@ class CandidateAttemptController extends Controller
     /** Seconds after the deadline that saves sent just before it still count. */
     public const GRACE_SECONDS = 30;
 
+    public function __construct(
+        private QuizMarker $marker,
+        private QuizPaper $paper,
+    ) {}
+
     public function start(Request $request): JsonResponse
     {
-        $invitation = $this->invitation($request)->load(['quiz.questionSet.setQuestions', 'attempt']);
+        $invitation = $this->invitation($request)->load(['quiz.questionSet', 'quiz.jobRole', 'attempt']);
 
         if ($invitation->attempt === null) {
             $quiz = $invitation->quiz;
@@ -45,13 +53,15 @@ class CandidateAttemptController extends Controller
                 );
             }
 
-            $setQuestions = $quiz->questionSet?->setQuestions->sortBy('position')->values() ?? collect();
-            if ($setQuestions->isEmpty()) {
-                return $this->error('This quiz has no questions yet. Tell the exam moderator.', [], 422);
-            }
-
             try {
-                DB::transaction(function () use ($invitation, $quiz, $setQuestions) {
+                DB::transaction(function () use ($invitation, $quiz) {
+                    // Drawn inside the transaction so the least-used counts include
+                    // every paper already saved.
+                    $versionIds = $this->paper->draw($quiz);
+                    if ($versionIds === []) {
+                        throw new RuntimeException('This quiz has no questions yet. Tell the exam moderator.');
+                    }
+
                     $now = now();
                     $attempt = QuizAttempt::create([
                         'quiz_invitation_id' => $invitation->id,
@@ -60,17 +70,19 @@ class CandidateAttemptController extends Controller
                         'last_seen_at' => $now,
                     ]);
 
-                    AttemptQuestion::insert($setQuestions->map(fn ($setQuestion, $i) => [
+                    AttemptQuestion::insert(array_map(fn ($versionId, $i) => [
                         'quiz_attempt_id' => $attempt->id,
-                        'question_version_id' => $setQuestion->question_version_id,
+                        'question_version_id' => $versionId,
                         'position' => $i + 1,
                         'change_number' => 0,
                         'created_at' => $now,
                         'updated_at' => $now,
-                    ])->all());
+                    ], $versionIds, array_keys($versionIds)));
                 });
             } catch (UniqueConstraintViolationException) {
                 // Started at the same moment from another tab: use that attempt.
+            } catch (RuntimeException $e) {
+                return $this->error($e->getMessage(), [], 422);
             }
         }
 
@@ -79,15 +91,108 @@ class CandidateAttemptController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        $attempt = $this->invitation($request)->attempt()->with(['questions.questionVersion', 'invitation.quiz'])->first();
+        // A fresh read: start() may have just created it.
+        $attempt = $this->invitation($request)->attempt()->first();
 
         if ($attempt === null) {
             return response()->json(['success' => false, 'message' => 'The quiz has not been started.', 'code' => 'not_started', 'errors' => []], 404);
         }
 
+        // Came back after the time ran out (and the scheduled job hasn't run yet).
+        $this->marker->submitIfExpired($attempt);
+
+        $attempt = $attempt->fresh(['questions.questionVersion', 'invitation.quiz']);
         $attempt->forceFill(['last_seen_at' => now()])->save();
 
         return $this->success($this->present($attempt));
+    }
+
+    /**
+     * The deadline as it stands now (a moderator may have added time) and
+     * the server's clock. The quiz page asks every half minute.
+     */
+    public function clock(Request $request): JsonResponse
+    {
+        $attempt = $this->invitation($request)->attempt()->first();
+        if ($attempt === null) {
+            return response()->json(['success' => false, 'message' => 'The quiz has not been started.', 'code' => 'not_started', 'errors' => []], 404);
+        }
+        $attempt->forceFill(['last_seen_at' => now()])->save();
+
+        return $this->success([
+            'deadline_at' => $attempt->deadline_at,
+            'submitted_at' => $attempt->submitted_at,
+            'server_now' => now(),
+        ]);
+    }
+
+    /**
+     * Hand in the quiz: it is marked at once and answers can no longer
+     * change. Submitting twice (two tabs) returns the same result.
+     */
+    public function submit(Request $request): JsonResponse
+    {
+        $attempt = $this->invitation($request)->attempt;
+        if ($attempt === null) {
+            return response()->json(['success' => false, 'message' => 'The quiz has not been started.', 'code' => 'not_started', 'errors' => []], 404);
+        }
+
+        if ($attempt->submitted_at === null) {
+            $this->marker->submit(
+                $attempt,
+                // After the deadline it is the time running out (the page hands in by itself).
+                now()->gt($attempt->deadline_at) ? QuizMarker::VIA_TIME_UP : QuizMarker::VIA_CANDIDATE,
+            );
+        }
+
+        return $this->success(self::result($attempt->fresh()), 'Your quiz has been submitted.');
+    }
+
+    /**
+     * After submitting: each question with the candidate's answer, the
+     * correct answer and the explanation (shown on screen only).
+     */
+    public function review(Request $request): JsonResponse
+    {
+        $attempt = $this->invitation($request)->attempt()->with(['questions.questionVersion', 'invitation.quiz'])->first();
+        if ($attempt === null || $attempt->submitted_at === null) {
+            return response()->json(['success' => false, 'message' => 'The answers can be reviewed once the quiz has been submitted.', 'code' => 'not_submitted', 'errors' => []], 403);
+        }
+
+        return $this->success([
+            'result' => self::result($attempt),
+            'questions' => $attempt->questions->map(fn (AttemptQuestion $q) => [
+                'position' => $q->position,
+                'question_text' => $q->questionVersion->question_text,
+                'question_type' => $q->questionVersion->question_type->value,
+                'options' => self::options($q),
+                'answer' => $q->chosen_answer,
+                'correct_answer' => $q->questionVersion->correct_answer,
+                'is_correct' => (bool) $q->is_correct,
+                'explanation' => $q->questionVersion->explanation,
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * The candidate's result, shown once they have submitted.
+     *
+     * @return array{submitted_at: mixed, score: int|null, max_score: int|null, percent: float|null, passed: bool|null, pass_mark_percent: int}|null
+     */
+    public static function result(QuizAttempt $attempt): ?array
+    {
+        if ($attempt->submitted_at === null) {
+            return null;
+        }
+
+        return [
+            'submitted_at' => $attempt->submitted_at,
+            'score' => $attempt->score,
+            'max_score' => $attempt->max_score,
+            'percent' => $attempt->percent === null ? null : (float) $attempt->percent,
+            'passed' => $attempt->passed,
+            'pass_mark_percent' => $attempt->invitation->quiz->pass_mark_percent,
+        ];
     }
 
     public function answer(Request $request, int $position): JsonResponse
@@ -104,7 +209,7 @@ class CandidateAttemptController extends Controller
         if ($attempt->submitted_at !== null) {
             return response()->json(['success' => false, 'message' => 'This quiz has been submitted, so answers can no longer change.', 'code' => 'submitted', 'errors' => []], 422);
         }
-        if (now()->gt($attempt->deadline_at->copy()->addSeconds(self::GRACE_SECONDS))) {
+        if ($this->marker->submitIfExpired($attempt)) {
             return response()->json(['success' => false, 'message' => 'Time is up, so answers can no longer change.', 'code' => 'time_up', 'errors' => []], 422);
         }
 
@@ -171,6 +276,7 @@ class CandidateAttemptController extends Controller
                 // The browser's clock may be wrong; the countdown uses this offset.
                 'server_now' => now(),
             ],
+            'result' => self::result($attempt),
             // Never the correct answer or explanation.
             'questions' => $attempt->questions->map(fn (AttemptQuestion $q) => [
                 'position' => $q->position,

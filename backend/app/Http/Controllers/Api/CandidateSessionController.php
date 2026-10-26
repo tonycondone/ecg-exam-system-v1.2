@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureCandidateSession;
 use App\Models\Candidate;
 use App\Models\QuizInvitation;
+use App\Services\QuizMarker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -19,8 +20,10 @@ use Illuminate\Validation\ValidationException;
  * they signed in to, plus a token matched against the invitation, so signing
  * in on another computer (after a power cut) signs the first one out.
  *
- * The code works while the quiz is open, until the candidate submits. Five
- * wrong codes in a row block sign-in until the moderator sends a new code.
+ * The code works while the quiz is open: to sit it, and after submitting to
+ * see the result again. Someone already sitting it can also sign back in
+ * after the closing time to finish. Five wrong codes in a row block sign-in
+ * until the moderator sends a new code.
  */
 class CandidateSessionController extends Controller
 {
@@ -28,7 +31,7 @@ class CandidateSessionController extends Controller
 
     private const BLOCKED = 'Too many wrong codes. Ask the exam moderator to send you a new code.';
 
-    public function signIn(Request $request): JsonResponse
+    public function signIn(Request $request, QuizMarker $marker): JsonResponse
     {
         // The candidate session lives in the browser's cookie session (Sanctum
         // stateful requests from the site); other clients can't hold one.
@@ -68,9 +71,17 @@ class CandidateSessionController extends Controller
         }
 
         $quiz = $match->quiz;
+        // Their time may have run out while they were away: mark it first, so
+        // they see their result.
+        if ($match->attempt !== null && $marker->submitIfExpired($match->attempt)) {
+            $match->load('attempt');
+        }
+        $submitted = $match->attempt?->submitted_at !== null;
+
         $refusal = match (true) {
-            $match->attempt?->submitted_at !== null => 'You have already submitted this quiz.',
             $quiz->status() === 'scheduled' => 'This quiz opens on ' . $quiz->opens_at->format('l j F \a\t H:i') . '. Sign in again then.',
+            // After submitting, the code shows the result while the quiz is open.
+            $submitted && $quiz->status() === 'closed' => 'This quiz has closed, so your result can no longer be viewed here.',
             // Closing stops new starts; someone already in it can sign back in to finish.
             $quiz->status() === 'closed' && $match->attempt === null => 'This quiz closed on ' . $quiz->closes_at->format('l j F \a\t H:i') . '.',
             default => null,
@@ -92,10 +103,13 @@ class CandidateSessionController extends Controller
         return $this->success($this->present($match), "Welcome, {$match->candidate->name}.");
     }
 
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, QuizMarker $marker): JsonResponse
     {
         /** @var QuizInvitation $invitation */
         $invitation = $request->attributes->get('quiz_invitation');
+        if ($invitation->attempt !== null) {
+            $marker->submitIfExpired($invitation->attempt);
+        }
 
         return $this->success($this->present($invitation->load(['quiz.jobRole', 'quiz.questionSet', 'candidate', 'attempt'])));
     }
@@ -157,7 +171,7 @@ class CandidateSessionController extends Controller
                 'opens_at' => $quiz->opens_at,
                 'closes_at' => $quiz->closes_at,
                 'duration_minutes' => $quiz->duration_minutes,
-                'question_count' => $quiz->questionSet?->question_count,
+                'question_count' => $quiz->questionCount(),
                 'pass_mark_percent' => $quiz->pass_mark_percent,
                 'status' => $quiz->status(),
             ],
@@ -169,6 +183,7 @@ class CandidateSessionController extends Controller
                 },
                 'deadline_at' => $attempt?->deadline_at,
             ],
+            'result' => $attempt === null ? null : CandidateAttemptController::result($attempt),
         ];
     }
 }

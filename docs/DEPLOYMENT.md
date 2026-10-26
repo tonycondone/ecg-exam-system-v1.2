@@ -148,6 +148,17 @@ Run `php artisan queue:restart` after each deployment so the worker loads the
 new code. If the worker isn't running, code emails stay at "Sending" on the
 quiz page.
 
+**The scheduler.** Quiz attempts whose time runs out are submitted and marked
+by `quiz:submit-expired`, scheduled every minute (for candidates who closed
+the page or lost power). On **one** app server, add to the web user's crontab:
+
+```cron
+* * * * * cd /path/to/ecg-exam-system/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Without it, such an attempt is only submitted when the candidate next opens
+the quiz.
+
 **Mailgun domain.** The Mailgun sandbox only delivers to a few authorized
 addresses. Before real candidates, verify ECG's sending domain in Mailgun
 (DNS records added by whoever manages the domain) and use its SMTP login.
@@ -217,6 +228,7 @@ The migrations in this release, in order:
 | `000035_rename_user_roles` | Renames the stored roles to the agreed names: `it-admin` → `superadmin` (Superadmin (IT)), `superadmin` → `moderator` (Exam Moderator), `admin` → `examiner` (Examiner). Permissions don't change | Yes |
 | `000036_create_quiz_tables` | Adds the quiz tables: `quizzes`, `candidates`, `quiz_invitations`, `quiz_attempts`, `attempt_questions`. New tables only; nothing existing changes | Yes |
 | `000037_add_candidate_sessions_to_quiz_invitations` | Candidate sign-in: adds `session_token_hash` and `last_signed_in_at` to `quiz_invitations`, and drops the unused `quiz_attempts.active_device_hash` | Yes |
+| `000038_add_random_papers_to_quizzes` | A quiz can give each candidate a different paper: adds `question_mode` (existing quizzes stay `set`), `draw_counts` and `subject_id`, and makes `generated_set_id` optional | Yes (the set column stays optional) |
 
 On a large `audit_logs` table, migration `000029` can take a minute while
 MySQL builds the indexes; that's why the site is in maintenance mode.

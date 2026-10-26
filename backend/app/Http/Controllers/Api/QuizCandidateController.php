@@ -10,11 +10,13 @@ use App\Models\Quiz;
 use App\Models\QuizInvitation;
 use App\Services\AuditLogService;
 use App\Services\CandidateImport\CandidateSheet;
+use App\Services\QuizMarker;
 use App\Support\Xlsx;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -33,24 +35,90 @@ use RuntimeException;
  */
 class QuizCandidateController extends Controller
 {
-    public function __construct(private CandidateSheet $sheet) {}
+    public function __construct(
+        private CandidateSheet $sheet,
+        private QuizMarker $marker,
+    ) {}
 
+    /**
+     * The candidates with their results. ?search= matches name, email or
+     * staff ID; ?result= is submitted, passed, failed, in_progress or
+     * not_started.
+     */
     public function index(Request $request, Quiz $quiz): JsonResponse
     {
         $this->authorize('view', $quiz);
 
+        // Anyone whose time ran out is marked before the results are shown.
+        $this->marker->submitExpiredFor($quiz);
+
         $search = trim((string) $request->query('search', ''));
 
         $invitations = $quiz->invitations()
-            ->with(['candidate', 'attempt'])
+            ->with(['candidate', 'attempt' => fn ($a) => $a->withCount([
+                'questions',
+                'questions as answered_count' => fn ($q) => $q->whereNotNull('chosen_answer'),
+            ])])
             ->when($search !== '', fn ($q) => $q->whereHas('candidate', fn ($c) => $c
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
                 ->orWhere('staff_id', 'like', "%{$search}%")))
+            ->tap(fn ($q) => match ((string) $request->query('result', '')) {
+                'submitted' => $q->whereHas('attempt', fn ($a) => $a->whereNotNull('submitted_at')),
+                'passed' => $q->whereHas('attempt', fn ($a) => $a->whereNotNull('submitted_at')->where('passed', true)),
+                'failed' => $q->whereHas('attempt', fn ($a) => $a->whereNotNull('submitted_at')->where('passed', false)),
+                'in_progress' => $q->whereHas('attempt', fn ($a) => $a->whereNull('submitted_at')),
+                'not_started' => $q->whereDoesntHave('attempt'),
+                default => $q,
+            })
             ->orderBy(Candidate::select('name')->whereColumn('candidates.id', 'quiz_invitations.candidate_id'))
             ->paginate($this->perPage($request));
 
         return $this->success(QuizInvitationResource::collection($invitations));
+    }
+
+    /**
+     * Every candidate with their result, as an Excel workbook.
+     */
+    public function exportResults(Request $request, Quiz $quiz): Response
+    {
+        $this->authorize('view', $quiz);
+        $this->marker->submitExpiredFor($quiz);
+
+        $rows = [['Name', 'Email', 'Phone', 'Staff ID', 'Status', 'Score', 'Out of', 'Percent', 'Result', 'Started', 'Submitted', 'Submitted by']];
+        $quiz->invitations()->with(['candidate', 'attempt'])->get()
+            ->sortBy(fn ($i) => mb_strtolower($i->candidate->name))
+            ->each(function (QuizInvitation $invitation) use (&$rows) {
+                $attempt = $invitation->attempt;
+                $submitted = $attempt?->submitted_at !== null;
+                $rows[] = [
+                    $invitation->candidate->name,
+                    $invitation->candidate->email,
+                    (string) $invitation->candidate->phone,
+                    (string) $invitation->candidate->staff_id,
+                    match (true) {
+                        $attempt === null => 'Not started',
+                        ! $submitted => 'In progress',
+                        default => 'Submitted',
+                    },
+                    $submitted ? $attempt->score : '',
+                    $submitted ? $attempt->max_score : '',
+                    $submitted ? (float) $attempt->percent : '',
+                    $submitted ? ($attempt->passed ? 'Passed' : 'Not passed') : '',
+                    $attempt?->started_at?->format('Y-m-d H:i') ?? '',
+                    $submitted ? $attempt->submitted_at->format('Y-m-d H:i') : '',
+                    $submitted ? ($attempt->submitted_via === QuizMarker::VIA_CANDIDATE ? 'Candidate' : 'Time ran out') : '',
+                ];
+            });
+
+        AuditLogService::log($request->user(), 'quiz.results_exported', $quiz, null, ['rows' => count($rows) - 1]);
+
+        $name = Str::slug($quiz->title) ?: 'quiz';
+
+        return response(Xlsx::build($rows, [26, 32, 14, 12, 12, 8, 8, 9, 11, 17, 17, 14], 'Results'), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$name}-results.xlsx\"",
+        ]);
     }
 
     /**

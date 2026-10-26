@@ -2,9 +2,11 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { candidateSignIn, candidateSignOut, getCandidateSession, startAttempt } from '@/api/candidate';
+import { candidateSignIn, getCandidateSession, startAttempt } from '@/api/candidate';
+import { useCandidateSignOut } from '@/pages/candidate/useCandidateSignOut';
 import { AuthCard } from '@/components/AuthCard';
 import { Spinner } from '@/components/Spinner';
+import { QuizResult } from '@/pages/candidate/CandidateQuizPage';
 import logo from '@/assets/ecg-logo.png';
 import { formatDateTime } from '@/utils/formatDate';
 import type { ApiError } from '@/types';
@@ -60,10 +62,16 @@ export function CandidateSignInPage() {
           <p className="mb-6 text-sm text-gray-600">Use the email address your access code was sent to.</p>
 
           <form onSubmit={onSubmit} noValidate>
-            {(message ?? notice) && (
+            {message ? (
               <p className="notice" role="alert">
-                {message ?? notice}
+                {message}
               </p>
+            ) : (
+              notice && (
+                <p className="notice info" role="status">
+                  {notice}
+                </p>
+              )
             )}
 
             <div className="field">
@@ -127,13 +135,7 @@ export function CandidateStartPage() {
     queryFn: getCandidateSession,
     retry: false,
   });
-  const signOut = useMutation({
-    mutationFn: candidateSignOut,
-    onSettled: () => {
-      queryClient.removeQueries({ queryKey: ['candidate-session'] });
-      navigate('/quiz', { replace: true });
-    },
-  });
+  const signOut = useCandidateSignOut();
   const start = useMutation({
     mutationFn: startAttempt,
     onSuccess: (data) => {
@@ -151,6 +153,8 @@ export function CandidateStartPage() {
   }
 
   const { candidate, quiz, attempt } = session;
+
+  if (session.result) return <QuizResult title={quiz.title} result={session.result} />;
 
   return (
     <AuthCard icon="clock" title={quiz.title} lead={`Welcome, ${candidate.name}.`}>
@@ -193,18 +197,14 @@ export function CandidateStartPage() {
           {(start.error as unknown as ApiError).message}
         </p>
       )}
-      {attempt.state === 'submitted' ? (
-        <p className="text-sm text-gray-700">You have submitted this quiz.</p>
-      ) : (
-        <button
-          type="button"
-          className="btn block"
-          disabled={start.isPending || (attempt.state === 'not_started' && quiz.status !== 'open')}
-          onClick={() => start.mutate()}
-        >
-          {start.isPending ? 'Starting...' : attempt.state === 'in_progress' ? 'Continue quiz' : 'Start quiz'}
-        </button>
-      )}
+      <button
+        type="button"
+        className="btn block"
+        disabled={start.isPending || (attempt.state === 'not_started' && quiz.status !== 'open')}
+        onClick={() => start.mutate()}
+      >
+        {start.isPending ? 'Starting...' : attempt.state === 'in_progress' ? 'Continue quiz' : 'Start quiz'}
+      </button>
 
       <button type="button" className="back mt-4" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
         Sign out

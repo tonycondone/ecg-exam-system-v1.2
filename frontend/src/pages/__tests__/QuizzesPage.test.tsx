@@ -27,9 +27,11 @@ vi.mock('@/api/quizzes', () => ({
 }));
 vi.mock('@/api/questions', () => ({
   listQuestionSets: (...args: unknown[]) => listQuestionSets(...args),
+  getAvailableForSet: () => Promise.resolve({ easy: 50, medium: 50, hard: 50 }),
 }));
 vi.mock('@/features/taxonomy/useTaxonomy', () => ({
   useJobRoles: () => ({ data: [{ id: 7, name: 'Lineman', directorate_id: 2 }], isLoading: false }),
+  useSubjects: () => ({ data: [{ id: 3, name: 'Safety' }] }),
 }));
 
 const moderator = {
@@ -55,7 +57,11 @@ const quiz: Quiz = {
   directorate_id: 2,
   job_role_id: 7,
   job_role: { id: 7, name: 'Lineman' },
+  question_mode: 'set',
   generated_set_id: 12,
+  draw_counts: null,
+  subject_id: null,
+  question_count: 50,
   question_set: { id: 12, question_count: 50, generated_at: '2026-10-20T10:00:00Z' },
   opens_at: '2026-11-02T09:00:00Z',
   closes_at: '2026-11-02T11:00:00Z',
@@ -120,6 +126,46 @@ describe('QuizFormPage', () => {
     });
     expect(new Date(payload.closes_at).getTime()).toBeGreaterThan(new Date(payload.opens_at).getTime());
     expect(await screen.findByRole('heading', { name: 'Lineman recruitment' })).toBeInTheDocument();
+  });
+
+  it('creates a quiz with a different paper for each candidate', async () => {
+    const user = userEvent.setup();
+    createQuiz.mockResolvedValue(quiz);
+    renderAt('/quizzes/new');
+
+    await user.type(screen.getByLabelText('Name'), 'Lineman recruitment');
+    await user.selectOptions(screen.getByLabelText('Job role'), '7');
+    await user.click(screen.getByLabelText(/A different paper for each candidate/));
+    expect(screen.queryByLabelText('Question set')).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Easy'), '17');
+    await user.type(screen.getByLabelText('Medium'), '17');
+    await user.type(screen.getByLabelText('Hard'), '16');
+    expect(await screen.findAllByText('of 50 approved')).toHaveLength(3);
+    expect(screen.getByText(/Each candidate gets/)).toHaveTextContent('Each candidate gets 50 questions');
+    // 17*17/50 + 17*17/50 + 16*16/50 = 16.7
+    expect(screen.getByText(/Two candidates will share about 17 of 50/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Create quiz' }));
+
+    await waitFor(() => expect(createQuiz).toHaveBeenCalled());
+    expect(createQuiz.mock.calls[0][0]).toMatchObject({
+      question_mode: 'random',
+      generated_set_id: null,
+      draw_counts: { easy: 17, medium: 17, hard: 16 },
+      subject_id: null,
+    });
+  });
+
+  it('warns when every paper would get all the questions of a difficulty', async () => {
+    const user = userEvent.setup();
+    renderAt('/quizzes/new');
+
+    await user.selectOptions(screen.getByLabelText('Job role'), '7');
+    await user.click(screen.getByLabelText(/A different paper for each candidate/));
+    await user.type(screen.getByLabelText('Hard'), '50');
+
+    expect(await screen.findByText(/Every paper will have all 50 hard questions/)).toBeInTheDocument();
   });
 
   it('shows the server message under the field it is about', async () => {

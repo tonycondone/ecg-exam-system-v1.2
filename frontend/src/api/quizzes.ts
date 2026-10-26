@@ -8,6 +8,7 @@ import type {
   Quiz,
   QuizCandidate,
   QuizFormInput,
+  ResultFilter,
 } from '@/types';
 
 /** Exam moderators: their directorate's quizzes, latest opening first. */
@@ -38,13 +39,18 @@ export async function deleteQuiz(id: number): Promise<void> {
   await apiClient.delete(`/quizzes/${id}`);
 }
 
-/** A quiz's candidates, by name; search matches name, email or staff ID. */
+/** A quiz's candidates with their results, by name; search matches name, email or staff ID. */
 export async function listQuizCandidates(
   quizId: number,
-  params: { page?: number; per_page?: number; search?: string } = {},
+  params: { page?: number; per_page?: number; search?: string; result?: ResultFilter } = {},
 ): Promise<PaginatedResponse<QuizCandidate>> {
   const { data } = await apiClient.get<PaginatedResponse<QuizCandidate>>(`/quizzes/${quizId}/candidates`, { params });
   return data;
+}
+
+/** Every candidate with their mark, as an Excel workbook. */
+export function downloadResults(quizId: number): Promise<void> {
+  return saveDownload(`/quizzes/${quizId}/results/export`, 'quiz-results.xlsx');
 }
 
 /** The empty Excel list with the headings. */
@@ -82,6 +88,30 @@ export async function sendCodes(quizId: number): Promise<{ queued: number; messa
 /** A new code for one candidate; their old one stops working once it has gone. */
 export async function resendCode(quizId: number, invitationId: number): Promise<string> {
   const { data } = await apiClient.post<ApiSuccessResponse<null>>(`/quizzes/${quizId}/candidates/${invitationId}/resend`);
+  return data.message;
+}
+
+/** Test day: more minutes for a candidate who is sitting the quiz. */
+export async function giveExtraTime(quizId: number, invitationId: number, minutes: number): Promise<string> {
+  const { data } = await apiClient.post<ApiSuccessResponse<null>>(`/quizzes/${quizId}/candidates/${invitationId}/extra-time`, { minutes });
+  return data.message;
+}
+
+/** Test day: undo a submission; the candidate carries on for `minutes` with their saved answers. */
+export async function reopenAttempt(quizId: number, invitationId: number, minutes: number): Promise<string> {
+  const { data } = await apiClient.post<ApiSuccessResponse<null>>(`/quizzes/${quizId}/candidates/${invitationId}/reopen`, { minutes });
+  return data.message;
+}
+
+/** Test day: a new code to read out (shown once; the old code stops working). */
+export async function showNewCode(quizId: number, invitationId: number): Promise<string> {
+  const { data } = await apiClient.post<ApiSuccessResponse<{ code: string }>>(`/quizzes/${quizId}/candidates/${invitationId}/show-code`);
+  return data.data.code;
+}
+
+/** Test day: close the quiz `minutes` later. */
+export async function extendQuiz(quizId: number, minutes: number): Promise<string> {
+  const { data } = await apiClient.post<ApiSuccessResponse<{ closes_at: string }>>(`/quizzes/${quizId}/extend`, { minutes });
   return data.message;
 }
 

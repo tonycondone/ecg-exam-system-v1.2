@@ -23,7 +23,16 @@ class QuizResource extends JsonResource
                 'id' => $this->jobRole->id,
                 'name' => $this->jobRole->name,
             ]),
+            'question_mode' => $this->question_mode,
             'generated_set_id' => $this->generated_set_id,
+            'draw_counts' => $this->draw_counts,
+            'subject_id' => $this->subject_id,
+            'subject' => $this->whenLoaded('subject', fn () => $this->subject === null ? null : [
+                'id' => $this->subject->id,
+                'name' => $this->subject->name,
+            ]),
+            // Questions each candidate gets, in either mode.
+            'question_count' => $this->questionCount(),
             'question_set' => $this->whenLoaded('questionSet', fn () => $this->questionSet === null ? null : [
                 'id' => $this->questionSet->id,
                 'question_count' => $this->questionSet->question_count,
@@ -37,6 +46,12 @@ class QuizResource extends JsonResource
             'candidates_count' => $this->whenCounted('invitations'),
             'codes_to_send' => $this->when(isset($this->codes_to_send_count), fn () => (int) $this->codes_to_send_count),
             'codes_sending' => $this->when(isset($this->codes_sending_count), fn () => (int) $this->codes_sending_count),
+            'results' => $this->when(isset($this->submitted_count), fn () => [
+                'started' => (int) $this->attempts_count,
+                'submitted' => (int) $this->submitted_count,
+                'passed' => (int) $this->passed_count,
+                'average_percent' => $this->average_percent === null ? null : round((float) $this->average_percent, 1),
+            ]),
             'started' => $this->when(isset($this->attempts_count), fn () => $this->attempts_count > 0),
             'creator' => $this->whenLoaded('creator', fn () => $this->creator === null ? null : [
                 'id' => $this->creator->id,

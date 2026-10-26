@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\GeneratedSet;
+use App\Models\JobRole;
 use App\Models\Quiz;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -32,5 +33,21 @@ class QuizFactory extends Factory
             'closes_at' => $opens->copy()->addHours(2),
             'pass_mark_percent' => Quiz::DEFAULT_PASS_MARK,
         ];
+    }
+
+    /**
+     * A different paper for each candidate, drawn from the job role's bank.
+     *
+     * @param array{easy: int, medium: int, hard: int} $counts
+     */
+    public function random(array $counts = ['easy' => 2, 'medium' => 1, 'hard' => 0]): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'question_mode' => Quiz::MODE_RANDOM,
+            'generated_set_id' => null,
+            'draw_counts' => $counts,
+            'job_role_id' => JobRole::factory(),
+            'directorate_id' => fn (array $attributes) => JobRole::find($attributes['job_role_id'])->directorate_id,
+        ]);
     }
 }
