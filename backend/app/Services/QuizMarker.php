@@ -74,12 +74,17 @@ class QuizMarker
 
     /**
      * Submit every attempt whose time has run out. For the scheduled job.
+     *
+     * Uses the deadline_at directly (without the grace period subtraction) because
+     * submitIfExpired() handles the grace period internally via its own check.
+     * The grace period (CandidateAttemptController::GRACE_SECONDS = 30) is intended
+     * for candidate-side answer saves, not for the scheduled job.
      */
     public function submitAllExpired(): int
     {
         $count = 0;
         QuizAttempt::whereNull('submitted_at')
-            ->where('deadline_at', '<', now()->subSeconds(CandidateAttemptController::GRACE_SECONDS))
+            ->where('deadline_at', '<', now())
             ->orderBy('id')
             ->each(function (QuizAttempt $attempt) use (&$count) {
                 $count += $this->submitIfExpired($attempt) ? 1 : 0;

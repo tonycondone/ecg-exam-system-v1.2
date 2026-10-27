@@ -125,13 +125,22 @@ class CandidateSessionController extends Controller
     }
 
     /**
-     * "k7pm q2xd", "K7PMQ2XD" -> "K7PM-Q2XD".
+     * Normalise the access code: format as XXXX-XXXX.
+     * Codes are always 8 alphanumeric characters; this ensures consistent
+     * formatting whether the user types with or without a hyphen.
+     * Throws validation error if the code is not exactly 8 alphanumeric chars.
      */
     public static function normaliseCode(string $typed): string
     {
         $plain = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $typed));
 
-        return strlen($plain) === 8 ? substr($plain, 0, 4) . '-' . substr($plain, 4) : $plain;
+        if (strlen($plain) !== 8) {
+            throw ValidationException::withMessages([
+                'code' => 'Access code must be exactly 8 characters (e.g. K7PM-Q2XD).',
+            ]);
+        }
+
+        return substr($plain, 0, 4) . '-' . substr($plain, 4);
     }
 
     /**

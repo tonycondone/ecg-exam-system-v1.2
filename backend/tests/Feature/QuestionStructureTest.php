@@ -150,7 +150,7 @@ class QuestionStructureTest extends TestCase
         $this->actingAs($itAdmin)
             ->putJson("/api/v1/users/{$itAdmin->id}", ['role' => 'examiner', 'directorate_id' => $this->transmission->id])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['role' => "You can't change your own role."]);
+            ->assertJsonValidationErrors(['role' => 'You cannot change your own role. Ask another Superadmin (IT).']);
 
         // Sending their unchanged role (as the edit form does) is fine.
         $this->actingAs($itAdmin)
