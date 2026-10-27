@@ -130,7 +130,7 @@ class UserManagementTest extends TestCase
         ]);
     }
 
-    public function test_the_console_creates_examiners_and_exam_moderators_but_not_superadmins(): void
+    public function test_the_console_creates_every_role_except_candidate(): void
     {
         $itAdmin = User::factory()->superadmin()->create();
         $directorate = Directorate::factory()->create()->id;
@@ -145,8 +145,10 @@ class UserManagementTest extends TestCase
         $new('examiner', 'examiner@ecg-exam.local')->assertCreated()->assertJsonPath('data.role', 'examiner');
         $new('moderator', 'moderator@ecg-exam.local')->assertCreated()->assertJsonPath('data.role', 'moderator');
 
-        // Superadmins (IT) come only from `php artisan user:create-superadmin`.
-        $new('superadmin', 'it@ecg-exam.local')->assertStatus(422)->assertJsonValidationErrors(['role']);
+        // A Superadmin (IT) never belongs to a directorate, whatever the form sent.
+        $new('superadmin', 'it@ecg-exam.local')->assertCreated()
+            ->assertJsonPath('data.role', 'superadmin')
+            ->assertJsonPath('data.directorate_id', null);
         $new('candidate', 'candidate@ecg-exam.local')->assertStatus(422)->assertJsonValidationErrors(['role']);
 
         // Examiners and exam moderators each need a directorate.

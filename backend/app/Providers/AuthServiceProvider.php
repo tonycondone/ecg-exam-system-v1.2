@@ -6,11 +6,13 @@ use App\Models\Directorate;
 use App\Models\GeneratedSet;
 use App\Models\JobRole;
 use App\Models\Question;
+use App\Models\Quiz;
 use App\Models\Subject;
 use App\Models\User;
 use App\Policies\DirectoratePolicy;
 use App\Policies\GeneratedSetPolicy;
 use App\Policies\QuestionPolicy;
+use App\Policies\QuizPolicy;
 use App\Policies\TaxonomyPolicy;
 use App\Policies\UserPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
@@ -25,6 +27,7 @@ class AuthServiceProvider extends ServiceProvider
     protected $policies = [
         Question::class => QuestionPolicy::class,
         GeneratedSet::class => GeneratedSetPolicy::class,
+        Quiz::class => QuizPolicy::class,
         // Taxonomy CRUD previously had no authorization whatsoever.
         Subject::class => TaxonomyPolicy::class,
         JobRole::class => TaxonomyPolicy::class,

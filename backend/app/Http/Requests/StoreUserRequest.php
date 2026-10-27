@@ -15,11 +15,21 @@ class StoreUserRequest extends FormRequest
         return $this->user()->can('create', User::class);
     }
 
+    /**
+     * Superadmins (IT) never belong to a directorate, whatever the form sent.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('role') === UserRole::Superadmin->value) {
+            $this->merge(['directorate_id' => null]);
+        }
+    }
+
     public function messages(): array
     {
         return [
-            'directorate_id.required' => 'Choose the directorate they work in.',
-            'role.in' => 'Choose Examiner or Exam Moderator. Superadmins (IT) are created with php artisan user:create-superadmin.',
+            'directorate_id.required_unless' => 'Choose the directorate they work in.',
+            'role.in' => 'Choose Superadmin (IT), Exam Moderator or Examiner.',
         ];
     }
 
@@ -30,10 +40,9 @@ class StoreUserRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'staff_id' => ['nullable', 'string', 'max:50', 'unique:users,staff_id'],
             'password' => ['required', 'string', Password::defaults()],
-            // Examiners and exam moderators only (UserRole::canBeAssignedInConsole);
-            // each works in exactly one directorate.
             'role' => ['required', 'string', Rule::in(UserRole::assignableInConsole())],
-            'directorate_id' => ['required', 'exists:directorates,id'],
+            // Examiners and exam moderators each work in exactly one directorate.
+            'directorate_id' => ['required_unless:role,superadmin', 'nullable', 'exists:directorates,id'],
             'status' => ['sometimes', 'in:active,inactive'],
         ];
     }

@@ -37,13 +37,13 @@ enum UserRole: string
     }
 
     /**
-     * Roles a Superadmin (IT) can create or assign in the user console.
-     * Superadmins themselves come from `php artisan user:create-superadmin`;
-     * candidates are never accounts.
+     * Roles a Superadmin (IT) can create or assign in the user console: every
+     * role except Candidate (quiz candidates are not accounts). The very first
+     * Superadmin on a new server comes from `php artisan user:create-superadmin`.
      */
     public function canBeAssignedInConsole(): bool
     {
-        return $this === self::Examiner || $this === self::Moderator;
+        return $this !== self::Candidate;
     }
 
     /**

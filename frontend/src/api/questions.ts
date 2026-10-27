@@ -1,4 +1,5 @@
 import apiClient from './client';
+import { saveDownload } from './download';
 import type {
   ApiSuccessResponse,
   Approval,
@@ -184,22 +185,6 @@ export async function importQuestions(
   return { created: data.data.created, message: data.message };
 }
 
-/** Save a downloaded file, using the server's file name when it gives one. */
-async function saveDownload(path: string, fallbackName: string): Promise<void> {
-  const response = await apiClient.get<Blob>(path, { responseType: 'blob' });
-  const disposition = String(response.headers['content-disposition'] ?? '');
-  const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? fallbackName;
-
-  const url = URL.createObjectURL(response.data);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
 /** The sample Word document, saved to the user's computer. */
 export function downloadImportTemplate(): Promise<void> {
   return saveDownload('/questions/import/template', 'question-upload-sample.docx');
@@ -241,9 +226,9 @@ export async function drawQuestionSet(payload: DrawQuestionSetInput): Promise<Ge
   return data.data;
 }
 
-/** Sets drawn in the superadmin's directorate, newest first. */
+/** Sets drawn in the moderator's directorate, newest first (optionally one job role's). */
 export async function listQuestionSets(
-  params: { page?: number; per_page?: number } = {},
+  params: { page?: number; per_page?: number; job_role_id?: number } = {},
 ): Promise<PaginatedResponse<GeneratedSet>> {
   const { data } = await apiClient.get<PaginatedResponse<GeneratedSet>>('/question-sets', { params });
   return data;

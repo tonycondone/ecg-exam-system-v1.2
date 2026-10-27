@@ -41,8 +41,12 @@ class GeneratedSet extends Model
         return $this->belongsTo(User::class, 'generated_by');
     }
 
+    /**
+     * In paper order. Without the explicit order, MySQL may return them in
+     * any order.
+     */
     public function setQuestions(): HasMany
     {
-        return $this->hasMany(GeneratedSetQuestion::class);
+        return $this->hasMany(GeneratedSetQuestion::class)->orderBy('position');
     }
 }

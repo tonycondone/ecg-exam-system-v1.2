@@ -56,9 +56,9 @@ How to deploy it: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 Three roles, with the names agreed with Tony (migration `000035` renamed the
 stored values: it-admin → superadmin, superadmin → moderator, admin → examiner).
-Candidates were turned into deactivated examiners. The user console creates
-examiners and exam moderators; a Superadmin (IT) is created with
-`php artisan user:create-superadmin`.
+Candidates were turned into deactivated examiners. A Superadmin (IT) creates
+all three roles from the Users page (the first Superadmin on a new server comes
+from `php artisan user:create-superadmin`). Nobody can change their own role.
 
 | | Superadmin (IT) | Examiner | Exam moderator |
 |---|---|---|---|
@@ -196,6 +196,9 @@ requests (CVE-2026-109618 and CVE-2026-109619), already being exploited.
 | `000033` | Passkeys table (`webauthn_credentials`) |
 | `000034` | Question text fingerprint for the duplicate check (filled in for existing questions) |
 | `000035` | Renames the stored roles: it-admin → superadmin (Superadmin (IT)), superadmin → moderator (Exam Moderator), admin → examiner (Examiner). Permissions unchanged; reversible |
+| `000036` | Quiz tables (quizzes, candidates, invitations, attempts, answers). New tables only |
+| `000037` | Candidate sign-in sessions on quiz invitations |
+| `000038` | A different paper per candidate: quiz question mode, draw counts and subject |
 
 ## 12. Checks
 

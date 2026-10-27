@@ -45,4 +45,6 @@ export interface ApiError extends Error {
   errors?: Record<string, string[]>;
   /** Sent with a wrong 2FA code: tries left before the account locks. */
   attemptsLeft?: number;
+  /** A machine-readable reason, e.g. "signed_in_elsewhere" for quiz candidates. */
+  code?: string;
 }

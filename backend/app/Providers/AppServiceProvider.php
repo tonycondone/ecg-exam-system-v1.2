@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureCandidateSession;
 use App\Models\Directorate;
 use App\Models\JobRole;
 use App\Models\Question;
@@ -45,9 +46,28 @@ class AppServiceProvider extends ServiceProvider
         // boot. Rate limiters are registered from a service provider (the
         // Laravel convention) instead, and the limits come from config()
         // rather than env() so they survive `php artisan config:cache`.
+        // Per signed-in user, or per signed-in quiz candidate (a whole exam
+        // lab shares one IP), otherwise per IP.
         RateLimiter::for('api', function (Request $request) {
+            $candidate = $request->hasSession() ? ($request->session()->get(EnsureCandidateSession::KEY)['invitation'] ?? null) : null;
+
+            // A candidate saves every answer as they click, so twice the usual rate.
+            if ($candidate && ! $request->user()) {
+                return Limit::perMinute(2 * (int) config('app.api_throttle_per_minute', 60))->by('candidate|' . $candidate);
+            }
+
             return Limit::perMinute((int) config('app.api_throttle_per_minute', 60))
                 ->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Candidate quiz sign-in: per email, so a lab sharing one IP doesn't
+        // block itself, with a high per-IP flood ceiling. Code guessing is
+        // also capped by the five-wrong-codes block.
+        RateLimiter::for('candidate-sign-in', function (Request $request) {
+            return [
+                Limit::perMinute(10)->by('email|' . strtolower(trim((string) $request->input('email', '')))),
+                Limit::perMinute((int) config('app.two_factor_ip_throttle_per_minute', 300))->by('ip|' . $request->ip()),
+            ];
         });
 
         // Applied to POST /api/v1/login (routes/api.php) so the limit is

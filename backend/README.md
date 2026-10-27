@@ -44,9 +44,8 @@ To bootstrap the first Superadmin (IT) in a deployed environment, run
 `php artisan user:create-superadmin` in an authenticated deployment console.
 It prompts for the name, email and a confirmed temporary password without putting
 the password in shell history. The account must change its password and enrol in
-2FA at sign-in. If a Superadmin (IT) already exists, the command asks before
-creating another; it is the only way to add one (the user console creates
-examiners and exam moderators only).
+2FA at sign-in. After that, more Superadmins (IT) are added from the Users page
+like any other account (the command asks before creating another one).
 
 The feature suite uses in-memory SQLite as configured in `phpunit.xml` (156 tests
 / 683 assertions as of the 2026-10-16 audit). `phpunit.xml` also pins

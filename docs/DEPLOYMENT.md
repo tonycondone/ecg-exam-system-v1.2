@@ -102,9 +102,66 @@ REDIS_CACHE_DB=1
 TWO_FACTOR_ENABLED=true
 TWO_FACTOR_CHALLENGE_TTL=300
 
-# No queued jobs exist in this release; work runs immediately.
-QUEUE_CONNECTION=sync
+# Quiz code emails go through the queue. "database" sends them in the
+# background (needs the worker below); "sync" sends them while the page
+# waits, which is only fine for a handful of candidates.
+QUEUE_CONNECTION=database
+
+# Where people open the site, used in the links in quiz emails. Leave out
+# when it is the same address as APP_URL.
+# FRONTEND_URL=https://exam.ecg.com.gh
+
+# Email (Mailgun over SMTP). The password is the SMTP credential's password
+# from Mailgun (Send > Sending > Domain settings > SMTP credentials). Use
+# smtp.eu.mailgun.org for an EU-region account.
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
+MAIL_HOST=smtp.mailgun.org
+MAIL_PORT=587
+MAIL_USERNAME=<SMTP login, e.g. postmaster@mg.ecg.com.gh>
+MAIL_PASSWORD=<SMTP password>
+MAIL_FROM_ADDRESS=quizzes@mg.ecg.com.gh
+MAIL_FROM_NAME="ECG Training Centre"
 ```
+
+**The queue worker.** With `QUEUE_CONNECTION=database`, keep one worker
+running on **one** app server, restarted if it stops (systemd or Supervisor),
+for example:
+
+```ini
+# /etc/systemd/system/ecg-queue.service
+[Unit]
+Description=ECG exam system queue worker
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/path/to/ecg-exam-system/backend
+ExecStart=/usr/bin/php artisan queue:work --sleep=3 --tries=1 --max-time=3600
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Run `php artisan queue:restart` after each deployment so the worker loads the
+new code. If the worker isn't running, code emails stay at "Sending" on the
+quiz page.
+
+**The scheduler.** Quiz attempts whose time runs out are submitted and marked
+by `quiz:submit-expired`, scheduled every minute (for candidates who closed
+the page or lost power). On **one** app server, add to the web user's crontab:
+
+```cron
+* * * * * cd /path/to/ecg-exam-system/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Without it, such an attempt is only submitted when the candidate next opens
+the quiz.
+
+**Mailgun domain.** The Mailgun sandbox only delivers to a few authorized
+addresses. Before real candidates, verify ECG's sending domain in Mailgun
+(DNS records added by whoever manages the domain) and use its SMTP login.
 
 > **Never change `APP_KEY` on a live system.** It encrypts every user's
 > authenticator secret. A new key makes all of them unreadable, so every
@@ -169,6 +226,9 @@ The migrations in this release, in order:
 | `000033_create_webauthn_credentials_table` | Adds the passkeys table. Set `WEBAUTHN_RP_ID` in `.env` to the site's bare host name (e.g. `questions.ecg.com.gh`, no `https://` or port); passkeys only work over HTTPS | Yes |
 | `000034_add_text_key_to_questions` | Adds `questions.text_key`, a fingerprint of each question's text used to refuse duplicates, and fills it in for existing questions. Duplicates already in the bank are left alone; only new ones are refused | Yes |
 | `000035_rename_user_roles` | Renames the stored roles to the agreed names: `it-admin` → `superadmin` (Superadmin (IT)), `superadmin` → `moderator` (Exam Moderator), `admin` → `examiner` (Examiner). Permissions don't change | Yes |
+| `000036_create_quiz_tables` | Adds the quiz tables: `quizzes`, `candidates`, `quiz_invitations`, `quiz_attempts`, `attempt_questions`. New tables only; nothing existing changes | Yes |
+| `000037_add_candidate_sessions_to_quiz_invitations` | Candidate sign-in: adds `session_token_hash` and `last_signed_in_at` to `quiz_invitations`, and drops the unused `quiz_attempts.active_device_hash` | Yes |
+| `000038_add_random_papers_to_quizzes` | A quiz can give each candidate a different paper: adds `question_mode` (existing quizzes stay `set`), `draw_counts` and `subject_id`, and makes `generated_set_id` optional | Yes (the set column stays optional) |
 
 On a large `audit_logs` table, migration `000029` can take a minute while
 MySQL builds the indexes; that's why the site is in maintenance mode.
@@ -240,10 +300,11 @@ cd backend
 php artisan user:create-superadmin
 ```
 
-Run the same command to add another Superadmin (IT) later; it asks for
-confirmation when one already exists. It is the only way to create one: the
-user console creates examiners and exam moderators only. The new account must
-change its temporary password and link Microsoft Authenticator at first sign-in.
+After that, a Superadmin (IT) adds further Superadmins (IT), exam moderators
+and examiners from the Users page (the command still works, and asks before
+creating another Superadmin). The new account must change its temporary
+password and link Microsoft Authenticator at first sign-in. Nobody can change
+their own role, so there is always someone left to manage accounts.
 
 > **Upgrading an existing server:** migration `000035` renames the stored roles
 > (it-admin → superadmin, superadmin → moderator, admin → examiner).

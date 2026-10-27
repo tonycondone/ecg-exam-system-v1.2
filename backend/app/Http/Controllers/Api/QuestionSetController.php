@@ -29,6 +29,8 @@ class QuestionSetController extends Controller
 
         $sets = GeneratedSet::query()
             ->where('directorate_id', $request->user()->directorate_id)
+            // The quiz form lists only the chosen job role's sets.
+            ->when($request->filled('job_role_id'), fn ($q) => $q->where('job_role_id', $request->integer('job_role_id')))
             ->with('jobRole', 'generator')
             ->latest('generated_at')
             ->paginate($this->perPage($request));

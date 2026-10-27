@@ -15,6 +15,8 @@ export interface PermissionHelpers {
   canManageQuestions: () => boolean;
   /** Only superadmins draw random sets from the bank. */
   canDrawSets: () => boolean;
+  /** Exam moderators run quizzes for their directorate. */
+  canRunQuizzes: () => boolean;
 }
 
 /**
@@ -39,5 +41,6 @@ export function usePermissions(): PermissionHelpers {
     canManageUsers: () => hasRole('superadmin'),
     canManageQuestions: () => hasRole('examiner', 'moderator'),
     canDrawSets: () => hasRole('moderator'),
+    canRunQuizzes: () => hasRole('moderator'),
   };
 }

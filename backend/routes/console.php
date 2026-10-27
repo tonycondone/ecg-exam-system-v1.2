@@ -3,8 +3,10 @@
 use App\Enums\UserRole;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\QuizMarker;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
@@ -12,9 +14,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Superadmins (IT) are created only here - the user console can't give that
-// role (UserRole::canBeAssignedInConsole). The first one is created on a new
-// server; later ones need a confirmation.
+// Creates the first Superadmin (IT) on a new server; later ones are normally
+// added from the Users page, and here only after a confirmation.
 $createSuperadmin = function () {
     if (User::withTrashed()->where('role', UserRole::Superadmin->value)->exists()
         && ! $this->confirm('A Superadmin (IT) account already exists. Create another?', false)) {
@@ -126,3 +127,17 @@ Artisan::command('user:reset-2fa {email}', function (string $email) {
 
     return 0;
 })->purpose('Remove a user\'s authenticator so they re-enrol at next login');
+
+// Submits every quiz attempt whose time has run out (candidates who closed
+// the page or lost power). Scheduled every minute; needs the scheduler
+// (`php artisan schedule:run` every minute from cron, or `schedule:work`).
+Artisan::command('quiz:submit-expired', function (QuizMarker $marker) {
+    $count = $marker->submitAllExpired();
+    if ($count > 0) {
+        $this->info("Submitted {$count} attempt(s) whose time ran out.");
+    }
+
+    return 0;
+})->purpose('Submit and mark quiz attempts whose time has run out');
+
+Schedule::command('quiz:submit-expired')->everyMinute()->withoutOverlapping();

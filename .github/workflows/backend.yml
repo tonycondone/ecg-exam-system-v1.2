@@ -95,7 +95,8 @@ jobs:
         continue-on-error: false
 
       - name: Run PHPUnit tests with coverage
-        run: ./vendor/bin/phpunit --coverage-clover=coverage.xml --ansi
+        # PHPUnit has no --ansi (that is an Artisan option); --colors is its own.
+        run: ./vendor/bin/phpunit --coverage-clover=coverage.xml --colors=always
         working-directory: backend
         env:
           DB_CONNECTION: mysql
@@ -104,7 +105,10 @@ jobs:
           DB_DATABASE: testing
           DB_USERNAME: testing
           DB_PASSWORD: testing
-          CACHE_STORE: redis
+          # An in-memory cache, empty for every test (as in phpunit.xml). With
+          # Redis the rate-limit counters carried over from test to test, so
+          # later sign-ins got 429 Too Many Requests.
+          CACHE_STORE: array
           REDIS_HOST: 127.0.0.1
           REDIS_PORT: 6379
           SESSION_DRIVER: database

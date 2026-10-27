@@ -36,6 +36,7 @@ const ROLE_TABS: [UserRole | '', string][] = [
 
 /** Roles a Superadmin (IT) can give in this console (UserRole::assignableInConsole). */
 const ROLE_CHOICES: [UserRole, string, string][] = [
+  ['superadmin', 'Superadmin (IT)', 'Manages accounts. Cannot see any questions.'],
   [
     'examiner',
     'Examiner',
@@ -488,11 +489,14 @@ function DetailsFields({
   errors,
   role,
   directorates,
+  roleLocked = false,
 }: {
   register: UseFormRegister<UserFormValues>;
   errors: FieldErrors<UserFormValues>;
   role: UserRole;
   directorates: OrganisationDirectorate[];
+  /** Editing yourself: your own role can't change. */
+  roleLocked?: boolean;
 }) {
   return (
     <>
@@ -522,11 +526,11 @@ function DetailsFields({
             *
           </i>
         </span>
-        {role === 'superadmin' ? (
-          // Superadmins (IT) are created from the command line and keep their role.
+        {roleLocked ? (
+          // Nobody changes their own role (the server refuses it too).
           <p className="under" style={{ margin: '4px 0 0' }}>
-            <b>{roleLabel('superadmin')}</b>: manages accounts and cannot see any questions.
-            This role can&apos;t be changed here.
+            <b>{roleLabel(role)}</b>. You can&apos;t change your own role; ask another
+            Superadmin (IT).
           </p>
         ) : (
           <>
@@ -672,6 +676,7 @@ function EditUserModal({
   onClose: () => void;
   onSaved: (name: string) => void;
 }) {
+  const { user: me } = useAuth();
   const updateUser = useUpdateUser();
   const {
     register,
@@ -698,8 +703,7 @@ function EditUserModal({
         payload: {
           name: values.name,
           email: values.email,
-          // A Superadmin (IT)'s role is fixed; the server refuses it in the request.
-          ...(user.role === 'superadmin' ? {} : { role: values.role }),
+          role: values.role,
           staff_id: values.staff_id || null,
           directorate_id: directorateFor(values.role, values.directorate_id),
         },
@@ -712,7 +716,13 @@ function EditUserModal({
     <Modal label="Edit user" onClose={onClose} onSubmit={handleSubmit(onSubmit)}>
       <h2>Edit user</h2>
       <p className="lead">Changes take effect straight away.</p>
-      <DetailsFields register={register} errors={errors} role={role} directorates={directorates} />
+      <DetailsFields
+        register={register}
+        errors={errors}
+        role={role}
+        directorates={directorates}
+        roleLocked={me?.id === user.id}
+      />
       {updateUser.error && (
         <p className="notice" role="alert">
           {(updateUser.error as ApiError).message}

@@ -105,7 +105,7 @@ class QuestionSetService
     /**
      * Approved questions of one difficulty, by the difficulty of their current version.
      */
-    private function pool(JobRole $jobRole, ?int $subjectId, string $difficulty): Builder
+    public function pool(JobRole $jobRole, ?int $subjectId, string $difficulty): Builder
     {
         return Question::where('status', QuestionStatus::Approved)
             ->where('job_role_id', $jobRole->id)
@@ -116,7 +116,7 @@ class QuestionSetService
     /**
      * Refuse, naming every difficulty that's short, before anything is drawn.
      */
-    private function ensureEnough(JobRole $jobRole, array $wanted, ?int $subjectId): void
+    public function ensureEnough(JobRole $jobRole, array $wanted, ?int $subjectId): void
     {
         $available = $this->available($jobRole, $subjectId);
 

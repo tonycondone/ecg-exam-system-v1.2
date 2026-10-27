@@ -131,30 +131,32 @@ class QuestionStructureTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors(['role']);
     }
 
-    public function test_the_superadmin_role_is_never_given_or_taken_in_the_console(): void
+    public function test_superadmins_have_no_directorate(): void
     {
         $itAdmin = User::factory()->superadmin()->create();
         $author = $this->author();
 
-        // An examiner can't be made a Superadmin (IT) here (only php artisan user:create-superadmin).
         $this->actingAs($itAdmin)
             ->putJson("/api/v1/users/{$author->id}", ['role' => 'superadmin'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['role']);
-
-        // ...and a Superadmin (IT) keeps that role; they have no directorate.
-        $other = User::factory()->superadmin()->create();
-        $this->assertNull($other->directorate_id);
-        $this->actingAs($itAdmin)
-            ->putJson("/api/v1/users/{$other->id}", ['role' => 'moderator'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['role']);
-
-        // Examiner <-> exam moderator is a normal change.
-        $this->actingAs($itAdmin)
-            ->putJson("/api/v1/users/{$author->id}", ['role' => 'moderator'])
             ->assertOk()
-            ->assertJsonPath('data.role', 'moderator');
+            ->assertJsonPath('data.directorate_id', null);
+    }
+
+    public function test_nobody_changes_their_own_role(): void
+    {
+        $itAdmin = User::factory()->superadmin()->create();
+
+        // The only Superadmin (IT) can't lock everyone out of account management.
+        $this->actingAs($itAdmin)
+            ->putJson("/api/v1/users/{$itAdmin->id}", ['role' => 'examiner', 'directorate_id' => $this->transmission->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['role' => "You can't change your own role."]);
+
+        // Sending their unchanged role (as the edit form does) is fine.
+        $this->actingAs($itAdmin)
+            ->putJson("/api/v1/users/{$itAdmin->id}", ['role' => 'superadmin', 'name' => 'Renamed'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Renamed');
     }
 
     public function test_organisation_overview_lists_each_job_roles_subjects(): void

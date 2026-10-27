@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureCandidateSession;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureSessionIsCurrent;
 use App\Http\Middleware\RoleMiddleware;
@@ -45,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountIsActive::class,
             'password.changed' => EnsurePasswordIsChanged::class,
             'session.current' => EnsureSessionIsCurrent::class,
+            'candidate' => EnsureCandidateSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
