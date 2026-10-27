@@ -55,3 +55,4 @@ frontend/coverage/
 frontend/.vite/
 docs/claude-dev-prompt.md
 docs/DEPLOYMENT.md
+tools/start-servers.sh
