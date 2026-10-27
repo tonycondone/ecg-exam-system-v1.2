@@ -63,7 +63,7 @@ react-hook-form==7.89.0
 react-router-dom==6.30.6
 zod==3.25.76
 
-# SAPUI5 / OpenUI5 Web Components (peers pinned to ~2.27.0 by the React package)
+#OpenUI5 Web Components (peers pinned to ~2.27.0 by the React package)
 @ui5/webcomponents==2.27.2
 @ui5/webcomponents-base==2.27.2
 @ui5/webcomponents-fiori==2.27.2
