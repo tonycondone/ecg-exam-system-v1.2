@@ -154,8 +154,6 @@ class AuthController extends Controller
 
         return $this->success([
             'qr_code' => $twoFactor->qrCodeDataUri($otpauthUrl),
-            // For typing into the app if the QR code cannot be scanned.
-            'secret' => $secret,
             'account' => $user->email,
             'issuer' => config('app.name'),
         ]);

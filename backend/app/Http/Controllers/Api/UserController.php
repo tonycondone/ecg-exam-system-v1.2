@@ -69,17 +69,12 @@ class UserController extends Controller
         return $this->success(new UserResource($user->load('directorate')));
     }
 
-    /**
-     * Only it-admin may create users (enforced in StoreUserRequest via
-     * UserPolicy::create). Password is hashed automatically by the
-     * `password` => 'hashed' cast on the User model.
-     */
+    /** Only superadmin may create users (enforced in StoreUserRequest via UserPolicy::create). Password is hashed automatically by the `password` => 'hashed' cast on the User model. */
     public function store(StoreUserRequest $request): JsonResponse
     {
         $user = User::create($request->validated());
 
-        // The admin chose this password, so the user must replace it with
-        // one only they know on first login.
+        // The admin chose this password, so the user must replace it with one only they know on first login.
         $user->forceFill(['must_change_password' => true])->save();
 
         AuditLogService::log($request->user(), 'user.created', $user, null, $user->toArray());
@@ -87,50 +82,44 @@ class UserController extends Controller
         return $this->success(new UserResource($user), 'User created.', 201);
     }
 
+    /** Update user record. Only superadmin (IT) may edit privileged fields (role, directorate, status, staff_id). Non-superadmins may edit only their own name/email via the self-service path. */
     public function update(Request $request, User $user): JsonResponse
     {
         $this->authorize('update', $user);
 
-        // UserPolicy::update() deliberately allows every authenticated user
-        // to edit their *own* record (name/email/password). Role, directorate,
-        // status and staff ID are privileged fields - without the gate below, an
-        // examiner could PATCH /users/{self} with {"role":"superadmin"} and
-        // escalate to a privileged account, so they are prohibited unless the
-        // actor is a Superadmin (IT) (README RBAC: only they manage accounts).
-        $mayEditPrivilegedFields = $request->user()->role === UserRole::Superadmin;
+        // Only superadmin (IT) may edit privileged fields.
+        // Non-superadmins are prohibited from changing role, directorate, status, or staff_id.
+        $isSuperadmin = $request->user()->role === UserRole::Superadmin;
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
             'email' => ['sometimes', 'email', 'unique:users,email,' . $user->id],
-            // Passwords never change through a generic update: it-admins use
-            // POST /users/{user}/reset-password (issues a temporary password)
-            // and users replace that via POST /me/password. Previously a
-            // user could set a new password here without the current one.
+            // Passwords never change through a generic update: it-admins use POST /users/{user}/reset-password and users replace that via POST /me/password.
             'password' => ['prohibited'],
-            // Any role except Candidate - but never your own: the only
-            // Superadmin (IT) must not lock everyone out of account management.
-            'role' => $mayEditPrivilegedFields
+            // Role/directorate/status/staff_id are privileged fields - only superadmin may change them.
+            'role' => $isSuperadmin
                 ? ['sometimes', Rule::in(UserRole::assignableInConsole()), function ($attribute, $value, $fail) use ($request, $user) {
                     if ($request->user()->is($user) && $value !== $user->role->value) {
-                        $fail('You can\'t change your own role. Ask another Superadmin (IT).');
+                        $fail('You cannot change your own role. Ask another Superadmin (IT).');
                     }
                 }]
                 : ['prohibited'],
-            'directorate_id' => $mayEditPrivilegedFields
+            'directorate_id' => $isSuperadmin
                 ? ['sometimes', 'nullable', 'exists:directorates,id']
                 : ['prohibited'],
-            'status' => $mayEditPrivilegedFields
+            'status' => $isSuperadmin
                 ? ['sometimes', 'in:active,inactive']
                 : ['prohibited'],
-            'staff_id' => $mayEditPrivilegedFields
+            'staff_id' => $isSuperadmin
                 ? ['sometimes', 'nullable', 'string', 'max:50', 'unique:users,staff_id,' . $user->id]
                 : ['prohibited'],
         ]);
 
-        // Examiners and exam moderators work in exactly one directorate;
-        // Superadmins (IT) in none. Check the combination the user will end up with.
+        // Build the effective role/directate after validation, but only superadmin can set them.
         $role = UserRole::from($data['role'] ?? $user->role->value);
         $directorate = array_key_exists('directorate_id', $data) ? $data['directorate_id'] : $user->directorate_id;
+
+        // Superadmin must have directorate_id = null; non-superadmin must have a directorate.
         if ($role === UserRole::Superadmin) {
             $data['directorate_id'] = null;
         } elseif ($directorate === null) {
@@ -147,10 +136,7 @@ class UserController extends Controller
         return $this->success(new UserResource($user->load('directorate')), 'User updated.');
     }
 
-    /**
-     * Lift a login lockout (see AuthController::login) and reset the
-     * consecutive failed-attempt count.
-     */
+    /** Lift a login lockout (see AuthController::login) and reset the consecutive failed-attempt count. */
     public function unlock(Request $request, User $user): JsonResponse
     {
         $this->authorize('unlock', $user);
@@ -166,12 +152,7 @@ class UserController extends Controller
         return $this->success(new UserResource($user), 'User unlocked.');
     }
 
-    /**
-     * Password recovery: an it-admin issues a temporary password. This also
-     * clears any lockout (the admin has dealt with the user directly), ends
-     * all existing sessions/tokens, and forces the user to choose their own
-     * password at next login.
-     */
+    /** Password recovery: an it-admin issues a temporary password. This also clears any lockout, ends all existing sessions/tokens, and forces the user to choose their own password at next login. */
     public function resetPassword(Request $request, User $user): JsonResponse
     {
         $this->authorize('resetPassword', $user);
@@ -195,10 +176,7 @@ class UserController extends Controller
         return $this->success(new UserResource($user), 'Temporary password set.');
     }
 
-    /**
-     * Lost or replaced phone: remove the user's authenticator enrolment so
-     * they set it up again at next login. Ends all their sessions/tokens.
-     */
+    /** Lost or replaced phone: remove the user's authenticator enrolment so they set it up again at next login. Ends all their sessions/tokens. */
     public function resetTwoFactor(Request $request, User $user): JsonResponse
     {
         $this->authorize('resetTwoFactor', $user);

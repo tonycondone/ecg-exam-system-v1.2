@@ -15,8 +15,8 @@ use RuntimeException;
 
 class QuestionService
 {
-    /** Statuses that count for the duplicate check. */
-    private const LIVE_STATUSES = [QuestionStatus::Draft, QuestionStatus::Pending, QuestionStatus::Approved];
+    /** Statuses that count for the duplicate check (excluding Draft, which is the author's private work-in-progress). */
+    private const LIVE_STATUSES = [QuestionStatus::Pending, QuestionStatus::Approved];
 
     /**
      * Create a new question in `draft` status along with its first
