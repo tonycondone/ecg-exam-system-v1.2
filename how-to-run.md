@@ -9,8 +9,7 @@ numbers where the servers could be stood up.
 
 Two applications, one repository:
 
-```
-backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API — auth, RBAC, business logic
+```backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API — auth, RBAC, business logic
 frontend/  React 18 + TypeScript SPA — admin console + author/reviewer workspace
 ```
 
@@ -21,19 +20,20 @@ the backend. For background on what the system does, start with the repo root
 
 ## Prerequisites
 
-- **PHP** 8.5.12 or newer (at least 8.2.35 / 8.3.36 / 8.4.27: older releases are
-  open to the PHP2Shell flaws, CVE-2026-109618/109619) with `mbstring`, `bcmath`, `openssl`, `pdo_mysql`, `pdo_sqlite`,
-  `sqlite3`, `curl`, `dom`, `fileinfo`, `xml`, `tokenizer`, `zip`. The `redis`
-  extension is optional — only needed when `CACHE_STORE=redis`.
+- **PHP** 8.5.12 or newer (at least 8.2.35 / 8.3.36 / 8.4.27: older releases need
+  PHP 8.2.35+ to avoid PHP2Shell flaws, CVE-2026-109618/109619) with `mbstring`,
+  `bcmath`, `openssl`, `pdo_mysql`, `pdo_sqlite`, `sqlite3`, `curl`, `dom`,
+  `fileinfo`, `xml`, `tokenizer`, `zip`. The `redis` extension is optional — only
+  needed when `CACHE_STORE=redis`.
 - **Composer** 2.x.
 - **Node.js** 18+ (20 LTS recommended) with npm 9+.
 - **MySQL** 8.0+ (or MariaDB 10.5+), or SQLite for a zero-install local run.
 - **Redis** 7+ for production cache and sessions; optional locally.
 - **Git**.
 
-> If `php.ini` needs admin rights to edit, load this repo's extension override
-> instead: set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before running any PHP,
-> Composer or artisan command.
+If `php.ini` needs admin rights to edit, load this repo's extension override
+instead: set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before running any PHP,
+Composer or artisan command.
 
 Exact pinned versions and the verification results behind them are in
 `requirements.txt` at the repo root and in [backend/README.md](backend/README.md).
@@ -68,7 +68,7 @@ APP_DEBUG=true
 APP_URL=http://localhost:8000
 
 DB_CONNECTION=sqlite
-DB_DATABASE=database/database.sqlite
+DB_Database=database/database.sqlite
 
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
@@ -82,7 +82,7 @@ PASSWORD_BREACH_CHECK=false
 ```
 
 The full local `.env` table and why each value matters is in
-[backend/README.md](backend/README.md#local-development). Do **not** run
+[backend/README.md](backend/README.md#local-development). Do not run
 `php artisan migrate --seed` outside `local`/`testing` environments — the seeder
 intentionally does not create bootstrap users or sample data elsewhere.
 
@@ -188,7 +188,7 @@ cd frontend
 npm run lint                 # ESLint — fails on any warning (CI mode)
 npx tsc -b                  # TypeScript type-checking only (no build)
 npm run test                # Vitest — run once (CI mode)
-npm run build               # Type-check + production build into frontend/dist
+npm run build               # Type-check + production build into frontend/dist/
 npm run preview             # Serve the built dist/ locally
 ```
 
@@ -243,158 +243,6 @@ and confirmed alive with:
 ```bash
 curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/up
 ```
-
-## Troubleshooting
-
-### Fresh clone 500s everywhere — "Please provide a valid cache path"
-
-The storage skeleton (`storage/framework/{sessions,views,testing}` and
-`storage/app`) was untracked. The `.gitignore` placeholders for those directories
-are now tracked, so a fresh clone gets them. If you still see this, make sure
-`storage` and `bootstrap/cache` are writable by the account running the app.
-
-### `php artisan test` exits 2 with "tests/Unit not found"
-
-`phpunit.xml` previously declared a `tests/Unit` suite that no longer exists.
-That stale suite was removed. If you still see this, check your local
-`phpunit.xml` has only the `Feature` suite.
-
-### All 156 tests report "warnings" with exit 0
-
-This happens with a missing `backend/.env`. The warnings mask real failures — the
-suite is not actually green. Create `.env` the way CI does (`cp .env.example .env;
-php artisan key:generate`) and rerun.
-
-### Session tests fail (5 failures in `SessionRevocationTest` and CI)
-
-A production-shaped `.env.example` dropped localhost from Sanctum's stateful list.
-The localhost dev hosts are now pinned in `phpunit.xml`, so session tests no
-longer depend on the `.env` on disk. If they fail, make sure `phpunit.xml` still
-contains:
-
-```xml
-<env name="SANCTUM_STATEFUL_DOMAINS" value="localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1"/>
-```
-
-### `composer install` dies on `ext-fileinfo` (and `ext-zip`)
-
-Enable both in `php.ini`, or avoid editing `php.ini` altogether by setting
-`PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before any PHP/Composer/artisan command.
-
-### Composer runs with TLS disabled + `curl error 60`
-
-A self-signed cert on the network caused this. Re-enable TLS/`secure-http`
-globally and trust the corporate CA.
-
-### `composer` or `mysql` not on `PATH`
-
-Add their `bin` directories to `PATH`.
-
-### Pint fails on `QuestionPolicy`
-
-An unused import was removed. Run `./vendor/bin/pint` to auto-fix; the codebase
-is now clean on 145 files.
-
-### Two tests failed: `Class "App\Policies\AuditLogService" not found`
-
-A missing `use` statement in `QuestionPolicy` was added.
-
-### Every backend request returns 500: "No application encryption key has been
-specified"
-
-Run `php artisan key:generate`.
-
-### `.env` was the raw template (placeholder DB, production mode, Redis without
-phpredis)
-
-Use the local `.env` values in Step 2 above (SQLite + `CACHE_STORE=file`).
-
-### Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local`
-
-Laravel loads `.env.{APP_ENV}`. Rename any stray `.env.local` away.
-
-### npm 11 blocks the `esbuild` postinstall script
-
-This is a warning only. If a build ever fails, run
-`npm install-scripts approve esbuild`.
-
-### README claimed Laravel 11 and a required `redis` PHP extension
-
-Corrected. The `redis` PHP extension is optional — only needed when
-`CACHE_STORE=redis`.
-
-### Folder was not a Git repository
-
-Fixed — the repo is on branch `v.2`.
-
-### UI5 controls unstyled, or locale data fetched from a CDN
-
-`ThemeProvider`, `Assets.js` and `styles.css` are wired in `main.tsx`. Make sure
-`main.tsx` still imports both `@ui5/webcomponents/dist/Assets.js` and
-`@ui5/webcomponents-react/styles.css` and wraps `<App />` in
-`<ThemeProvider staticCssInjected>`.
-
-### Migration used MySQL-only `NOW()`/`CONCAT()` and failed on SQLite tests
-
-The backfills are driver-aware, branching on `getDriverName()`. If you add a new
-migration that uses MySQL functions, branch on the driver name.
-
-### Backend 422 field error `setError`'d but rendered nowhere
-
-Every `setError` target gets a visible `<FormField error=…>` sink, with a test.
-
-### `requirements.md` or `TROUBLESHOOTING.md` referenced but missing
-
-Those files were deleted in an earlier commit while 10+ files still linked to
-them. Their content is now covered by the repo root `README.md`, `backend/README.md`,
-`frontend/README.md` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Search the
-repo root `README.md` "Setup mistakes" table for the full list.
-
-### No frontend dev server on port 3000
-
-Start it: `cd frontend && npm run dev`. Port 3000 is `strictPort`, so if it
-fails with "port already in use", something else is on 3000 — stop that process
-or choose a different approach.
-
-### Backend will not start on port 8000
-
-Something is already on 8000, or the previous `artisan serve` did not shut down
-cleanly. On the machine this file was written from, the official PHP built-in
-server (`artisan serve`) occasionally hung the incoming connection on Windows
-rather than refusing it — the symptom was a curl that connected but timed out
-with 0 bytes received. In that case, kill the stale process (look for `artisan
-serve` on port 8000) and restart. The health endpoint is the reliable check:
-
-```bash
-curl -s -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/up
-```
-
-Use a timeout (`-m 5`) so a hung server does not hang your shell.
-
-### `php artisan serve` seems to start but curl gets connection refused
-
-The server prints `INFO Server running on [http://127.0.0.1:8000]` but has not
-yet bound the port, or the previous instance died. Wait a few seconds and retry
-`/up`. If it still refuses, check for a leftover process on 8000 and restart.
-
-### Want to fall back from Redis to the database temporarily
-
-If sessions or cache stop working in production and you cannot fix Redis right
-away, set `SESSION_DRIVER=database` (or `CACHE_STORE=array` for cache only),
-then `php artisan config:cache`. This is a temporary bridge, not a permanent
-configuration.
-
-## Keeping it running
-
-- Backend: `php artisan serve` is for local development only. For anything longer
-  than a scratch session, use a proper PHP process manager or your normal
-  deployment (see [backend/README.md](backend/README.md#production-deployment)).
-- Frontend: `npm run dev` is for local development. For a persistent local
-  frontend preview of the production build, use `npm run preview`.
-- When you change the backend `.env`, run `php artisan config:clear` if you are
-  using cached config, or restart the serve process.
-- Direct database edits bypass the organisation cache. Run `php artisan cache:clear`
-  after them.
 
 ## Production
 

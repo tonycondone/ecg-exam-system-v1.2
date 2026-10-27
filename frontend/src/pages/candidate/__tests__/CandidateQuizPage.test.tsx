@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   // The computer's clock is 10 minutes slow: the countdown must follow the server.
-  vi.useFakeTimers({ shouldAdvanceTime: true, now: base });
+  vi.useFakeTimers({ now: base });
   saveAnswer.mockImplementation((position: number, answer: string | null, change: number) =>
     Promise.resolve({ position, answer, change_number: change, ignored: false }),
   );
