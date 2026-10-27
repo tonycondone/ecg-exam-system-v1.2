@@ -69,7 +69,9 @@ class UserController extends Controller
         return $this->success(new UserResource($user->load('directorate')));
     }
 
-    /** Only superadmin may create users (enforced in StoreUserRequest via UserPolicy::create). Password is hashed automatically by the `password` => 'hashed' cast on the User model. */
+    /**
+     * Only superadmin may create users (enforced in StoreUserRequest via UserPolicy::create). Password is hashed automatically by the `password` => 'hashed' cast on the User model.
+     */
     public function store(StoreUserRequest $request): JsonResponse
     {
         $user = User::create($request->validated());
@@ -82,7 +84,9 @@ class UserController extends Controller
         return $this->success(new UserResource($user), 'User created.', 201);
     }
 
-    /** Update user record. Only superadmin (IT) may edit privileged fields (role, directorate, status, staff_id). Non-superadmins may edit only their own name/email via the self-service path. */
+    /**
+     * Update user record. Only superadmin (IT) may edit privileged fields (role, directorate, status, staff_id). Non-superadmins may edit only their own name/email via the self-service path.
+     */
     public function update(Request $request, User $user): JsonResponse
     {
         $this->authorize('update', $user);
@@ -136,7 +140,9 @@ class UserController extends Controller
         return $this->success(new UserResource($user->load('directorate')), 'User updated.');
     }
 
-    /** Lift a login lockout (see AuthController::login) and reset the consecutive failed-attempt count. */
+    /**
+     * Lift a login lockout (see AuthController::login) and reset the consecutive failed-attempt count.
+     */
     public function unlock(Request $request, User $user): JsonResponse
     {
         $this->authorize('unlock', $user);
@@ -152,7 +158,9 @@ class UserController extends Controller
         return $this->success(new UserResource($user), 'User unlocked.');
     }
 
-    /** Password recovery: an it-admin issues a temporary password. This also clears any lockout, ends all existing sessions/tokens, and forces the user to choose their own password at next login. */
+    /**
+     * Password recovery: an it-admin issues a temporary password. This also clears any lockout, ends all existing sessions/tokens, and forces the user to choose their own password at next login.
+     */
     public function resetPassword(Request $request, User $user): JsonResponse
     {
         $this->authorize('resetPassword', $user);
@@ -176,7 +184,9 @@ class UserController extends Controller
         return $this->success(new UserResource($user), 'Temporary password set.');
     }
 
-    /** Lost or replaced phone: remove the user's authenticator enrolment so they set it up again at next login. Ends all their sessions/tokens. */
+    /**
+     * Lost or replaced phone: remove the user's authenticator enrolment so they set it up again at next login. Ends all their sessions/tokens.
+     */
     public function resetTwoFactor(Request $request, User $user): JsonResponse
     {
         $this->authorize('resetTwoFactor', $user);

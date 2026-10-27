@@ -136,7 +136,7 @@ class CandidateSessionController extends Controller
 
         if (strlen($plain) !== 8) {
             throw ValidationException::withMessages([
-                'code' => 'Access code must be exactly 8 characters (e.g. K7PM-Q2XD).'
+                'code' => 'Access code must be exactly 8 characters (e.g. K7PM-Q2XD).',
             ]);
         }
 
