@@ -21,10 +21,16 @@ vi.mock('@/api/candidate', () => ({
 
 const getClock = vi.fn();
 const candidateSignOut = vi.fn();
-
 const getReview = vi.fn();
 
-const marked = { submitted_at: '2026-11-02T09:40:00Z', score: 1, max_score: 2, percent: 50, passed: false, pass_mark_percent: 80 };
+const marked = {
+  submitted_at: '2026-11-02T09:40:00Z',
+  score: 1,
+  max_score: 2,
+  percent: 50,
+  passed: false,
+  pass_mark_percent: 80,
+};
 
 const base = Date.parse('2026-11-02T09:00:00Z');
 
@@ -85,8 +91,9 @@ beforeEach(() => {
   localStorage.clear();
   // The computer's clock is 10 minutes slow: the countdown must follow the server.
   vi.useFakeTimers({ now: base });
-  saveAnswer.mockImplementation((position: number, answer: string | null, change: number) =>
-    Promise.resolve({ position, answer, change_number: change, ignored: false }),
+  saveAnswer.mockImplementation(
+    (position: number, answer: string | null, change: number) =>
+      Promise.resolve({ position, answer, change_number: change, ignored: false }),
   );
 });
 
@@ -98,7 +105,8 @@ describe('CandidateQuizPage', () => {
   it('lists every question with saved answers and the time left on the server clock', async () => {
     getAttempt.mockResolvedValue(attempt());
     renderPage();
-    expect(screen.getByText('Which colour is the earth conductor?')).toBeInTheDocument();
+
+    expect(await screen.findByText('Which colour is the earth conductor?')).toBeInTheDocument();
     expect(screen.getByText('An 11 kV line can be worked on live.')).toBeInTheDocument();
     expect(screen.getByLabelText('False')).toBeChecked();
     expect(screen.getByText(/1 of 2 answered/)).toBeInTheDocument();
@@ -110,7 +118,7 @@ describe('CandidateQuizPage', () => {
     getAttempt.mockResolvedValue(attempt());
     renderPage();
 
-    await user.click(screen.getByLabelText(/Green and yellow/));
+    await user.click(await screen.findByLabelText(/Green and yellow/));
     await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith(1, 'B', 1));
     await user.click(screen.getByLabelText('True'));
     await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith(2, 'true', 4));
@@ -128,6 +136,7 @@ describe('CandidateQuizPage', () => {
         new Promise((resolve) => (finishSave = () => resolve({ position, answer, change_number: change, ignored: false }))),
     );
     renderPage();
+    await vi.advanceTimersByTimeAsync(1);
 
     const panel = await screen.findByRole('complementary', { name: 'Your answers' });
     expect(within(panel).getByRole('button', { name: 'Question 1: not answered' })).toBeInTheDocument();
@@ -151,7 +160,9 @@ describe('CandidateQuizPage', () => {
 
     await user.click(await screen.findByLabelText(/Red/));
     expect(await screen.findByText(/Not saved yet/)).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('quiz-unsaved:2026-11-02T09:00:00Z') ?? '[]')).toEqual([[1, { answer: 'A', change: 1 }]]);
+    expect(JSON.parse(localStorage.getItem('quiz-unsaved:2026-11-02T09:00:00Z') ?? '[]')).toEqual([
+      [1, { answer: 'A', change: 1 }],
+    ]);
 
     await vi.advanceTimersByTimeAsync(3000);
     expect(await screen.findByText('All answers saved')).toBeInTheDocument();
@@ -160,6 +171,7 @@ describe('CandidateQuizPage', () => {
   });
 
   it('sends answers left unsent before a reload', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     localStorage.setItem('quiz-unsaved:2026-11-02T09:00:00Z', JSON.stringify([[1, { answer: 'B', change: 2 }]]));
     getAttempt.mockResolvedValue(attempt());
     renderPage();
@@ -192,6 +204,7 @@ describe('CandidateQuizPage', () => {
     submitAttempt.mockResolvedValue({ ...marked, score: 2, percent: 100, passed: true });
     getAttempt.mockResolvedValue(attempt());
     renderPage();
+    await vi.advanceTimersByTimeAsync(1);
 
     await user.click(await screen.findByRole('button', { name: 'Submit quiz' }));
 
@@ -220,7 +233,7 @@ describe('CandidateQuizPage', () => {
     renderPage();
 
     expect(await screen.findByText('Not passed')).toBeInTheDocument();
-    expect(screen.getByText('The pass mark is 80%.')).toBeInTheDocument();
+    expect(await screen.findByText('The pass mark is 80%.')).toBeInTheDocument();
   });
 
   it('after submitting, shows each answer next to the correct one', async () => {
@@ -245,6 +258,7 @@ describe('CandidateQuizPage', () => {
       ],
     });
     renderPage();
+    await vi.advanceTimersByTimeAsync(1);
 
     await user.click(await screen.findByRole('button', { name: 'Review your answers' }));
 
@@ -260,7 +274,11 @@ describe('CandidateQuizPage', () => {
   it('carries on instead of handing in when extra time was given at the last moment', async () => {
     getAttempt.mockResolvedValue(attempt({ server_now: '2026-11-02T09:59:58Z' }));
     // At time-up the page asks the server first: the moderator added 10 minutes.
-    getClock.mockResolvedValue({ deadline_at: '2026-11-02T10:10:00Z', submitted_at: null, server_now: '2026-11-02T10:00:01Z' });
+    getClock.mockResolvedValue({
+      deadline_at: '2026-11-02T10:10:00Z',
+      submitted_at: null,
+      server_now: '2026-11-02T10:00:01Z',
+    });
     renderPage();
 
     const question = (await screen.findByText('Which colour is the earth conductor?')).closest('li') as HTMLElement;
@@ -278,6 +296,7 @@ describe('CandidateQuizPage', () => {
     candidateSignOut.mockResolvedValue(undefined);
     getAttempt.mockResolvedValue(attempt());
     renderPage();
+    await vi.advanceTimersByTimeAsync(1);
 
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
 
@@ -301,8 +320,13 @@ describe('CandidateQuizPage', () => {
   it('goes back to sign in when signed in on another computer', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     getAttempt.mockResolvedValue(attempt());
-    saveAnswer.mockRejectedValue({ status: 401, code: 'signed_in_elsewhere', message: 'You signed in on another computer.' });
+    saveAnswer.mockRejectedValue({
+      status: 401,
+      code: 'signed_in_elsewhere',
+      message: 'You signed in on another computer.',
+    });
     renderPage();
+    await vi.advanceTimersByTimeAsync(1);
 
     await user.click(await screen.findByLabelText(/Red/));
     expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
