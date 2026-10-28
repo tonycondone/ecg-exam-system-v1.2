@@ -11,8 +11,7 @@ import { Button } from '@/components/Button';
 import { Pager } from '@/components/Pager';
 import { usePagination } from '@/hooks/usePagination';
 import { formatDate } from '@/utils/formatDate';
-
-import { truncateText } from '@/utils/ui';
+import { oneLineClassName, questionColumn } from '@/utils/questionColumns';
 import type { Question, QuestionStatus } from '@/types';
 
 const TABS: { key: QuestionStatus | 'all'; label: string }[] = [
@@ -40,28 +39,28 @@ export function QuestionsListPage() {
   const submitForReview = useSubmitQuestionForReview();
 
   const columns: TableColumn<Question>[] = [
-    {
-      key: 'question_text',
-      header: 'Question',
-      render: (row) => (
-        <Link to={`/questions/${row.id}`} className="text-brand-600 hover:underline">
-          {truncateText(row.question_text)}
-        </Link>
-      ),
-    },
-    { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? '—' },
-    { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? '—' },
+    questionColumn<Question>(),
+    { key: 'job_role', header: 'Job role', className: oneLineClassName, render: (row) => row.job_role?.name ?? '—' },
+    { key: 'subject', header: 'Subject', className: oneLineClassName, render: (row) => row.subject?.name ?? '—' },
     ...(permissions.isModerator()
-      ? [{ key: 'author', header: 'Written by', render: (row: Question) => row.author?.name ?? '—' }]
+      ? [
+          {
+            key: 'author',
+            header: 'Written by',
+            className: oneLineClassName,
+            render: (row: Question) => row.author?.name ?? '—',
+          },
+        ]
       : []),
-    { key: 'question_type', header: 'Type', render: (row) => row.question_type ?? '—' },
+    { key: 'question_type', header: 'Type', className: oneLineClassName, render: (row) => row.question_type ?? '—' },
     { key: 'difficulty', header: 'Difficulty', render: (row) => row.difficulty ?? '—' },
     {
       key: 'status',
       header: 'Status',
+      className: oneLineClassName,
       render: (row) => <QuestionStatusBadge status={row.status} />,
     },
-    { key: 'created_at', header: 'Created', render: (row) => formatDate(row.created_at) },
+    { key: 'created_at', header: 'Created', className: oneLineClassName, render: (row) => formatDate(row.created_at) },
     {
       key: 'actions',
       header: 'Actions',

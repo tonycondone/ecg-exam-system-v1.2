@@ -1,0 +1,100 @@
+# Local development stack: the backend with MySQL 8, Redis 7 and a local
+# mail inbox (Mailpit), plus the queue worker and scheduler as on a server.
+#   docker compose up -d        start everything
+#   docker compose down         stop (data is kept in volumes)
+# See docs/docker.md. The frontend still runs with `npm run dev` (port 3000).
+#
+# The settings below override backend/.env for the containers only, so the
+# same .env keeps working outside Docker. The passwords are for this local
+# stack only.
+
+x-backend: &backend
+  build: ./docker/backend
+  image: ecg-exam-backend:dev
+  volumes:
+    - ./backend:/var/www/backend
+    # vendor/ (thousands of library files) lives in a Docker volume, read at
+    # Linux speed; through the Windows folder every request took ~15 s.
+    # Filled once with `docker compose exec backend composer install`.
+    - vendor:/var/www/backend/vendor
+  environment:
+    DB_CONNECTION: mysql
+    DB_HOST: mysql
+    DB_PORT: 3306
+    DB_DATABASE: ecg_exam
+    DB_USERNAME: ecg
+    DB_PASSWORD: ecg-local
+    REDIS_CLIENT: phpredis
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    SESSION_DRIVER: redis
+    CACHE_STORE: redis
+    QUEUE_CONNECTION: database
+    # All mail goes to Mailpit (http://localhost:8025), never to real inboxes.
+    MAIL_MAILER: smtp
+    MAIL_SCHEME: smtp
+    MAIL_HOST: mailpit
+    MAIL_PORT: 1025
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  backend:
+    <<: *backend
+    ports:
+      - "8000:8000"
+
+  queue:
+    <<: *backend
+    command: ["php", "artisan", "queue:work", "--tries=1", "--sleep=3"]
+
+  scheduler:
+    <<: *backend
+    command: ["php", "artisan", "schedule:work"]
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ecg_exam
+      MYSQL_USER: ecg
+      MYSQL_PASSWORD: ecg-local
+      MYSQL_ROOT_PASSWORD: ecg-local-root
+    ports:
+      - "3307:3306" # 3306 stays free for XAMPP
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025" # web inbox
+      - "1025:1025" # SMTP
+    environment:
+      # backend/.env carries the Mailgun login; Mailpit accepts any login.
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+volumes:
+  mysql-data:
+  redis-data:
+  vendor:

@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   // The computer's clock is 10 minutes slow: the countdown must follow the server.
-  vi.useFakeTimers({ now: base });
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: base });
   saveAnswer.mockImplementation((position: number, answer: string | null, change: number) =>
     Promise.resolve({ position, answer, change_number: change, ignored: false }),
   );
@@ -98,7 +98,8 @@ describe('CandidateQuizPage', () => {
   it('lists every question with saved answers and the time left on the server clock', async () => {
     getAttempt.mockResolvedValue(attempt());
     renderPage();
-    expect(screen.getByText('Which colour is the earth conductor?')).toBeInTheDocument();
+
+    expect(await screen.findByText('Which colour is the earth conductor?')).toBeInTheDocument();
     expect(screen.getByText('An 11 kV line can be worked on live.')).toBeInTheDocument();
     expect(screen.getByLabelText('False')).toBeChecked();
     expect(screen.getByText(/1 of 2 answered/)).toBeInTheDocument();
@@ -110,7 +111,7 @@ describe('CandidateQuizPage', () => {
     getAttempt.mockResolvedValue(attempt());
     renderPage();
 
-    await user.click(screen.getByLabelText(/Green and yellow/));
+    await user.click(await screen.findByLabelText(/Green and yellow/));
     await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith(1, 'B', 1));
     await user.click(screen.getByLabelText('True'));
     await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith(2, 'true', 4));

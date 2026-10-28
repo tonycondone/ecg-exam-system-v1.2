@@ -1,0 +1,23 @@
+# Never sent to a Docker build: secrets, local data, dependencies that are
+# installed fresh inside the build, and files the images don't need.
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/vendor
+**/coverage
+frontend/dist
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/app/*
+backend/bootstrap/cache/*.php
+backend/database/*.sqlite
+backend/.phpunit.cache
+design-mocks
+test-files
+tools
+docs
+*.md
