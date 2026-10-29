@@ -1,0 +1,225 @@
+# Production nginx site for the ECG Question Bank exam hall
+#
+# One site config that:
+#   - serves the built React SPA from FRONTEND_DIR as static files
+#   - falls back to index.html for SPA routes
+#   - aggressively caches hashed assets forever
+#   - never caches index.html (so route changes and HTML patches land quickly)
+#   - proxies /api and /sanctum/csrf-cookie to the PHP-FPM upstream
+#
+# This is a template. Before deploying, replace the PLACEHOLDER values and the
+# paths, hostnames and certificates to match your environment. Do not deploy the
+# placeholders.
+#
+# Recommended global nginx sizing for ~500 concurrent candidate clients on one
+# box (adjust if you put several sites on the same nginx or run multiple app
+# servers behind it):
+#
+#   worker_processes  auto;   # or a fixed number if you pin to cores
+#   worker_connections 1024;  # minimum comfortable for 500 concurrent clients
+#                                plus headroom for admin/admin-UI and health checks
+#
+#   500 concurrent clients is comfortably below 1024 connections per worker for
+#   one worker, but in practice you normally want more than one worker to use
+#   multiple cores and to survive transient spikes. A simple planning shape:
+#
+#     connections needed >= concurrent clients + admin/admin-UI + health checks
+#     worker_connections  = 1024 (per worker)
+#     worker_processes    = ceil(needed / 1024), rounded up with margin
+#
+#   For 500 concurrent clients on one nginx worker you are already under the
+#   ceiling, but I would still run at least 2 workers so one core is not the
+#   bottleneck for TLS + compression + proxying. The real limit for 500 clients
+#   is usually PHP-FPM + MySQL + Redis, not nginx connections.
+#
+#   File descriptors: nginx needs at least worker_processes * worker_connections
+#   open fds plus overhead for upstream sockets, logs, TLS, etc. Make sure the
+#   nginx worker user's ulimit -n is high enough (at least a few thousand) and
+#   that /proc/sys/fs/file-max on the host is not the bottleneck.
+#
+# Placeholders used in this file:
+#   YOUR_DOMAIN        - public hostname, e.g. exam.ecg.example
+#   FRONTEND_DIR       - absolute path to the built frontend, e.g. /var/www/ecg/frontend/dist
+#   BACKEND_DIR        - absolute path to the Laravel app for storage/logs and PHP upstream
+#   php                - upstream name matching fastcgi_pass below
+#   SSL material       - cert/key paths for HTTPS; do not ship real certs in this repo
+
+server {
+    listen 443 ssl http2;
+    server_name YOUR_DOMAIN;
+
+    ssl_certificate     /etc/nginx/ssl/YOUR_DOMAIN.crt;
+    ssl_certificate_key /etc/nginx/ssl/YOUR_DOMAIN.key;
+
+    # Modern TLS only. For an exam system, prefer a real certificate and tested
+    # ciphers rather than copying this set blindly.
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5:!RC4;
+    ssl_prefer_server_ciphers on;
+
+    # Frontend static files
+    # FRONTEND_DIR must point at a built frontend/dist/ tree from `npm run build`.
+    root FRONTEND_DIR;
+
+    # The React SPA uses client-side routing, so every non-asset path falls back
+    # to index.html. That is the SPA fallback.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Optional: if your deploy separates the built frontend and the PHP backend
+    # onto different document roots, move the static-file locations into a
+    # dedicated server block or alias and keep this block for the API only.
+
+    # index.html is the entry point and may change without asset hash changes.
+    # Do not let browsers or nginx cache it for long, or a bad deploy will stick
+    # in people's browsers during an exam.
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        expires -1;
+        try_files /index.html =404;
+    }
+
+    # Hashed assets: Vite builds filenames like assets/index-<hash>.js and
+    # assets/vendor-<hash>.js, so they are safe to cache forever. If you change
+    # the build output layout, adjust the path regex.
+    location ~* ^/assets/.*-[a-f0-9]{8,}\.(css|js|svg|png|jpg|jpeg|gif|webp|woff2?|ttf|eot)$ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    # Fallback for other static assets that are not hashed: short cache, not
+    # forever, so a deploy does not serve stale non-hashed assets for long.
+    location ~* \.(css|js|svg|png|jpg|jpeg|gif|webp|woff2?|ttf|eot)$ {
+        add_header Cache-Control "public, max-age=600, must-revalidate" always;
+        expires 10m;
+        try_files $uri =404;
+    }
+
+    # The built frontend also ships favicon.png and similar root-level assets.
+    # Treat root-level non-HTML files as short-lived static assets.
+    location ~* ^/(favicon\.png|apple-touch-icon\.png|manifest\.json|rss\.xml)$ {
+        try_files $uri =404;
+    }
+
+    # ---- API + Sanctum cookie endpoint ----
+    # The SPA authenticates with Sanctum cookies. The first step is a
+    # GET /sanctum/csrf-cookie to seed the XSRF-TOKEN cookie, then stateful
+    # API calls to /api/v1/*. Serve both from the same host so the browser stays
+    # same-origin for cookies (required by the CSP and by Sanctum stateful
+    # domains). Do not split the frontend and API across different hostnames
+    # unless you also set up CORS + Sanctum stateful domains for that shape.
+    location /sanctum/csrf-cookie {
+        proxy_pass http://php;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        # CSRF cookie seeding is a simple GET; keep the backend's response
+        # timings reasonable. Timeouts here are about not hanging nginx if the
+        # app does, not about the app's normal latency.
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 30s;
+        proxy_send_timeout 10s;
+    }
+
+    location /api {
+        proxy_pass http://php;
+        proxy_http_version 1.1;
+
+        # Host header: keep the app's own hostname so Laravel/Sanctum see a
+        # consistent APP_URL shape. If your APP_URL differs from $host, set this
+        # to the APP_URL hostname explicitly.
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+
+        # Keepalive to the PHP upstream so repeated candidate polling and answer
+        # saves do not pay a new TCP setup cost every time. Tune the pool's
+        # pm.process_idle_timeout to be >= this.
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+
+        # Timeouts: candidate endpoints are normally fast. These are safety nets.
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 30s;
+        proxy_send_timeout 10s;
+
+        # Buffering: keep nginx buffering the upstream response so slow clients
+        # do not stall PHP-FPM. Under 500 concurrent clients there is no reason
+        # to disable buffering for the API.
+        proxy_buffering on;
+        proxy_buffer_size 16k;
+        proxy_buffers 8 16k;
+        proxy_busy_buffers_size 32k;
+
+        # Client body: candidate sign-in and answer saves send small JSON bodies.
+        # 16k is plenty; raise it only if you later add large uploads.
+        client_max_body_size 16k;
+
+        # Compression: enable for JSON API responses and for the SPA HTML.
+        gzip on;
+        gzip_types application/json text/html text/plain application/javascript;
+        gzip_min_length 256;
+        gzip_vary on;
+    }
+
+    # Health endpoint used by load balancers and monitors. The repo exposes
+    # GET /up as the health endpoint; if you serve the app from the same host,
+    # this should already resolve through the PHP upstream. If you instead have
+    # a separate health check path at the load balancer layer, point it at the
+    # appropriate upstream.
+    location = /up {
+        proxy_pass http://php;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 5s;
+    }
+
+    # Deny direct access to backend internals that may be present in the tree.
+    location ~ /\.(git|hg|svn) {
+        deny all;
+    }
+
+    # If the built frontend has a robots file or similar, serve it directly.
+    location = /robots.txt {
+        try_files /robots.txt =404;
+    }
+
+    # Logs: use a dedicated access log so you can parse candidate traffic
+    # separately from admin traffic during a load test.
+    access_log /var/log/nginx/ecg-exam-access.log;
+    error_log  /var/log/nginx/ecg-exam-error.log warn;
+}
+
+# HTTP -> HTTPS redirect for the exam domain. The brief assumes HTTPS, so do not
+# skip this. If you run a separate load balancer that already terminates TLS,
+# replace this with whatever the LB expects.
+server {
+    listen 80;
+    server_name YOUR_DOMAIN;
+    return 301 https://$host$request_uri;
+}
+
+# Upstream to the PHP-FPM pool from deploy/php-fpm/ecg-exam.pool.
+# On one app server this is a unix socket; on several app servers behind one
+# nginx, this becomes a tcp upstream with several servers and a consistent
+# load-balancing choice. See deploy/DEPLOYMENT.md for the multi-app-server note.
+upstream php {
+    server unix:/run/php/ecg-exam.sock;
+    keepalive 16;
+}
