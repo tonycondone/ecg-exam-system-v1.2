@@ -171,7 +171,7 @@ describe('CandidateQuizPage', () => {
   });
 
   it('sends answers left unsent before a reload', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     localStorage.setItem('quiz-unsaved:2026-11-02T09:00:00Z', JSON.stringify([[1, { answer: 'B', change: 2 }]]));
     getAttempt.mockResolvedValue(attempt());
     renderPage();
