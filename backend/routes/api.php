@@ -42,7 +42,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/up', function () {
         return response()->json(['status' => 'ok', 'service' => 'ecg-exam-api'], 200);
     })->middleware('throttle:120,1')->withoutMiddleware([
-        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+        Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
     ]);
 
     Route::post('/login', [AuthController::class, 'login'])
