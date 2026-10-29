@@ -3,43 +3,62 @@
 This file tracks changes to the ECG Question Bank system. See individual
 component CHANGELOGs for detailed version history.
 
-## v.2 (current branch)
+## main branch state
 
-Branch `v.2` contains the latest development state with the following notable
-changes:
+The repository is on `main`. The checked-out code is the latest version in this
+repo, with Laravel 12, PHP 8.5, Node 24 and Vitest 5 already in place.
 
-- Updated Laravel to v12.69.3
-- Updated PHP requirement to 8.5.12+
-- Updated Node.js to 24 LTS / npm to 11
-- Updated Vitest to v5.0.5 / Vite to v7.3.7
-- Updated all UI5 web components to 2.27.2
-- Added `SANCTUM_STATEFUL_DOMAINS` to `phpunit.xml` for session tests
-- Removed stale `tests/Unit` suite from `phpunit.xml`
-- Fixed `QuestionPolicy` missing `use` statement
-- Added local `.env` values documentation in README.md
-- Updated `requirements.txt` with pinned dependency versions
-- Added troubleshooting section for common issues
+- Laravel 12.69.3 (backend)
+- PHP 8.5 target, 8.2.35+ minimum
+- React 18, TypeScript 5.5, Vite 7.3.7, Vitest 5.0.5 (frontend)
+- All `@ui5/webcomponents` packages at 2.27.2
+- `SANCTUM_STATEFUL_DOMAINS` pinned in `phpunit.xml` for session tests
+- Stale `tests/Unit` suite removed from `phpunit.xml`
+- `QuestionPolicy` missing `use` statement added
+- Local `.env` values documented in README and `backend/README.md`
+- `requirements.txt` at the repo root with pinned dependency versions
+- Vite dev/preview security headers restored in `vite.config.ts` and the committed
+  `vite.config.js`
+- `node_modules/.vite/` ignored, stale Vitest cache removed from git
 
-## Dependency updates
+## Dependency versions (verified from this machine)
 
-- `laravel/framework` updated to v12.69.3
-- `laravel/sanctum` updated to v4.3.3
-- `vitest` updated to v5.0.5
-- `vite` updated to v7.3.7
-- `typescript` updated to v5.5.0
-- All `@ui5/webcomponents` packages updated to v2.27.2
+- `laravel/framework` v12.69.3
+- `laravel/sanctum` v4.3.3
+- `vitest` v5.0.5
+- `vite` v7.3.7
+- `typescript` v5.5.0 (in `frontend/package.json` / `npx tsc`)
+- All `@ui5/webcomponents` packages v2.27.2
+- `react` 18.3.1, `react-dom` 18.3.1
+- `react-router-dom` 7.18.4
+- `@tanstack/react-query` 5.56.0
+- `react-hook-form` 7.53.0
+- `zod` 4.6.6
+- `axios` 1.7.0
+- Node 24.21.0, npm 11.19.0 (verified locally); CI runs Node 22
 
 ## Known issues resolved
 
-- Fixed `Class "App\Policies\AuditLogService" not found` by adding missing `use`
-  statement in `QuestionPolicy`
-- Removed stale `tests/Unit` suite declaration from `phpunit.xml`
-- Added localhost dev hosts to `SANCTUM_STATEFUL_DOMAINS` in `phpunit.xml`
-- Fixed composer install failures on systems without `ext-fileinfo` and `ext-zip`
-- Corrected PHP extension requirements documentation
-- Updated README with local development `.env` values
+- `Class "App\Policies\AuditLogService" not found` fixed by adding the missing
+  `use` statement in `QuestionPolicy`
+- Stale `tests/Unit` suite declaration removed from `phpunit.xml`
+- Localhost dev hosts added to `SANCTUM_STATEFUL_DOMAINS` in `phpunit.xml`
+- Composer install failures on systems without `ext-fileinfo` and `ext-zip`
+  documented, with the `PHP_INI_SCAN_DIR` workaround in the READMEs
+- PHP extension requirements documentation corrected
+- README updated with the local development `.env` values
+
+## Docs refactors
+
+- `requirements.md` and `TROUBLESHOOTING.md` were deleted after becoming stale;
+  their content is now covered by the current repo-root and component READMEs,
+  `how-to-run.md`, `deploy/DEPLOYMENT.md` and `docs/DEPLOYMENT.md`.
+- `docs/DEPLOYMENT.md` and `docs/claude-dev-prompt.md` are intentionally
+  excluded from git (see `.gitignore`) because they are working notes rather than
+  published repo docs.
+- The production nginx + PHP-FPM draft lives in `deploy/`, with `deploy/README.md`
+  and `deploy/DEPLOYMENT.md` as the entry points.
 
 ## Branch state
 
-Current branch: `v.2`
-Previous branch: `main` (pre-v.2 refactor)
+Current branch: `main`

@@ -1,6 +1,6 @@
 # backend/README.md
 
-ECG Question Bank - Backend Installation and Setup
+ECG Question Bank — Backend Installation and Setup
 
 ## Local Development
 
@@ -77,7 +77,8 @@ migration that uses MySQL functions, branch on the driver name.
 ### Enabling PHP extensions
 
 Enable both `ext-fileinfo` and `ext-zip` in `php.ini`, or avoid editing `php.ini`
-altogether by setting `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before any PHP/Composer/artisan command.
+altogether by setting `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before any
+PHP/Composer/artisan command.
 
 ### TLS issues
 
@@ -87,6 +88,16 @@ globally and trust the corporate CA.
 ### Composer not on PATH
 
 Add the `bin` directory of Composer to `PATH`.
+
+## Production deployment
+
+Do not use `php artisan serve` in production. For the full production runbook —
+backups, Redis setup, migrations, frontend build, checks and rollback — see
+[deploy/DEPLOYMENT.md](../deploy/DEPLOYMENT.md) and the repo root
+[README.md](../README.md).
+
+A production `.env` that matches the `deploy/` draft lives in
+`deploy/env/ecg-exam.env.example`.
 
 ## Troubleshooting
 
@@ -106,8 +117,8 @@ That stale suite was removed. If you still see this, check your local
 ### All 156 tests report "warnings" with exit 0
 
 This happens with a missing `backend/.env`. The warnings mask real failures —
-the suite is not actually green. Create `.env` the way CI does (`cp .env.example .env;
-php artisan key:generate`) and rerun.
+the suite is not actually green. Create `.env` the way CI does
+(`cp .env.example .env; php artisan key:generate`) and rerun.
 
 ### Session tests fail (5 failures in `SessionRevocationTest` and CI)
 
@@ -175,68 +186,8 @@ Every `setError` target gets a visible `<FormField error=…>` sink, with a test
 
 Those files were deleted in an earlier commit while 10+ files still linked to
 them. Their content is now covered by the repo root `README.md`, `backend/README.md`,
-`frontend/README.md` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Search the
-repo root `README.md` "Setup mistakes" table for the full list.
-
-### No frontend dev server on port 3000
-
-Start it: `cd frontend && npm run dev`. Port 3000 is `strictPort`, so if it
-fails with "port already in use", something else is on 3000 — stop that process
-or choose a different approach.
-
-### Backend will not start on port 8000
-
-Something is already on 8000, or the previous `artisan serve` did not shut down
-cleanly. On the machine this file was written from, the official PHP built-in
-server (`artisan serve`) occasionally hung the incoming connection on Windows
-rather than refusing it — the symptom was a curl that connected but timed out
-with 0 bytes received. In that case, kill the stale process (look for `artisan
-serve` on port 8000) and restart. The health endpoint is the reliable check:
-
-```bash
-curl -s -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/up
-```
-
-Use a timeout (`-m 5`) so a hung server does not hang your shell.
-
-### Two tests failed: `Class "App\Policies\AuditLogService" not found`
-
-A missing `use` statement in `QuestionPolicy` was added.
-
-### `.env` was the raw template (placeholder DB, production mode, Redis without
-phpredis)
-
-Use the local `.env` values in Step 2 above (SQLite + `CACHE_STORE=file`).
-
-### Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local`
-
-Laravel loads `.env.{APP_ENV}`. Rename any stray `.env.local` away.
-
-### `npm 11` blocks the `esbuild` postinstall script
-
-This is a warning only. If a build ever fails, run
-`npm install-scripts approve esbuild`.
-
-### README claimed Laravel 11 and a required `redis` PHP extension
-
-Corrected. The `redis` PHP extension is optional — only needed when
-`CACHE_STORE=redis`.
-
-### Migration used MySQL-only `NOW()`/`CONCAT()` and failed on SQLite tests
-
-The backfills are driver-aware, branching on `getDriverName()`. If you add a new
-migration that uses MySQL functions, branch on the driver name.
-
-### Backend 422 field error `setError`'d but rendered nowhere
-
-Every `setError` target gets a visible `<FormField error=…>` sink, with a test.
-
-### `requirements.md` or `TROUBLESHOOTING.md` referenced but missing
-
-Those files were deleted in an earlier commit while 10+ files still linked to
-them. Their content is now covered by the repo root `README.md`, `backend/README.md`,
-`frontend/README.md` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Search the
-repo root `README.md` "Setup mistakes" table for the full list.
+the frontend docs and [deploy/DEPLOYMENT.md](../deploy/DEPLOYMENT.md). Search the
+repo root `README.md` "Setup mistakes" section for the full list.
 
 ### No frontend dev server on port 3000
 

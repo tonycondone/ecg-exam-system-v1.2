@@ -1,14 +1,14 @@
 # Deployment package for the ECG Question Bank exam hall
 
-This directory is a working draft for a production nginx + PHP-FPM deployment
-sized for about 500 concurrent exam candidates. It is intentionally new
-(`deploy/`) because the repo does not currently carry a production nginx or
-PHP-FPM artifact. The existing docs (`README.md`, `how-to-run.md`,
-`docs/DEPLOYMENT.md`) describe the application shape but not the infra sizing.
+This directory is the working draft for a production nginx + PHP-FPM deployment
+sized for about 500 concurrent exam candidates. It is new (`deploy/`) because the
+repo does not currently carry a production nginx or PHP-FPM artifact in the main
+docs. The existing docs (`README.md`, `how-to-run.md`, `docs/DEPLOYMENT.md`,
+`backend/README.md`) describe the application shape but not the infra sizing.
 
 ## What this repo already is
 
-From the files I read:
+From the files in this repo:
 
 - Backend: Laravel 12 (`backend/README.md`, `backend/composer.lock` pinned to
   `laravel/framework v12.69.3`), PHP 8.5 target, REST API under `/api/v1`,
@@ -17,13 +17,24 @@ From the files I read:
   `frontend/vite.config.ts`). Dev server is on port 3000 and proxies `/api` and
   `/sanctum` to the backend. Production should serve `frontend/dist/` as static
   files.
-- Existing deployment notes: `docs/DEPLOYMENT.md` is a checklist, not an nginx/PHP-FPM
-  spec. `backend/.env.example` is production-shaped and already uses MySQL +
-  Redis placeholders, `SESSION_DRIVER=database`, `CACHE_STORE=redis`,
+- Existing deployment notes: `docs/DEPLOYMENT.md` is a checklist, not an
+  nginx/PHP-FPM spec. `backend/.env.example` is production-shaped and already uses
+  MySQL + Redis placeholders, `SESSION_DRIVER=database`, `CACHE_STORE=redis`,
   `SANCTUM_STATEFUL_DOMAINS`, `CORS_ALLOWED_ORIGINS`, `TRUSTED_PROXIES`, etc.
 - Load-test tooling already exists in `tools/loadtest/` (`setup.php` creates a
   quiz + candidates, `run.mjs` drives them through the real API). That is what
   should be used to validate this deployment in staging, not production.
+
+## What this directory adds
+
+- `nginx/ecg-exam` — nginx site config for the SPA + API + Sanctum cookie endpoint
+- `php-fpm/ecg-exam.pool` — PHP-FPM pool sized for the exam hall
+- `env/ecg-exam.env.example` — production `.env` shape for this deployment
+- `DEPLOYMENT.md` — setup order, sizing rationale, assumptions, pre-exam checklist,
+  and load-test validation steps
+
+A shorter checklist lives in `../docs/DEPLOYMENT.md`; this directory is the
+extended version with the nginx/PHP-FPM sizing.
 
 ## What I am assuming
 
@@ -66,15 +77,15 @@ Replace these before deploying. Do not deploy with the placeholders.
 
 ## Rate limits already changed in the app
 
-To keep 500 candidates behind one shared IP from being treated as abuse, I
-changed `backend/app/Providers/AppServiceProvider.php`:
+To keep 500 candidates behind one shared IP from being treated as abuse, the app
+was updated in `backend/app/Providers/AppServiceProvider.php`:
 
-- `api` limiter now keys candidate requests on the candidate session, and adds a
+- The `api` limiter keys candidate requests on the candidate session, and adds a
   separate `candidate-ip` bucket so a shared hall IP is not counted as a single
   client.
-- `candidate-sign-in` limiter still keys on email (one sign-in per candidate) and
-  keeps a high per-IP ceiling for the hall.
-- I did not touch the per-candidate answer multiplier (still 2x API throttle),
+- The `candidate-sign-in` limiter still keys on email (one sign-in per candidate)
+  and keeps a high per-IP ceiling for the hall.
+- The per-candidate answer multiplier was left alone (still 2x API throttle),
   because that is the part that keeps honest save retries from being rejected
   first during a network blip.
 

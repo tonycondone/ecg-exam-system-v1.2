@@ -23,9 +23,9 @@ All auth-related endpoints are under `/sanctum`.
 ## Frontend Integration
 
 The frontend proxies `/api` and `/sanctum` to the backend at `127.0.0.1:8000`
-via Vite dev server. This keeps the browser same-origin for Sanctum cookies.
+via the Vite dev server. This keeps the browser same-origin for Sanctum cookies.
 
 ### CORS
 
-`CORS_ALLOWED_ORIGINS` controls allowed origins. Default includes `http://localhost:3000`
-for local development.
+`CORS_ALLOWED_ORIGINS` controls allowed origins. The default local setup includes
+`http://localhost:3000` for local development.

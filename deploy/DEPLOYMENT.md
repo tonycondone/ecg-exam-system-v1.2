@@ -175,10 +175,10 @@ worker.
 A conservative planning peak for 500 concurrent candidates is roughly
 30-60 req/s sustained with short spikes higher during sign-in start-up and during
 any network trouble that triggers retries. To serve a 60 req/s spike without
-queueing, you need about 60 / 6.7 ≈ 9 workers doing candidate work; the pool
-default of 32 workers is a starting point with margin for retries, admin traffic
-and the possibility that average request time is worse than 150 ms once you have
-real DB/Redis load.
+queueing, you need about 9 workers doing candidate work; the pool default of 32
+workers is a starting point with margin for retries, admin traffic and the
+possibility that average request time is worse than 150 ms once you have real
+DB/Redis load.
 
 The important relationship is not "500 clients = 500 workers". It is:
 
@@ -226,14 +226,14 @@ The app already throttles candidate sign-in and per-candidate answer saves, and
 the per-candidate answer limiter is keyed on the candidate session, not the
 request IP. That is the important property for a shared-IP exam hall.
 
-I changed `backend/app/Providers/AppServiceProvider.php` to reinforce that shape
-for one hall:
+The code was updated in `backend/app/Providers/AppServiceProvider.php` to
+reinforce that shape for one hall:
 
 - The `api` limiter still gives candidates 2x the normal API throttle, keyed on
   the candidate session.
-- I added a `candidate-ip` limiter so a shared hall IP is not treated as a single
-  client for the candidate path.
-- I left the per-candidate answer multiplier alone, because that is what keeps
+- A `candidate-ip` limiter was added so a shared hall IP is not treated as a
+  single client for the candidate path.
+- The per-candidate answer multiplier was left alone, because that is what keeps
   honest save retries from being rejected first during a network blip.
 
 Tuning guidance:

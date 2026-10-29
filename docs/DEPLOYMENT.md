@@ -3,6 +3,15 @@
 Do not use `php artisan serve` in production. Follow the production runbook for
 deployment, backups, and rollback.
 
+The concrete nginx + PHP-FPM draft for the exam hall lives in `deploy/`:
+
+- `deploy/README.md` — what the package is, assumptions, and what was not verified
+- `deploy/DEPLOYMENT.md` — setup order, sizing rationale, pre-exam checklist,
+  pass/fail thresholds, and load-test validation steps
+- `deploy/nginx/ecg-exam` — nginx site config
+- `deploy/php-fpm/ecg-exam.pool` — PHP-FPM pool
+- `deploy/env/ecg-exam.env.example` — production `.env` shape for this deployment
+
 ## Production Checklist
 
 - Set up MySQL 8.0+ or MariaDB 10.5+ database
@@ -42,6 +51,7 @@ A healthy response returns `200`.
 
 ## Environment Configuration
 
-Ensure the `.env` file is local-shaped for the deployment environment. The
+Ensure the `.env` file is production-shaped for the deployment environment. The
 production `.env` should have appropriate database connections, cache store, and
-Sanctum domain settings configured for production use.
+Sanctum domain settings configured for production use. A starting template that
+matches the `deploy/` package is `deploy/env/ecg-exam.env.example`.
