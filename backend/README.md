@@ -14,7 +14,7 @@ APP_DEBUG=true
 APP_URL=http://localhost:8000
 
 DB_CONNECTION=sqlite
-DB_Database=database/database.sqlite
+DB_DATABASE=database/database.sqlite
 
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
@@ -37,7 +37,7 @@ The full local `.env` table and why each value matters is documented below.
 | `APP_DEBUG` | Set to `true` for detailed error messages |
 | `APP_URL` | Base URL for the application |
 | `DB_CONNECTION` | Database driver (sqlite for local, mysql for production) |
-| `DB_Database` | Path to SQLite database file or MySQL connection details |
+| `DB_DATABASE` | Path to SQLite database file or MySQL connection details |
 | `CACHE_STORE` | Cache driver (file, redis, array) |
 | `QUEUE_CONNECTION` | Queue driver (sync for local) |
 | `SESSION_DRIVER` | Session driver (file for local) |

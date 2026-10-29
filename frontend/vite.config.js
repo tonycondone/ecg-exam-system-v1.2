@@ -23,6 +23,7 @@ export default defineConfig({
         port: 3000,
         strictPort: true,
         host: true,
+        headers: securityHeaders,
         // Local dev: forward API calls to Laravel so the browser stays same-origin
         // (satisfies the CSP connect-src 'self' and keeps Sanctum cookies simple).
         proxy: {

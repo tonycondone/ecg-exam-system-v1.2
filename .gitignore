@@ -53,6 +53,7 @@ frontend/coverage/
 # Vite/TS transient
 *.tsbuildinfo
 frontend/.vite/
+node_modules/.vite/
 docs/claude-dev-prompt.md
 docs/DEPLOYMENT.md
 tools/start-servers.sh

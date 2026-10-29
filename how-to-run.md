@@ -68,7 +68,7 @@ APP_DEBUG=true
 APP_URL=http://localhost:8000
 
 DB_CONNECTION=sqlite
-DB_Database=database/database.sqlite
+DB_DATABASE=database/database.sqlite
 
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
