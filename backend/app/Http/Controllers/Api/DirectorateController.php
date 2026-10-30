@@ -10,11 +10,17 @@ use Illuminate\Http\Request;
 
 class DirectorateController extends Controller
 {
+    /**
+     * Dropdown sources may return more rows in one go than paginated screens,
+     * so this is intentionally higher than the screen default.
+     */
+    public const MAX_PER_PAGE = 500;
+
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Directorate::class);
 
-        return $this->success(Directorate::query()->paginate($this->perPage($request, 15, self::MAX_PER_PAGE_REFERENCE)));
+        return $this->success(Directorate::query()->paginate($this->perPage($request, 15, self::MAX_PER_PAGE)));
     }
 
     public function show(Directorate $directorate): JsonResponse
@@ -37,7 +43,7 @@ class DirectorateController extends Controller
 
         $directorate = Directorate::create($data);
 
-        AuditLogService::log($request->user(), 'directorate.created', $directorate, null, $directorate->toArray());
+        AuditLogService::log($request->user(), 'directorate.created', $directorate, null, $directorate->toArrayWithDefaults());
 
         return $this->success($directorate, 'Directorate created.', 201);
     }
@@ -53,10 +59,10 @@ class DirectorateController extends Controller
             'status' => ['sometimes', 'in:active,inactive'],
         ]);
 
-        $old = $directorate->toArray();
+        $old = $directorate->toArrayWithDefaults();
         $directorate->update($data);
 
-        AuditLogService::log($request->user(), 'directorate.updated', $directorate, $old, $directorate->toArray());
+        AuditLogService::log($request->user(), 'directorate.updated', $directorate, $old, $directorate->toArrayWithDefaults());
 
         return $this->success($directorate, 'Directorate updated.');
     }
@@ -65,7 +71,7 @@ class DirectorateController extends Controller
     {
         $this->authorize('delete', $directorate);
 
-        $old = $directorate->toArray();
+        $old = $directorate->toArrayWithDefaults();
         $directorate->delete();
 
         AuditLogService::log($request->user(), 'directorate.deleted', $directorate, $old, null);

@@ -38,12 +38,13 @@ class StoreUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'staff_id' => ['nullable', 'string', 'max:50', 'unique:users,staff_id'],
+            'staff_id' => ['nullable', 'string', 'max:50', 'unique:users,staff_id,NULL,id'],
             'password' => ['required', 'string', Password::defaults()],
             'role' => ['required', 'string', Rule::in(UserRole::assignableInConsole())],
             // Examiners and exam moderators each work in exactly one directorate.
             'directorate_id' => ['required_unless:role,superadmin', 'nullable', 'exists:directorates,id'],
             'status' => ['sometimes', 'in:active,inactive'],
+            'must_change_password' => ['prohibited'],
         ];
     }
 }

@@ -230,7 +230,7 @@ class QuestionController extends Controller
     {
         $this->authorize('delete', $question);
 
-        $old = $question->toArray();
+        $old = $question->toArrayWithDefaults();
 
         $question->delete();
 

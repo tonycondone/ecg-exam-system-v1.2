@@ -18,7 +18,14 @@ class AuditDescriber
     public const SIGN_IN_ACTIONS = ['auth.login', 'auth.login.failed'];
 
     /** Entity types that belong in the IT admin activity log. */
-    public const ACCOUNT_ENTITIES = ['user', 'directorate', 'job_role', 'subject', 'department'];
+    public const ACCOUNT_ENTITIES = ['user', 'directorate', 'job_role', 'subject', 'department', 'quiz_invitation'];
+
+    /** Audit actions that record candidate quiz sign-in activity. */
+    public const CANDIDATE_SESSION_ACTIONS = [
+        'quiz.candidate_signed_in',
+        'quiz.candidate_signed_out',
+        'quiz.candidate_code_wrong',
+    ];
 
     private const SENTENCES = [
         'user.created' => 'Account created',
@@ -31,6 +38,9 @@ class AuditDescriber
         'auth.two_factor.enabled' => 'Authenticator linked',
         'auth.passkey.enabled' => 'Passkey registered',
         'user.passkey_deleted' => 'Passkey removed',
+        'quiz.candidate_signed_in' => 'Signed in to a quiz',
+        'quiz.candidate_signed_out' => 'Signed out of a quiz',
+        'quiz.candidate_code_wrong' => 'Entered the wrong access code',
         'auth.password_changed' => 'Chose their own password',
         'directorate.created' => 'Directorate created',
         'directorate.updated' => 'Directorate updated',

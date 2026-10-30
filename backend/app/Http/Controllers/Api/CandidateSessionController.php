@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureCandidateSession;
 use App\Models\Candidate;
 use App\Models\QuizInvitation;
+use App\Services\AuditLogService;
 use App\Services\QuizMarker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -91,11 +92,16 @@ class CandidateSessionController extends Controller
         }
 
         $token = Str::random(60);
+        $match->resetFailedCodeAttempts();
         $match->forceFill([
             'session_token_hash' => hash('sha256', $token),
-            'failed_code_attempts' => 0,
             'last_signed_in_at' => now(),
         ])->save();
+
+        AuditLogService::log(null, 'quiz.candidate_signed_in', $match, null, [
+            'candidate_email' => $match->candidate->email,
+            'quiz_title' => $match->quiz->title,
+        ]);
 
         $request->session()->regenerate();
         $request->session()->put(EnsureCandidateSession::KEY, ['invitation' => $match->id, 'token' => $token]);
@@ -118,6 +124,11 @@ class CandidateSessionController extends Controller
     {
         /** @var QuizInvitation $invitation */
         $invitation = $request->attributes->get('quiz_invitation');
+        AuditLogService::log(null, 'quiz.candidate_signed_out', $invitation, null, [
+            'candidate_email' => $invitation->candidate->email,
+            'quiz_title' => $invitation->quiz->title,
+        ]);
+
         $invitation->forceFill(['session_token_hash' => null])->save();
         $request->session()->forget(EnsureCandidateSession::KEY);
 
@@ -134,9 +145,9 @@ class CandidateSessionController extends Controller
     {
         $plain = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $typed));
 
-        if (strlen($plain) !== 8) {
+        if (strlen($plain) !== QuizInvitation::CODE_LENGTH) {
             throw ValidationException::withMessages([
-                'code' => 'Access code must be exactly 8 characters (e.g. K7PM-Q2XD).',
+                'code' => 'Access code must be exactly ' . QuizInvitation::CODE_LENGTH . ' characters (e.g. ' . QuizInvitation::ACCESS_CODE_EXAMPLE . ').',
             ]);
         }
 
@@ -155,10 +166,18 @@ class CandidateSessionController extends Controller
             if ($invitation->quiz->status() === 'closed' || $invitation->isBlocked()) {
                 continue;
             }
-            $attempts = $invitation->failed_code_attempts + 1;
-            $invitation->forceFill([
+            $attempts = $invitation->registerFailedCodeAttempt();
+            $blockedNow = $attempts >= QuizInvitation::MAX_CODE_ATTEMPTS;
+
+            AuditLogService::log(null, 'quiz.candidate_code_wrong', $invitation, null, [
+                'candidate_email' => $invitation->candidate->email,
+                'quiz_title' => $invitation->quiz->title,
                 'failed_code_attempts' => $attempts,
-                'blocked_until' => $attempts >= QuizInvitation::MAX_CODE_ATTEMPTS ? $invitation->quiz->closes_at : null,
+                'blocked' => $blockedNow,
+            ]);
+
+            $invitation->forceFill([
+                'blocked_until' => $blockedNow ? $invitation->quiz->closes_at : null,
             ])->save();
         }
     }
@@ -195,4 +214,5 @@ class CandidateSessionController extends Controller
             'result' => $attempt === null ? null : CandidateAttemptController::result($attempt),
         ];
     }
+
 }

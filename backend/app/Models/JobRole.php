@@ -38,6 +38,22 @@ class JobRole extends Model
         return $this->hasMany(Subject::class);
     }
 
+    /**
+     * Stable shape of a job role row as recorded in audit log new_values/old_values,
+     * so columns added later do not silently expand the payload.
+     */
+    public function toArrayWithDefaults(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'code' => $this->code,
+            'description' => $this->description,
+            'status' => $this->status,
+            'directorate_id' => $this->directorate_id,
+        ];
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class);

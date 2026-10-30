@@ -11,6 +11,12 @@ use Illuminate\Validation\Rule;
 
 class SubjectController extends Controller
 {
+    /**
+     * Dropdown sources may return more rows in one go than paginated screens,
+     * so this is intentionally higher than the screen default.
+     */
+    public const MAX_PER_PAGE = 500;
+
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Subject::class);
@@ -42,7 +48,7 @@ class SubjectController extends Controller
 
         $subject = Subject::create($data);
 
-        AuditLogService::log($request->user(), 'subject.created', $subject, null, $subject->toArray());
+        AuditLogService::log($request->user(), 'subject.created', $subject, null, $subject->toArrayWithDefaults());
 
         return $this->success($subject, 'Subject created.', 201);
     }
@@ -58,10 +64,10 @@ class SubjectController extends Controller
             'status' => ['sometimes', 'in:active,inactive'],
         ], $this->duplicateMessage($request));
 
-        $old = $subject->toArray();
+        $old = $subject->toArrayWithDefaults();
         $subject->update($data);
 
-        AuditLogService::log($request->user(), 'subject.updated', $subject, $old, $subject->toArray());
+        AuditLogService::log($request->user(), 'subject.updated', $subject, $old, $subject->fresh()->toArrayWithDefaults());
 
         return $this->success($subject, 'Subject updated.');
     }
@@ -75,7 +81,7 @@ class SubjectController extends Controller
             return $this->error("{$subject->name} has {$count} question" . ($count === 1 ? '' : 's') . " in the bank, so it can't be deleted.", [], 422);
         }
 
-        $old = $subject->toArray();
+        $old = $subject->toArrayWithDefaults();
         $subject->delete();
 
         AuditLogService::log($request->user(), 'subject.deleted', $subject, $old, null);

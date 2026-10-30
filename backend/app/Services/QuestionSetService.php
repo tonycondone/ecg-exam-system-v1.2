@@ -93,7 +93,7 @@ class QuestionSetService
             }
 
             AuditLogService::log($generator, 'question_set.generated', $set, null, [
-                ...$set->toArray(),
+                ...$set->toArrayWithDefaults(),
                 'counts' => $wanted,
                 'subject_id' => $subjectId,
             ]);

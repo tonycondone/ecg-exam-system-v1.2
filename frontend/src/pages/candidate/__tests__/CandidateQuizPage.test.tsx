@@ -6,54 +6,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CandidateQuizPage } from '@/pages/candidate/CandidateQuizPage';
 import type { CandidateAttempt } from '@/types';
 
-// jsdom 24+ dispatches 'error' events for failed XHRs; silently ignore them so
-// network-error tests can wait for retries without the unhandled error surfacing.
-//
-// jsdom's requestAnimationFrame does not advance with fake timers. The quiz page's
-// countdown is driven from Date.now() + offset, so it is already correct at the fixed
-// fake base and the initial render test below does not need any timer advancement.
-// Keep the real rAF and expose a fake rAF that collapses to a setTimeout(0) the test
-// can flush when it wants the page's countdown loop to settle.
-const _origRAF = globalThis.requestAnimationFrame;
-globalThis.requestAnimationFrame = (cb: FrameRequestCallback) => {
-  const handle = _origRAF.call(globalThis, cb);
-  globalThis.setTimeout(() => cb(globalThis.Date.now()), 0);
-  return handle;
-};
-globalThis.cancelAnimationFrame = (handle: number) => {
-  _origRAF.cancelAnimationFrame?.(handle);
-};
-// In fake-timer tests the quiz page's clock-polling effect uses setInterval. Replace it
-// with a fake-timer-aware noop so nothing under the test spins up real timers or blocks
-// the worker while the test is idle. The countdown rAF loop is handled above.
-const _origSetInterval = globalThis.setInterval;
-globalThis.setInterval = ((...a: Parameters<typeof setInterval>) => {
-  if (typeof vi !== 'undefined' && vi.isFakeTimers()) {
-    return 0 as unknown as ReturnType<typeof setInterval>;
-  }
-  return _origSetInterval.call(globalThis, ...a);
-}) as typeof setInterval;
-globalThis.clearInterval = ((...a: Parameters<typeof clearInterval>) => {
-  if (typeof vi !== 'undefined' && vi.isFakeTimers()) {
-    return;
-  }
-  return _origSetInterval.call(globalThis, ...a);
-}) as typeof clearInterval;
-const _realRAF = globalThis.requestAnimationFrame;
-globalThis.requestAnimationFrame = (cb: FrameRequestCallback) => {
-  // Delegate to the real rAF so the page's cleanup path (cancelAnimationFrame)
-  // still works. In test environments, also schedule a real setTimeout so the
-  // fake-timer helpers (vi.advanceTimersByTime*) can flush the callback later when
-  // the test advances the clock; for the static initial-render test we rely on the
-  // already-correct initial value and never need to flush it.
-  const handle = _realRAF.call(globalThis, cb);
-  globalThis.setTimeout(() => cb(globalThis.Date.now()), 0);
-  return handle;
-};
-globalThis.cancelAnimationFrame = (handle: number) => {
-  _realRAF.cancelAnimationFrame?.(handle);
-};
-
 const getAttempt = vi.fn();
 const saveAnswer = vi.fn();
 const submitAttempt = vi.fn();
@@ -140,26 +92,26 @@ function renderPage() {
   return new Promise<typeof result>((resolve) => {
     if (typeof vi !== 'undefined' && vi.isFakeTimers()) {
       // The page's initial rAF callback is scheduled via our fake rAF -> setTimeout(0).
-      // Flush that once so the countdown settles at the fixed fake base without needing
-      // any test-side timer advancement.
-      globalThis.setTimeout(() => {
-        const countdownSelector = '.font-mono.text-2xl.font-semibold.tabular-nums';
-        const countdown = document.querySelector(countdownSelector);
-        if (countdown?.textContent === '50:00') {
+      // Those timeouts use real jsdom timers, so flush them with the real timer clock once
+      // so the countdown settles at the fixed fake base without needing test-side timer
+      // advancement. Because vi.isFakeTimers() is still true here, real setTimeout callbacks
+      // run synchronously during the flush.
+      vi.runOnlyPendingTimers();
+      const countdownSelector = '.font-mono.text-2xl.font-semibold.tabular-nums';
+      const countdown = document.querySelector(countdownSelector);
+      if (countdown?.textContent === '50:00') {
+        return resolve(result);
+      }
+      // If it hasn't settled yet, keep flushing until it does or we bail out.
+      let i = 0;
+      while (i++ < 50) {
+        const cd = document.querySelector(countdownSelector);
+        if (cd?.textContent === '50:00') {
           return resolve(result);
         }
-        // If it hasn't settled yet, keep flushing until it does or we bail out.
-        let i = 0;
-        const loop = () => {
-          const cd = document.querySelector(countdownSelector);
-          if (cd?.textContent === '50:00' || ++i > 50) {
-            return resolve(result);
-          }
-          globalThis.setTimeout(loop, 0);
-        };
-        loop();
-      }, 0);
-      return;
+        vi.runOnlyPendingTimers();
+      }
+      return resolve(result);
     }
     globalThis.setTimeout(resolve, 0);
   }).then((r) => r);
@@ -168,8 +120,11 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  // The computer's clock is 10 minutes slow: the countdown must follow the server.
-  vi.useFakeTimers({ now: base });
+  // Fake timers pinned at the server-clocked base. `shouldAdvanceTime` keeps the
+  // clock moving with real time so testing-library's findBy/waitFor polling
+  // (faked timers that would otherwise never fire) and user-event's keystrokes
+  // resolve naturally, while explicit advanceTimersByTime* calls stay available.
+  vi.useFakeTimers({ now: base, shouldAdvanceTime: true });
   saveAnswer.mockImplementation(
     (position: number, answer: string | null, change: number) =>
       Promise.resolve({ position, answer, change_number: change, ignored: false }),
@@ -177,13 +132,15 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.useRealTimers();
+  if (typeof vi !== 'undefined' && vi.isFakeTimers()) {
+    vi.useRealTimers();
+  }
 });
 
 describe('CandidateQuizPage', () => {
   it('lists every question with saved answers and the time left on the server clock', async () => {
     getAttempt.mockResolvedValue(attempt());
-    renderPage();
+    await renderPage();
 
     expect(await screen.findByText('Which colour is the earth conductor?')).toBeInTheDocument();
     expect(screen.getByText('An 11 kV line can be worked on live.')).toBeInTheDocument();
@@ -195,7 +152,7 @@ describe('CandidateQuizPage', () => {
   it('saves an answer the moment it is chosen, numbering the change', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     getAttempt.mockResolvedValue(attempt());
-    renderPage();
+    await renderPage();
 
     await user.click(await screen.findByLabelText(/Green and yellow/));
     await waitFor(() => expect(saveAnswer).toHaveBeenCalledWith(1, 'B', 1));

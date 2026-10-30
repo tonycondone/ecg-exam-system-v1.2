@@ -27,6 +27,22 @@ class Subject extends Model
         return $this->belongsTo(JobRole::class);
     }
 
+    /**
+     * Stable shape of a subject row as recorded in audit log new_values/old_values,
+     * so columns added later do not silently expand the payload.
+     */
+    public function toArrayWithDefaults(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'code' => $this->code,
+            'description' => $this->description,
+            'status' => $this->status,
+            'job_role_id' => $this->job_role_id,
+        ];
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class);

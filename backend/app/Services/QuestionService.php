@@ -37,7 +37,7 @@ class QuestionService
 
             $question->update(['current_version_id' => $version->id]);
 
-            AuditLogService::log($author, 'question.created', $question, null, $question->toArray());
+            AuditLogService::log($author, 'question.created', $question, null, $question->toArrayWithDefaults());
 
             return $question->fresh(['currentVersion']);
         });
@@ -58,7 +58,7 @@ class QuestionService
         }
 
         return DB::transaction(function () use ($question, $data, $editor) {
-            $old = $question->toArray();
+            $old = $question->toArrayWithDefaults();
 
             $nextVersionNumber = $question->versions()->max('version_number') + 1;
             $version = $this->createVersion($question, $data, $editor, $nextVersionNumber);
@@ -80,7 +80,7 @@ class QuestionService
 
             $question->update($updates);
 
-            AuditLogService::log($editor, 'question.updated', $question, $old, $question->fresh()->toArray());
+            AuditLogService::log($editor, 'question.updated', $question, $old, $question->fresh()->toArrayWithDefaults());
 
             return $question->fresh(['currentVersion']);
         });
@@ -92,14 +92,14 @@ class QuestionService
             throw new RuntimeException('Only draft questions can be submitted for review.');
         }
 
-        $old = $question->toArray();
+        $old = $question->toArrayWithDefaults();
 
         $question->update([
             'status' => QuestionStatus::Pending,
             'submitted_at' => now(),
         ]);
 
-        AuditLogService::log($submitter, 'question.submitted', $question, $old, $question->toArray());
+        AuditLogService::log($submitter, 'question.submitted', $question, $old, $question->toArrayWithDefaults());
 
         return $question->fresh(['currentVersion']);
     }
@@ -115,7 +115,7 @@ class QuestionService
         }
 
         return DB::transaction(function () use ($question, $reviewer, $comment) {
-            $old = $question->toArray();
+            $old = $question->toArrayWithDefaults();
 
             Approval::create([
                 'question_id' => $question->id,
@@ -131,7 +131,7 @@ class QuestionService
                 'approved_at' => now(),
             ]);
 
-            AuditLogService::log($reviewer, 'question.approved', $question, $old, $question->fresh()->toArray());
+            AuditLogService::log($reviewer, 'question.approved', $question, $old, $question->fresh()->toArrayWithDefaults());
 
             return $question->fresh(['currentVersion']);
         });
@@ -149,7 +149,7 @@ class QuestionService
         }
 
         return DB::transaction(function () use ($question, $reviewer, $comment) {
-            $old = $question->toArray();
+            $old = $question->toArrayWithDefaults();
 
             Approval::create([
                 'question_id' => $question->id,
@@ -165,7 +165,7 @@ class QuestionService
                 'rejected_at' => now(),
             ]);
 
-            AuditLogService::log($reviewer, 'question.rejected', $question, $old, $question->fresh()->toArray());
+            AuditLogService::log($reviewer, 'question.rejected', $question, $old, $question->fresh()->toArrayWithDefaults());
 
             return $question->fresh(['currentVersion']);
         });
@@ -183,7 +183,7 @@ class QuestionService
             throw new RuntimeException('Only approved or rejected questions can be archived.');
         }
 
-        $old = $question->toArray();
+        $old = $question->toArrayWithDefaults();
 
         // The pre-archive status is not stored in a new column: restore()
         // later derives it from the workflow timestamps (approved_at set
@@ -192,7 +192,7 @@ class QuestionService
 
         $question->update(['status' => QuestionStatus::Archived]);
 
-        AuditLogService::log($archiver, 'question.archived', $question, $old, $question->fresh()->toArray());
+        AuditLogService::log($archiver, 'question.archived', $question, $old, $question->fresh()->toArrayWithDefaults());
 
         return $question->fresh(['currentVersion']);
     }
@@ -210,7 +210,7 @@ class QuestionService
             throw new RuntimeException('Only archived questions can be restored.');
         }
 
-        $old = $question->toArray();
+        $old = $question->toArrayWithDefaults();
 
         $restoredStatus = $question->approved_at !== null
             ? QuestionStatus::Approved
@@ -225,7 +225,7 @@ class QuestionService
 
         $question->update(['status' => $restoredStatus]);
 
-        AuditLogService::log($restorer, 'question.restored', $question, $old, $question->fresh()->toArray());
+        AuditLogService::log($restorer, 'question.restored', $question, $old, $question->fresh()->toArrayWithDefaults());
 
         return $question->fresh(['currentVersion']);
     }

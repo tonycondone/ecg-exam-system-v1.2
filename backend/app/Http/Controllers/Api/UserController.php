@@ -79,7 +79,7 @@ class UserController extends Controller
         // The admin chose this password, so the user must replace it with one only they know on first login.
         $user->forceFill(['must_change_password' => true])->save();
 
-        AuditLogService::log($request->user(), 'user.created', $user, null, $user->toArray());
+        AuditLogService::log($request->user(), 'user.created', $user, null, $user->toArrayWithDefaults());
 
         return $this->success(new UserResource($user), 'User created.', 201);
     }
@@ -132,10 +132,10 @@ class UserController extends Controller
             ], 422);
         }
 
-        $old = $user->toArray();
+        $old = $user->toArrayWithDefaults();
         $user->update($data);
 
-        AuditLogService::log($request->user(), 'user.updated', $user, $old, $user->toArray());
+        AuditLogService::log($request->user(), 'user.updated', $user, $old, $user->toArrayWithDefaults());
 
         return $this->success(new UserResource($user->load('directorate')), 'User updated.');
     }
@@ -202,7 +202,7 @@ class UserController extends Controller
     {
         $this->authorize('delete', $user);
 
-        $old = $user->toArray();
+        $old = $user->toArrayWithDefaults();
         $user->delete();
 
         AuditLogService::log($request->user(), 'user.deleted', $user, $old, null);

@@ -62,6 +62,26 @@ class Question extends Model
         return $this->belongsTo(Subject::class);
     }
 
+    /**
+     * Stable shape of a question row as recorded in audit log new_values/old_values,
+     * so columns added later do not silently expand the payload.
+     */
+    public function toArrayWithDefaults(): array
+    {
+        return [
+            'id' => $this->id,
+            'directorate_id' => $this->directorate_id,
+            'job_role_id' => $this->job_role_id,
+            'subject_id' => $this->subject_id,
+            'created_by' => $this->created_by,
+            'current_version_id' => $this->current_version_id,
+            'status' => $this->status?->value,
+            'submitted_at' => $this->submitted_at?->toIso8601String(),
+            'approved_at' => $this->approved_at?->toIso8601String(),
+            'rejected_at' => $this->rejected_at?->toIso8601String(),
+        ];
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

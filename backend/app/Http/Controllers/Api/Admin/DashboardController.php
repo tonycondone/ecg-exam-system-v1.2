@@ -56,7 +56,7 @@ class DashboardController extends Controller
 
         $recent = AuditLog::query()
             ->whereIn('entity_type', AuditDescriber::ACCOUNT_ENTITIES)
-            ->whereNotIn('action', [...AuditDescriber::SIGN_IN_ACTIONS, 'auth.logout'])
+            ->whereNotIn('action', [...AuditDescriber::SIGN_IN_ACTIONS, ...AuditDescriber::CANDIDATE_SESSION_ACTIONS, 'auth.logout'])
             ->latest('created_at')->latest('id')
             ->limit(6)
             ->get();
