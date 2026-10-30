@@ -1,0 +1,138 @@
+; PHP-FPM pool for the ECG Question Bank exam hall
+; For use with upstream "php" in the nginx site config in deploy/nginx/ecg-exam.
+;
+; Sizing notes and assumptions are in the comments. They are not claims about
+; this specific codebase's measured performance; they are a starting point to
+; validate with a staging load test (tools/loadtest/).
+;
+; Assumptions used for the defaults below:
+;   - Peak concurrent HTTP clients from candidates: ~500 (brief target).
+;   - At steady state most of those clients are polling /candidate/attempt/clock
+;     every 30 s and retrying failed answer saves every 3 s when the server is
+;     unreachable. The poll rate is the steady background load; the retry rate
+;     is bursty and is what PHP-FPM really needs headroom for.
+;   - Average wall-clock request time seen in the repo's local notes was in the
+;     tens of milliseconds after warm-up, but that was artisan serve against a
+;     local dev box. For the pool sizing below I assume a pessimistic 150 ms
+;     average for candidate requests under real load once DB, Redis and app
+;     boot cost are included. Treat 150 ms as an assumption, not a measurement.
+;   - Per-PHP-process memory: a Laravel app of this size commonly lands around
+;     60-120 MB resident per worker after boot. I use 100 MB as the planning
+;     assumption unless you have a measured pmap/resident number from staging.
+;
+; Peak request rate planning (assumptions, refine with staging numbers):
+;   - clock polls:   500 clients / 30 s = ~16.7 req/s  (steady)
+;   - answer saves:  ~10 answers per candidate over a 30 min quiz is ~0.0056
+;                     saves/s/candidate, i.e. ~2.8 req/s averaged, but it is
+;                     bursty at the start and around each click.
+;   - retries:       when a candidate's save fails it retries every 3 s, so a
+;                     badly connected sub-population can briefly add a lot of
+;                     load. The per-candidate rate limiter in the app already
+;                     caps this to about 4 req/s per candidate.
+;
+; A conservative planning number for the whole candidate burst is ~30-60 req/s
+; sustained with short spikes higher than that during sign-in start-up and during
+; any network trouble that triggers retries. PHP-FPM does not need to run one
+; worker per HTTP client; it needs enough workers to absorb concurrent requests
+; during a spike without piling up in the queue.
+;
+; If average request time is 150 ms (0.15 s), one worker can service about
+; 1 / 0.15 = ~6.7 requests/s. To handle a 60 req/s spike with every request
+; served immediately you would need about 60 / 6.7 = ~9 workers doing candidate
+; work; to absorb queueing, retries and admin traffic with headroom I set the
+; pool well above that minimum. The concrete default below uses 32 workers
+; because it is a reasonable production starting point for one app server under
+; this load, not because the arithmetic says exactly 32.
+;
+; IMPORTANT: if your measured per-worker memory under load is 100 MB, 32 workers
+; is about 3.2 GB of PHP process RAM before OS, nginx, MySQL client buffers and
+; Redis connections. If the host does not have that headroom, reduce
+; pm.max_children and instead reduce average request time (cache, indexes, Redis
+; sessions, OPcache) or add a second app server.
+
+[ecg-exam]
+
+; Assume one app server per pool. pm = dynamic lets you keep a smaller footprint
+; at quiet times while still having workers ready for the exam start spike.
+pm = dynamic
+
+; The upper bound on concurrent PHP processes for this pool. This is the number
+; that should be coordinated with:
+;   - the MySQL max_connections on the DB host (PHP workers need DB connections)
+;   - Redis connections for sessions and cache
+;   - OS file descriptor limits for this pool's user
+;
+; Default here is intended as a starting point for one app server under ~500
+; concurrent candidate clients, not a claim that 32 is the exact answer.
+pm.max_children = 32
+
+; Start workers at a level that can absorb the exam start-up spike without
+; constantly spawning. With pm.max_children = 32, a common starting shape is
+; start_servers around a quarter to a third of the max.
+pm.start_servers = 8
+
+; Keep a small buffer of spare workers so traffic bursts do not immediately hit
+; the spawn path.
+pm.min_spare_servers = 4
+pm.max_spare_servers = 12
+
+; Recycle workers before memory leaks or corrupted state accumulate. At exam time
+; you may want this higher so a running quiz is not disturbed; outside exam time
+; you can be more aggressive.
+pm.max_requests = 500
+
+; Timeouts. These are about protecting workers from slow clients and slow
+; backends, not about the app's own business logic.
+;
+; request_terminate_timeout: hard cap on a single request. If a candidate save
+; or clock poll ever hangs, do not let one bad request pin a worker forever.
+; 60 s is generous for an API that should normally finish in well under a second.
+request_terminate_timeout = 60s
+
+; The upstream nginx keepalive timeout should be <= this so idle PHP-FPM
+; connections are not held open longer than nginx expects.
+pm.process_idle_timeout = 10s
+
+; Slow log. Very useful during load-test validation: if p95 latency climbs,
+; look here first to see whether it is the app, the DB, or Redis.
+slowlog = /var/log/php-fpm/ecg-exam-slow.log
+request_slowlog_timeout = 5s
+
+; Log format that includes the remote address. Behind a trusted proxy, the
+; trusted-proxy handling in the app (AppServiceProvider) is what makes
+; $remote_addr meaningful for rate limiting and audit logs; this pool config
+; just needs to log whatever PHP sees.
+catch_workers_output = yes
+decorate_workers_output = no
+
+; Where to put the socket. Adjust the path to your OS packaging convention.
+; The nginx site config references this socket. (The PID file is a global
+; setting in php-fpm.conf, not a pool setting: PHP-FPM refuses to start if
+; `pid` is set here.)
+listen = /run/php/ecg-exam.sock
+listen.owner = www-data
+listen.group = www-data
+listen.mode = 0660
+
+; Per-worker env. Keep APP_ENV explicit so a misconfigured deploy does not
+; accidentally run production with debug on. APP_KEY and TRUSTED_PROXIES stay
+; in the app's .env: copying them from PHP-FPM's own environment would set them
+; to empty values whenever the service doesn't have them, and Laravel never
+; lets .env override a variable that is already set (no key = every request fails).
+env[APP_ENV] = production
+env[APP_DEBUG] = "false"
+
+; If your hosting runs the app as a dedicated user, set user/group here and
+; match nginx's fastcgi_pass permissions to it.
+user = www-data
+group = www-data
+
+; Optional: if you have many small pooled MySQL connections and see connection
+; churn at exam time, a PHP-level connection persist can help. Test it first;
+; it is not required by the brief and it is not a substitute for MySQL
+; max_connections sizing.
+; pm.connection_pooling = yes
+
+; If you need to bound the pool more tightly for a smaller host, scale this
+; whole shape down proportionally and re-check the MySQL connection budget in
+; deploy/DEPLOYMENT.md before the exam.

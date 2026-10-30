@@ -76,6 +76,21 @@ class Quiz extends Model
             : (int) $this->questionSet?->question_count;
     }
 
+    /**
+     * All question versions on this quiz's question set, in paper order.
+     */
+    public function questionVersions(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            GeneratedSetQuestion::class,
+            GeneratedSet::class,
+            'id',
+            'generated_set_id',
+            'generated_set_id',
+            'id',
+        )->orderBy('generated_set_questions.position');
+    }
+
     public function subject(): BelongsTo
     {
         return $this->belongsTo(Subject::class);

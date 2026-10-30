@@ -2,7 +2,8 @@
 
 Two applications, one repository:
 
-```backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API — auth, RBAC, business logic
+```text
+backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API — auth, RBAC, business logic
 frontend/  React 18 + TypeScript SPA — admin console + author/reviewer workspace
 ```
 
@@ -19,7 +20,9 @@ the backend. For background on what the system does, start with the repo root
   `fileinfo`, `xml`, `tokenizer`, `zip`. The `redis` extension is optional — only
   needed when `CACHE_STORE=redis`.
 - **Composer** 2.x.
-- **Node.js** 18+ (20 LTS recommended) with npm 9+.
+- **Node.js** 22.12+ (Vitest 5 on Node 22) with npm 9+, or the Node 24 toolchain
+  already in `frontend/package.json`. The repo was verified from Node 24.21.0 /
+  npm 11.19.0, but CI runs Node 22 for Vitest compatibility.
 - **MySQL** 8.0+ (or MariaDB 10.5+), or SQLite for a zero-install local run.
 - **Redis** 7+ for production cache and sessions; optional locally.
 - **Git**.
@@ -38,7 +41,7 @@ git clone <repo>
 cd <repo>
 ```
 
-The repo is on branch `v.2`. If you clone a different branch, adjust accordingly.
+The repo is on branch `main`. Adjust if you checked out a different branch.
 
 ## Step 2 — Backend install
 
@@ -222,7 +225,7 @@ runbook, not aspirational values.
 | Frontend `node_modules` | Present (`frontend/node_modules`) |
 | Frontend dev server on `:3000` | Not running at the time of writing — start with `npm run dev` |
 | Frontend Node | 24.21.0, npm 11.19.0 |
-| Frontend key packages | React 18.3.1, TypeScript 5.9.3, Vite 5.4.21, Vitest 2.1.9, React Router 6.30.6, TanStack Query 5.104.1, React Hook Form 7.89.0, Zod 3.25.76, Axios 1.20.0, SAPUI5 web components 2.27.2 |
+| Frontend key packages | React 18.3.1, TypeScript 5.9.3, Vite 7.3.7, Vitest 5.0.5, React Router 7.18.4, TanStack Query 5.56.0, React Hook Form 7.53.0, Zod 4.6.6, Axios 1.7.0, SAPUI5 web components 2.27.2 |
 
 The backend was started with:
 
@@ -241,5 +244,19 @@ curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/up
 
 Do not use `php artisan serve` in production. Follow
 [backend/README.md](backend/README.md#production-deployment) and
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full production runbook: backups,
+[deploy/DEPLOYMENT.md](deploy/DEPLOYMENT.md) for the full production runbook: backups,
 Redis setup, migrations, frontend build, checks and rollback.
+
+## Setup mistakes this repo already fixed
+
+The README and runbooks once pointed at files and versions that no longer existed.
+They are fixed now. If a link or command still looks stale, search the repo root
+`README.md`, `backend/README.md`, `frontend/README.md` and `deploy/DEPLOYMENT.md`
+before assuming the docs are still wrong.
+
+- `requirements.md` / `TROUBLESHOOTING.md` were deleted after 10+ files still linked to them; their content is now covered by the current README files.
+- `backend/README.md` no longer claims Laravel 11 or a required `redis` PHP extension.
+- The local `.env` example now uses `DB_DATABASE`, matching `.env.example`.
+- `node_modules/.vite/` is now ignored, and the stale Vitest cache that was tracked in git is gone.
+- `frontend/vite.config.ts` and the committed `frontend/vite.config.js` both serve the security headers on the dev and preview servers.
+- CI now runs on Node 22 and a PHP matrix (8.2 / 8.5), not a stale single-version config.
