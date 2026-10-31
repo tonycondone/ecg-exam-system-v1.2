@@ -17,8 +17,8 @@ exams through a browser.
 Two applications, one repository:
 
 ```text
-backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API — auth, RBAC, business logic
-frontend/  React 18 + TypeScript SPA — admin console + author/reviewer workspace
+backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API. Auth, RBAC, and business logic.
+frontend/  React 18 + TypeScript SPA. Admin console and author/reviewer workspace.
 ```
 
 The backend serves `/api/v1` and exposes a Laravel health endpoint at `/up`. The
@@ -30,7 +30,7 @@ the backend.
 - **PHP** 8.5.12+ (8.2.35 / 8.3.36 / 8.4.27 minimum; older releases need 8.2.35+
   to avoid PHP2Shell flaws, CVE-2026-109618/109619) with `mbstring`, `bcmath`,
   `openssl`, `pdo_mysql`, `pdo_sqlite`, `sqlite3`, `curl`, `dom`, `fileinfo`,
-  `xml`, `tokenizer`, `zip`. The `redis` extension is optional — only needed when
+  `xml`, `tokenizer`, `zip`. The `redis` extension is optional. Only needed when
   `CACHE_STORE=redis`.
 - **Composer** 2.x.
 - **Node.js** 22.12+ (Vitest 5 on Node 22) with npm 9+, or the Node 24 toolchain
@@ -111,7 +111,7 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:3000
 ```
 
 A running Vite dev server returns `200` (or `304` for cached assets). Port 3000
-is `strictPort` on purpose — if anything else is using it, Vite fails loudly
+is `strictPort` on purpose. If anything else is using it, Vite fails loudly
 rather than silently moving to 3001.
 
 ## Run the checks
@@ -155,7 +155,7 @@ cd tools
 
 `verify.ps1` runs backend Pint + PHPUnit and frontend ESLint + `tsc -b` + Vitest
 + Vite production build, then prints a pass/fail table and exits 1 if anything
-failed. Run it from anywhere — it locates the repository from its own path.
+failed. Run it from anywhere. It locates the repository from its own path.
 
 > `php artisan test` runs against the SQLite in-memory database from
 > `phpunit.xml`. CI runs against MySQL + Redis service containers. A green local
@@ -184,8 +184,8 @@ CORS_ALLOWED_ORIGINS=http://localhost:3000
 PASSWORD_BREACH_CHECK=false
 ```
 
-Do not run `php artisan migrate --seed` outside `local`/`testing` environments —
-the seeder intentionally does not create bootstrap users or sample data elsewhere.
+Do not run `php artisan migrate --seed` outside `local`/`testing` environments.
+The seeder intentionally does not create bootstrap users or sample data elsewhere.
 
 See [backend/README.md](backend/README.md) for the full local `.env` value table
 and why each value matters.
@@ -199,17 +199,30 @@ backups, Redis setup, migrations, frontend build, checks and rollback.
 
 ## Troubleshooting
 
-- **Fresh clone 500s everywhere — "Please provide a valid cache path"**:
+Grouped by where things go wrong. Each entry is the symptom first, then the fix.
+
+**No `.env` / wrong `.env` shape**
+
+- **Fresh clone 500s everywhere. "Please provide a valid cache path"**:
   the storage skeleton placeholders are now tracked; make sure `storage` and
   `bootstrap/cache` are writable by the account running the app.
+- **Every backend request returns 500: "No application encryption key has been specified"**:
+  run `php artisan key:generate`.
+- **`.env` was the raw template (placeholder DB, production mode, Redis without phpredis)**:
+  use the local `.env` values (SQLite + `CACHE_STORE=file`).
+- **Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local`**:
+  Laravel loads `.env.{APP_ENV}`. Rename any stray `.env.local` away.
+- **All tests report "warnings" with exit 0**:
+  this happens with a missing `backend/.env`. The warnings mask real failures.
+  The suite is not actually green. Create `.env` the way CI does
+  (`cp .env.example .env; php artisan key:generate`) and rerun.
+
+**Tests**
+
 - **`php artisan test` exits 2 with "tests/Unit not found"**:
   `phpunit.xml` previously declared a `tests/Unit` suite that no longer exists;
   the stale suite was removed. If you still see this, check your local
   `phpunit.xml` has only the `Feature` suite.
-- **All tests report "warnings" with exit 0**:
-  this happens with a missing `backend/.env`. The warnings mask real failures —
-  the suite is not actually green. Create `.env` the way CI does
-  (`cp .env.example .env; php artisan key:generate`) and rerun.
 - **Session tests fail**:
   the localhost dev hosts are now pinned in `phpunit.xml`, so session tests no
   longer depend on the `.env` on disk. If they fail, make sure `phpunit.xml` still
@@ -217,46 +230,42 @@ backups, Redis setup, migrations, frontend build, checks and rollback.
   ```xml
   <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1"/>
   ```
-- **`composer install` dies on `ext-fileinfo` (and `ext-zip`)**:
-  enable both in `php.ini`, or avoid editing `php.ini` altogether by setting
-  `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before any PHP/Composer/artisan command.
-- **`composer` or `mysql` not on `PATH`**:
-  add their `bin` directories to `PATH`.
 - **Pint fails on `QuestionPolicy`**:
   an unused import was removed. Run `./vendor/bin/pint` to auto-fix; the codebase
   is now clean on 201 files.
 - **Two tests failed: `Class "App\Policies\AuditLogService" not found`**:
   a missing `use` statement in `QuestionPolicy` was added.
-- **Every backend request returns 500: "No application encryption key has been specified"**:
-  run `php artisan key:generate`.
-- **`.env` was the raw template (placeholder DB, production mode, Redis without phpredis)**:
-  use the local `.env` values (SQLite + `CACHE_STORE=file`).
-- **Stray `backend/.env.local` silently overrode `.env` when `APP_ENV=local`**:
-  Laravel loads `.env.{APP_ENV}`. Rename any stray `.env.local` away.
-- **npm 11 blocks the `esbuild` postinstall script**:
-  this is a warning only. If a build ever fails, run
-  `npm install-scripts approve esbuild`.
-- **README claimed Laravel 11 and a required `redis` PHP extension**:
-  corrected. The `redis` PHP extension is optional — only needed when
-  `CACHE_STORE=redis`.
 - **Migration used MySQL-only `NOW()`/`CONCAT()` and failed on SQLite tests**:
   the backfills are driver-aware, branching on `getDriverName()`. If you add a new
   migration that uses MySQL functions, branch on the driver name.
 - **Backend 422 field error `setError`'d but rendered nowhere**:
   every `setError` target gets a visible `<FormField error=…>` sink, with a test.
-- **`requirements.md` or `TROUBLESHOOTING.md` referenced but missing**:
-  those files were deleted while 10+ files still linked to them; their content is
-  now covered by the repo root `README.md`, `backend/README.md`,
-  `frontend/README.md` and [deploy/DEPLOYMENT.md](deploy/DEPLOYMENT.md).
+
+**Composer / PHP setup**
+
+- **`composer install` dies on `ext-fileinfo` (and `ext-zip`)**:
+  enable both in `php.ini`, or avoid editing `php.ini` altogether by setting
+  `PHP_INI_SCAN_DIR=<repo>/tools/php-ini` before any PHP/Composer/artisan command.
+- **`composer` or `mysql` not on `PATH`**:
+  add their `bin` directories to `PATH`.
+
+**Frontend**
+
 - **No frontend dev server on port 3000**:
   start it: `cd frontend && npm run dev`. Port 3000 is `strictPort`, so if it
-  fails with "port already in use", something else is on 3000 — stop that process
+  fails with "port already in use", something else is on 3000. Stop that process
   or choose a different approach.
+- **npm 11 blocks the `esbuild` postinstall script**:
+  this is a warning only. If a build ever fails, run
+  `npm install-scripts approve esbuild`.
+
+**Backend server**
+
 - **Backend will not start on port 8000**:
   something is already on 8000, or the previous `artisan serve` did not shut down
   cleanly. On the machine this file was written from, the official PHP built-in
   server (`artisan serve`) occasionally hung the incoming connection on Windows
-  rather than refusing it — the symptom was a curl that connected but timed out
+  rather than refusing it. The symptom was a curl that connected but timed out
   with 0 bytes received. In that case, kill the stale process (look for `artisan
   serve` on port 8000) and restart. The health endpoint is the reliable check:
   ```bash
@@ -264,20 +273,30 @@ backups, Redis setup, migrations, frontend build, checks and rollback.
   ```
   Use a timeout (`-m 5`) so a hung server does not hang your shell.
 
+**Docs**
+
+- **`requirements.md` or `TROUBLESHOOTING.md` referenced but missing**:
+  those files were deleted while 10+ files still linked to them; their content is
+  now covered by the repo root `README.md`, `backend/README.md`,
+  `frontend/README.md` and [deploy/DEPLOYMENT.md](deploy/DEPLOYMENT.md).
+- **README claimed Laravel 11 and a required `redis` PHP extension**:
+  corrected. The `redis` PHP extension is optional. Only needed when
+  `CACHE_STORE=redis`.
+
 ## Docs
 
-- [backend/README.md](backend/README.md) — backend install, `.env` table,
+- [backend/README.md](backend/README.md): backend install, `.env` table,
   migrations, production deployment pointer.
-- [deploy/DEPLOYMENT.md](deploy/DEPLOYMENT.md) — production nginx + PHP-FPM
+- [deploy/DEPLOYMENT.md](deploy/DEPLOYMENT.md): production nginx + PHP-FPM
   sizing for ~500 concurrent candidates, setup order, pre-exam checklist.
-- [deploy/README.md](deploy/README.md) — what the deploy package adds and what
+- [deploy/README.md](deploy/README.md): what the deploy package adds and what
   is still unverified.
-- [docs/api-reference.md](docs/api-reference.md) — API overview; run
+- [docs/api-reference.md](docs/api-reference.md): API overview. Run
   `php artisan route:list --path=api/v1` for the full route list.
-- [SECURITY.md](SECURITY.md) — RBAC roles, Sanctum, CSP headers, dependency
+- [SECURITY.md](SECURITY.md): RBAC roles, Sanctum, CSP headers, dependency
   security, vulnerability reporting.
-- [how-to-run.md](how-to-run.md) — short pointer to this README.
+- [how-to-run.md](how-to-run.md): short pointer to this README.
 
 ## License
 
-MIT — see [backend/composer.json](backend/composer.json).
+MIT. See [backend/composer.json](backend/composer.json).
