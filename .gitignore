@@ -59,3 +59,4 @@ docs/DEPLOYMENT.md
 tools/start-servers.sh
 .dev.md
 CHANGES.md
+verify.sh
