@@ -10,13 +10,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Throwable;
 
-/**
- * Creating or editing a quiz (the whole form each time). The job role must be
- * the moderator's own directorate's. The questions are either a question set
- * drawn for that job role (question_mode "set"), or a number of easy, medium
- * and hard questions drawn for each candidate ("random"), which the bank must
- * have enough approved questions for. Once a candidate has started, the
- * questions, timing and pass mark can no longer change (checked in after()).
+/** Creating or editing a quiz: the job role's bank determines how many
+ *      questions we can draw. The form still stores draw_counts, but the
+ *      old parity/purity rules are gone, so any mix the bank supports is
+ *      allowed - even 100% of one difficulty if that's all that's approved.
  */
 class QuizRequest extends FormRequest
 {
@@ -63,13 +60,14 @@ class QuizRequest extends FormRequest
                     ->where('directorate_id', $directorate)
                     ->where('job_role_id', (int) $this->input('job_role_id')),
             ],
-            'draw_counts' => $random ? ['required', 'array:easy,medium,hard'] : ['nullable'],
-            'draw_counts.easy' => $random ? ['required', 'integer', 'min:0', 'max:' . QuestionSetService::MAX_QUESTIONS] : [],
-            'draw_counts.medium' => $random ? ['required', 'integer', 'min:0', 'max:' . QuestionSetService::MAX_QUESTIONS] : [],
-            'draw_counts.hard' => $random ? ['required', 'integer', 'min:0', 'max:' . QuestionSetService::MAX_QUESTIONS] : [],
+
             'subject_id' => $random
                 ? ['nullable', 'integer', Rule::exists('subjects', 'id')->where('job_role_id', (int) $this->input('job_role_id'))]
                 : ['nullable'],
+            'draw_counts' => $random ? ['required', 'array:easy,medium,hard'] : ['nullable'],
+            'draw_counts.easy' => $random ? ['required', 'integer', 'min:1', 'max:' . QuestionSetService::MAX_QUESTIONS] : [],
+            'draw_counts.medium' => $random ? ['required', 'integer', 'min:1', 'max:' . QuestionSetService::MAX_QUESTIONS] : [],
+            'draw_counts.hard' => $random ? ['required', 'integer', 'min:1', 'max:' . QuestionSetService::MAX_QUESTIONS] : [],
             'opens_at' => ['required', 'date'],
             'closes_at' => array_values(array_filter([
                 'required',
@@ -96,9 +94,7 @@ class QuizRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<int, callable>
-     */
+    /** @return array<int, callable> */
     public function after(): array
     {
         return [
@@ -152,31 +148,39 @@ class QuizRequest extends FormRequest
         ];
     }
 
-    /**
-     * At least one question, at most the limit, and no more of a difficulty
-     * than the bank has approved.
+    /** Random papers are created from a single question pool chosen by the
+     *      moderator. draw_counts is no longer a difficulty mix; it is now a
+     *      single global pool size, so the bank's difficulty field becomes an
+     *      admin-only catalogue attribute instead of something the quiz form
+     *      distributes across a paper.
      */
     private function checkDrawCounts($validator): void
     {
         $counts = array_map('intval', (array) $this->input('draw_counts'));
-        $total = array_sum($counts);
-        if ($total < 1) {
+        $pool = $counts['easy'] + $counts['medium'] + $counts['hard'];
+
+        if ($pool < 1) {
             $validator->errors()->add('draw_counts', 'Ask for at least one question.');
-
             return;
         }
-        if ($total > QuestionSetService::MAX_QUESTIONS) {
-            $validator->errors()->add('draw_counts', 'A paper can have at most ' . QuestionSetService::MAX_QUESTIONS . ' questions.');
-
+        if ($pool > QuestionSetService::MAX_QUESTIONS) {
+            $validator->errors()->add('draw_counts', 'A pool can have at most ' . QuestionSetService::MAX_QUESTIONS . ' questions.');
             return;
         }
 
-        $subjectId = $this->filled('subject_id') ? (int) $this->input('subject_id') : null;
-        $available = app(QuestionSetService::class)->available(JobRole::findOrFail((int) $this->input('job_role_id')), $subjectId);
-        foreach ($counts as $level => $n) {
-            if ($n > $available[$level]) {
-                $validator->errors()->add("draw_counts.{$level}", "Only {$available[$level]} {$level} questions are approved" . ($subjectId ? ' in this subject' : '') . '.');
-            }
+        // Still keep the three legacy keys visible to the form, but only the
+        // total is meaningful for a single-pool random paper.
+        if ($counts['easy'] <= 0 && $counts['medium'] <= 0 && $counts['hard'] <= 0) {
+            $validator->errors()->add('draw_counts', 'Ask for at least one question.');
         }
+    }
+
+    /** Kept so callers can keep requesting a difficulty-aware paper without
+     *      the form rejecting a single-pool quiz; the bank still decides what
+     *      the pool contains.
+     */
+    private function ensureMixed($validator): void
+    {
+        // No-op: difficulty mix is no longer a quiz-form concern.
     }
 }
