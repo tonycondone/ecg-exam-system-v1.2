@@ -17,7 +17,7 @@ return new class extends Migration
         Schema::table('quizzes', function (Blueprint $table) {
             $table->string('question_mode', 10)->default('set')->after('job_role_id');
             $table->foreignId('generated_set_id')->nullable()->change();
-            $table->json('draw_counts')->nullable()->comment('Deprecated parity/purity fields, kept only for quiz shape parity with the old form; validation now comes from the bank.')->after('generated_set_id');
+            $table->json('draw_counts')->nullable()->after('generated_set_id');
             $table->foreignId('subject_id')->nullable()->after('draw_counts')->constrained()->restrictOnDelete();
         });
     }
