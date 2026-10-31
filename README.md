@@ -1,4 +1,18 @@
-# ECG Question Bank
+# ECG Question Bank & Examination System
+
+<div align="center">
+
+![Backend language](https://img.shields.io/badge/backend-PHP%208.5-777BB4?logo=php&logoColor=white)
+![Frontend](https://img.shields.io/badge/frontend-React%2018%20%2B%20TypeScript-61DAFB?logo=react&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?logo=laravel&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![Status](https://img.shields.io/badge/status-stable-green)
+
+</div>
+
+A question bank and examination system for ECG Training Centre: authors write and
+review questions, admins run quizzes for candidates, and candidates sit timed
+exams through a browser.
 
 Two applications, one repository:
 
@@ -28,16 +42,14 @@ the backend.
 If `php.ini` needs admin rights to edit, set `PHP_INI_SCAN_DIR=<repo>/tools/php-ini`
 before running any PHP, Composer or artisan command.
 
-## Step 1 — Clone
+## Quick start
 
 ```bash
-git clone <repo>
-cd <repo>
+git clone https://github.com/tonycondone/ecg-exam-system-v1.2.git
+cd ecg-exam-system-v1.2
 ```
 
-The repo is on branch `main`.
-
-## Step 2 — Backend install
+### Backend
 
 ```bash
 cd backend
@@ -48,50 +60,14 @@ touch database/database.sqlite
 php artisan migrate --seed
 ```
 
-For a zero-install local run, `.env` must be local-shaped:
-
-```dotenv
-APP_ENV=local
-APP_DEBUG=true
-APP_URL=http://localhost:8000
-
-DB_CONNECTION=sqlite
-DB_DATABASE=database/database.sqlite
-
-CACHE_STORE=file
-QUEUE_CONNECTION=sync
-SESSION_DRIVER=file
-SESSION_SECURE_COOKIE=false
-
-SANCTUM_STATEFUL_DOMAINS=localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1
-CORS_ALLOWED_ORIGINS=http://localhost:3000
-
-PASSWORD_BREACH_CHECK=false
-```
-
-Do not run `php artisan migrate --seed` outside `local`/`testing` environments —
-the seeder intentionally does not create bootstrap users or sample data elsewhere.
-
-The local seeder creates a Superadmin (IT) with credentials
-`it-admin@ecg-exam.local` / `password`. The account is marked to require a
-password change at sign-in and to enrol an authenticator app.
-
-To bootstrap the first Superadmin (IT) in a deployed environment instead of seeding,
-run `php artisan user:create-superadmin` in an authenticated deployment console.
-
-## Step 3 — Frontend install
+### Frontend
 
 ```bash
 cd frontend
 npm ci
 ```
 
-No `.env.local` is needed for the default local flow: the Vite dev server
-proxies `/api` and `/sanctum` to `127.0.0.1:8000`, so the browser stays
-same-origin for Sanctum cookies. To point the SPA at a different backend, create
-`.env.local` with `VITE_API_BASE_URL=<backend-url>/api/v1` (no trailing slash).
-
-## Step 4 — Run
+### Run
 
 Two terminal windows:
 
@@ -113,11 +89,12 @@ npm run dev
 
 Starts on `http://localhost:3000`.
 
-Open `http://localhost:3000`, sign in with the seeded Superadmin (IT) credentials,
-then enter the six-digit TOTP code from your authenticator app. First sign-in also
-forces a password change and 2FA enrolment.
+Open `http://localhost:3000`, sign in with the seeded Superadmin (IT) credentials
+(`it-admin@ecg-exam.local` / `password`), then enter the six-digit TOTP code from
+your authenticator app. First sign-in also forces a password change and 2FA
+enrolment.
 
-## Step 5 — Verify
+## Verify
 
 ### Backend health
 
@@ -135,10 +112,9 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:3000
 
 A running Vite dev server returns `200` (or `304` for cached assets). Port 3000
 is `strictPort` on purpose — if anything else is using it, Vite fails loudly
-rather than silently moving to 3001, because the backend only accepts sign-in
-sessions from hosts listed in `SANCTUM_STATEFUL_DOMAINS`.
+rather than silently moving to 3001.
 
-## Step 6 — Run the checks
+## Run the checks
 
 Run the same checks CI runs, locally, before pushing.
 
@@ -154,8 +130,7 @@ php artisan test             # PHPUnit feature suite (SQLite in-memory, see phpu
 composer audit               # Dependency audit
 ```
 
-The feature suite is 277 tests / 1359 assertions against in-memory SQLite as
-configured in `phpunit.xml`. `phpunit.xml` also pins
+277 tests / 1359 assertions against in-memory SQLite. `phpunit.xml` pins
 `SANCTUM_STATEFUL_DOMAINS` to the localhost dev hosts so session tests do not
 depend on the `.env` on disk.
 
@@ -185,6 +160,35 @@ failed. Run it from anywhere — it locates the repository from its own path.
 > `php artisan test` runs against the SQLite in-memory database from
 > `phpunit.xml`. CI runs against MySQL + Redis service containers. A green local
 > run is not by itself proof CI will be green.
+
+## Local `.env` shape
+
+For a zero-install local run, `.env` must be local-shaped:
+
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://localhost:8000
+
+DB_CONNECTION=sqlite
+DB_DATABASE=database/database.sqlite
+
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
+SESSION_DRIVER=file
+SESSION_SECURE_COOKIE=false
+
+SANCTUM_STATEFUL_DOMAINS=localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1
+CORS_ALLOWED_ORIGINS=http://localhost:3000
+
+PASSWORD_BREACH_CHECK=false
+```
+
+Do not run `php artisan migrate --seed` outside `local`/`testing` environments —
+the seeder intentionally does not create bootstrap users or sample data elsewhere.
+
+See [backend/README.md](backend/README.md) for the full local `.env` value table
+and why each value matters.
 
 ## Production
 
@@ -259,3 +263,21 @@ backups, Redis setup, migrations, frontend build, checks and rollback.
   curl -s -m 5 -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/up
   ```
   Use a timeout (`-m 5`) so a hung server does not hang your shell.
+
+## Docs
+
+- [backend/README.md](backend/README.md) — backend install, `.env` table,
+  migrations, production deployment pointer.
+- [deploy/DEPLOYMENT.md](deploy/DEPLOYMENT.md) — production nginx + PHP-FPM
+  sizing for ~500 concurrent candidates, setup order, pre-exam checklist.
+- [deploy/README.md](deploy/README.md) — what the deploy package adds and what
+  is still unverified.
+- [docs/api-reference.md](docs/api-reference.md) — API overview; run
+  `php artisan route:list --path=api/v1` for the full route list.
+- [SECURITY.md](SECURITY.md) — RBAC roles, Sanctum, CSP headers, dependency
+  security, vulnerability reporting.
+- [how-to-run.md](how-to-run.md) — short pointer to this README.
+
+## License
+
+MIT — see [backend/composer.json](backend/composer.json).
