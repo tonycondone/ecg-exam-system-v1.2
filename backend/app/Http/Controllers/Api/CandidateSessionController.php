@@ -214,5 +214,4 @@ class CandidateSessionController extends Controller
             'result' => $attempt === null ? null : CandidateAttemptController::result($attempt),
         ];
     }
-
 }
