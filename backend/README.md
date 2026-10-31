@@ -27,24 +27,7 @@ CORS_ALLOWED_ORIGINS=http://localhost:3000
 PASSWORD_BREACH_CHECK=false
 ```
 
-The full local `.env` table and why each value matters is documented below.
-
-### `.env` value table
-
-| Value | Description |
-| --- | --- |
-| `APP_ENV` | Set to `local` for development mode |
-| `APP_DEBUG` | Set to `true` for detailed error messages |
-| `APP_URL` | Base URL for the application |
-| `DB_CONNECTION` | Database driver (sqlite for local, mysql for production) |
-| `DB_DATABASE` | Path to SQLite database file or MySQL connection details |
-| `CACHE_STORE` | Cache driver (file, redis, array) |
-| `QUEUE_CONNECTION` | Queue driver (sync for local) |
-| `SESSION_DRIVER` | Session driver (file for local) |
-| `SESSION_SECURE_COOKIE` | false for local development |
-| `SANCTUM_STATEFUL_DOMAINS` | Comma-separated list of allowed domains for Sanctum |
-| `CORS_ALLOWED_ORIGINS` | Allowed CORS origins for the frontend |
-| `PASSWORD_BREACH_CHECK` | Set to `false` for local development (disabled) |
+Each field is required in local shape; see `.env.example` for the full key set and the production-shaped defaults.
 
 ## Production-shaped `.env`
 
