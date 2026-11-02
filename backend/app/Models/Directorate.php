@@ -22,6 +22,21 @@ class Directorate extends Model
         return $this->hasMany(User::class);
     }
 
+    /**
+     * Stable shape of a directorate row as recorded in audit log new_values/old_values,
+     * so columns added later do not silently expand the payload.
+     */
+    public function toArrayWithDefaults(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'code' => $this->code,
+            'description' => $this->description,
+            'status' => $this->status,
+        ];
+    }
+
     public function jobRoles(): HasMany
     {
         return $this->hasMany(JobRole::class);

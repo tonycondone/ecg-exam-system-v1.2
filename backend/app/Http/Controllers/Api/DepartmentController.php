@@ -8,6 +8,7 @@ use App\Models\Department;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class DepartmentController extends Controller
 {
@@ -18,6 +19,7 @@ class DepartmentController extends Controller
         return $this->success(
             Department::query()
                 ->with('directorate')
+                ->orderBy('name')
                 ->paginate($this->perPage($request)),
         );
     }
@@ -33,7 +35,7 @@ class DepartmentController extends Controller
     {
         $department = Department::create($request->validated());
 
-        AuditLogService::log($request->user(), 'department.created', $department, null, $department->toArray());
+        AuditLogService::log($request->user(), 'department.created', $department, null, $department->toArrayWithDefaults());
 
         return $this->success($department, 'Department created.', 201);
     }
@@ -45,12 +47,14 @@ class DepartmentController extends Controller
         $data = $request->validate([
             'directorate_id' => ['sometimes', 'exists:directorates,id'],
             'name' => ['sometimes', 'string', 'max:255'],
-            'code' => ['sometimes', 'string', 'max:32', 'unique:departments,code,' . $department->id],
+            // Unique across departments, except this one: the edit form sends
+            // the department's own unchanged code with every save.
+            'code' => ['sometimes', 'string', 'max:32', Rule::unique('departments', 'code')->ignore($department)],
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', 'in:active,inactive'],
         ]);
 
-        $old = $department->toArray();
+        $old = $department->toArrayWithDefaults();
         $department->update($data);
 
         AuditLogService::log(
@@ -58,7 +62,7 @@ class DepartmentController extends Controller
             'department.updated',
             $department,
             $old,
-            $department->fresh()->toArray(),
+            $department->fresh()->toArrayWithDefaults(),
         );
 
         return $this->success($department, 'Department updated.');
@@ -68,7 +72,7 @@ class DepartmentController extends Controller
     {
         $this->authorize('delete', $department);
 
-        $old = $department->toArray();
+        $old = $department->toArrayWithDefaults();
         $department->delete();
 
         AuditLogService::log($request->user(), 'department.deleted', $department, $old, null);

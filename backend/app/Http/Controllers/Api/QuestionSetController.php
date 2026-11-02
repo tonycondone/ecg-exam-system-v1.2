@@ -57,7 +57,10 @@ class QuestionSetController extends Controller
 
         $docx = $document->build($set);
 
-        AuditLogService::log($request->user(), 'question_set.exported', $set, null, ['format' => 'docx']);
+        AuditLogService::log($request->user(), 'question_set.exported', $set, null, [
+            'format' => 'docx',
+            'question_count' => $set->question_count,
+        ]);
 
         return response($docx, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

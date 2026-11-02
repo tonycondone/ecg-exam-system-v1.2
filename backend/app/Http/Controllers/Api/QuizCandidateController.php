@@ -111,7 +111,10 @@ class QuizCandidateController extends Controller
                 ];
             });
 
-        AuditLogService::log($request->user(), 'quiz.results_exported', $quiz, null, ['rows' => count($rows) - 1]);
+        AuditLogService::log($request->user(), 'quiz.results_exported', $quiz, null, [
+            'rows' => count($rows) - 1,
+            'title' => $quiz->title,
+        ]);
 
         $name = Str::slug($quiz->title) ?: 'quiz';
 
@@ -231,6 +234,7 @@ class QuizCandidateController extends Controller
         });
 
         AuditLogService::log($user, 'quiz.candidates_added', $quiz, null, [
+            'title' => $quiz->title,
             'count' => $added,
             'file' => $data['file_name'] ?? null,
         ]);
@@ -256,6 +260,7 @@ class QuizCandidateController extends Controller
 
         // The candidate record itself is kept: candidate data is kept for good.
         AuditLogService::log($request->user(), 'quiz.candidate_removed', $quiz, [
+            'title' => $quiz->title,
             'candidate_id' => $candidate->id,
             'name' => $candidate->name,
             'email' => $candidate->email,
@@ -285,7 +290,10 @@ class QuizCandidateController extends Controller
 
         $this->queue($ids->all());
 
-        AuditLogService::log($request->user(), 'quiz.codes_sent', $quiz, null, ['count' => $ids->count()]);
+        AuditLogService::log($request->user(), 'quiz.codes_sent', $quiz, null, [
+            'title' => $quiz->title,
+            'count' => $ids->count(),
+        ]);
 
         return $this->success(
             ['queued' => $ids->count()],
@@ -309,6 +317,7 @@ class QuizCandidateController extends Controller
         $this->queue([$invitation->id]);
 
         AuditLogService::log($request->user(), 'quiz.code_resent', $quiz, null, [
+            'title' => $quiz->title,
             'candidate_id' => $invitation->candidate_id,
             'email' => $invitation->candidate->email,
         ]);

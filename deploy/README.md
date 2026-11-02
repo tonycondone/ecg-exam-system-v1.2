@@ -8,8 +8,6 @@ docs. The existing docs (`README.md`, `how-to-run.md`, `docs/DEPLOYMENT.md`,
 
 ## What this repo already is
 
-From the files in this repo:
-
 - Backend: Laravel 12 (`backend/README.md`, `backend/composer.lock` pinned to
   `laravel/framework v12.69.3`), PHP 8.5 target, REST API under `/api/v1`,
   Sanctum cookie sessions, candidate quiz flow under `/api/v1/candidate/*`.
@@ -36,22 +34,6 @@ From the files in this repo:
 A shorter checklist lives in `../docs/DEPLOYMENT.md`; this directory is the
 extended version with the nginx/PHP-FPM sizing.
 
-## What I am assuming
-
-These are marked in the files below with `PLACEHOLDER` or `[assumption]` and are
-summarized here so they are easy to find and correct.
-
-- One exam hall, one public IP for the candidates (NAT). Multi-hall and
-  multi-app-server scaling notes are included but not the primary target.
-- The app servers, nginx, MySQL and Redis are reachable from each other on
-  private networking; public clients only hit nginx.
-- Candidate traffic is HTTPS; the brief asks for secure cookies and trusted proxy
-  handling, which only makes sense behind TLS at the edge.
-- The frontend build is produced by `npm run build` in `frontend/` and copied
-  or mounted into the path nginx serves.
-- PHP process model is PHP-FPM, not `php artisan serve`.
-- Database is MySQL, not SQLite, for production load.
-
 ## Placeholder values used below
 
 Replace these before deploying. Do not deploy with the placeholders.
@@ -74,6 +56,22 @@ Replace these before deploying. Do not deploy with the placeholders.
 - `env/ecg-exam.env.example` — production `.env` shape for this deployment
 - `DEPLOYMENT.md` — setup order, sizing rationale, assumptions, pre-exam checklist,
   and load-test validation steps
+
+## Assumptions
+
+These are marked in the files below with `PLACEHOLDER` or `[assumption]` and are
+summarized here so they are easy to find and correct.
+
+- One exam hall, one public IP for the candidates (NAT). Multi-hall and
+  multi-app-server scaling notes are included but not the primary target.
+- The app servers, nginx, MySQL and Redis are reachable from each other on
+  private networking; public clients only hit nginx.
+- Candidate traffic is HTTPS; the brief asks for secure cookies and trusted proxy
+  handling, which only makes sense behind TLS at the edge.
+- The frontend build is produced by `npm run build` in `frontend/` and copied
+  or mounted into the path nginx serves.
+- PHP process model is PHP-FPM, not `php artisan serve`.
+- Database is MySQL, not SQLite, for production load.
 
 ## Rate limits already changed in the app
 

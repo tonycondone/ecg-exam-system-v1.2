@@ -14,11 +14,16 @@ Returns `200` when the application is running. Useful for load balancer health c
 
 All auth-related endpoints are under `/sanctum`.
 
-### API Routes
+### Full route list
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| GET | `/api/v1/...` | Various API resources |
+Run `php artisan route:list --path=api/v1` in the backend for the authoritative,
+current list of every endpoint, its method, middleware and signature. The routes
+live in `backend/routes/api.php` and are grouped under the `api/v1` prefix with
+the `auth:sanctum` middleware where noted.
+
+The candidate quiz flow lives under `/api/v1/candidate/*` and is the hot path:
+sign-in once, then a clock poll every 30 s and an answer save per question as the
+candidate clicks.
 
 ## Frontend Integration
 

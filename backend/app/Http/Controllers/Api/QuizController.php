@@ -63,7 +63,7 @@ class QuizController extends Controller
             'created_by' => $request->user()->id,
         ]);
 
-        AuditLogService::log($request->user(), 'quiz.created', $quiz, null, $quiz->toArray());
+        AuditLogService::log($request->user(), 'quiz.created', $quiz, null, $quiz->toArrayWithDefaults());
 
         return $this->success($this->present($quiz), 'Quiz created.', 201);
     }
@@ -80,10 +80,10 @@ class QuizController extends Controller
 
     public function update(QuizRequest $request, Quiz $quiz): JsonResponse
     {
-        $old = $quiz->toArray();
+        $old = $quiz->toArrayWithDefaults();
         $quiz->update($request->validated());
 
-        AuditLogService::log($request->user(), 'quiz.updated', $quiz, $old, $quiz->fresh()->toArray());
+        AuditLogService::log($request->user(), 'quiz.updated', $quiz, $old, $quiz->fresh()->toArrayWithDefaults());
 
         return $this->success($this->present($quiz), 'Quiz saved.');
     }
@@ -99,7 +99,7 @@ class QuizController extends Controller
             return $this->error('Candidates have already started this quiz, so it can no longer be deleted.', [], 422);
         }
 
-        $old = $quiz->toArray();
+        $old = $quiz->toArrayWithDefaults();
         $quiz->delete();
 
         AuditLogService::log($request->user(), 'quiz.deleted', $quiz, $old, null);

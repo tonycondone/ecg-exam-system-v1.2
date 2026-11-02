@@ -26,6 +26,48 @@ class QuizInvitation extends Model
     /** Wrong codes in a row before sign-in is blocked (until a new code is sent). */
     public const MAX_CODE_ATTEMPTS = 5;
 
+    /**
+     * The number of alphanumeric characters in an access code (shown as
+     * XXXX-XXXX, two groups of four).
+     */
+    public const CODE_LENGTH = 8;
+
+    /**
+     * Example access code shown to candidates in error messages and help text.
+     * Matches the format produced by AccessCode::generate() (two groups of four
+     * alphanumeric characters separated by a hyphen), so validation error text
+     * and the code example stay consistent.
+     */
+    public const ACCESS_CODE_EXAMPLE = 'K7PM-Q2XD';
+
+    /**
+     * Atomically bump the consecutive wrong-code count. Returns the new count.
+     *
+     * The increment is done in SQL so two concurrent sign-in attempts cannot
+     * both read the same old count, and the re-read tells us whether this
+     * attempt crossed the block threshold.
+     */
+    public function registerFailedCodeAttempt(): int
+    {
+        $this->increment('failed_code_attempts');
+
+        // Re-read the stored count: increment() only bumps this in-memory copy,
+        // which may be stale if another attempt landed in parallel.
+        $this->failed_code_attempts = (int) static::whereKey($this->getKey())
+            ->value('failed_code_attempts');
+
+        return $this->failed_code_attempts;
+    }
+
+    /**
+     * Clear the wrong-code count and unblock the invitation (called when a
+     * valid code is entered, or when a moderator sends a fresh code).
+     */
+    public function resetFailedCodeAttempts(): void
+    {
+        $this->forceFill(['failed_code_attempts' => 0, 'blocked_until' => null])->save();
+    }
+
     protected $fillable = [
         'quiz_id',
         'candidate_id',
@@ -76,5 +118,15 @@ class QuizInvitation extends Model
     public function isBlocked(): bool
     {
         return $this->blocked_until !== null && $this->blocked_until->isFuture();
+    }
+
+    /**
+     * Convenience flag used by the candidate sign-in flow: the quiz is still
+     * within its sit window, so a blocked invitation here is actively blocking
+     * a candidate who is trying to sit the test.
+     */
+    public function isBlocking(): bool
+    {
+        return $this->isBlocked();
     }
 }

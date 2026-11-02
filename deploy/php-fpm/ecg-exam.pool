@@ -89,8 +89,11 @@ pm.max_requests = 500
 ; 60 s is generous for an API that should normally finish in well under a second.
 request_terminate_timeout = 60s
 
-; The upstream nginx keepalive timeout should be <= this so idle PHP-FPM
-; connections are not held open longer than nginx expects.
+; nginx keepalive (16 connections in the upstream block) reuses idle PHP-FPM
+; connections. pm.process_idle_timeout controls how long an idle worker waits
+; for a new request before being killed; it should be longer than nginx's
+; upstream keepalive timeout (not the keepalive connection count) so nginx does
+; not hold open connections the pool has already closed.
 pm.process_idle_timeout = 10s
 
 ; Slow log. Very useful during load-test validation: if p95 latency climbs,

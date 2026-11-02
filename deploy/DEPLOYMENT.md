@@ -28,10 +28,8 @@ by default, and HTTPS at the edge.
 
 ## Setup order
 
-1. Choose and replace every `PLACEHOLDER` in this directory:
-   - `YOUR_DOMAIN`
-   - `FRONTEND_DIR`
-   - `BACKEND_DIR`
+1. Replace every `PLACEHOLDER` in this directory:
+   - `YOUR_DOMAIN`, `FRONTEND_DIR`, `BACKEND_DIR`
    - SSL certificate and key paths
    - DB host/username/password
    - Redis host/password
@@ -45,8 +43,7 @@ by default, and HTTPS at the edge.
    npm ci
    npm run build
    ```
-   Then verify the build output lands where nginx expects it
-   (`FRONTEND_DIR`, e.g. `/var/www/ecg/frontend/dist`).
+   Verify the build output lands where nginx expects it (`FRONTEND_DIR`).
 
 3. Stand up MySQL and Redis on the target hosts. For one app server under this
    load, put both on the same private network as the app server or on dedicated
@@ -55,15 +52,12 @@ by default, and HTTPS at the edge.
 
 4. Configure MySQL:
    - Production database, not SQLite.
-   - `max_connections` should be at least:
-     ```
-     PHP workers that may be connected to MySQL at once
-     + a reserve for maintenance/backup/queues
-     ```
-     A concrete starting point: if `pm.max_children = 32` and each worker may
-     open a DB connection, budget at least 32 DB connections for PHP plus several
-     more for any queue workers, artisan commands, and admin tooling. Do not let
-     PHP-FPM max children approach MySQL max_connections without reserve.
+   - `max_connections` should be at least: PHP workers that may be connected to
+     MySQL at once plus a reserve for maintenance/backup/queues. If
+     `pm.max_children = 32` and each worker may open a DB connection, budget at
+     least 32 DB connections for PHP plus several more for queue workers, artisan
+     commands, and admin tooling. Do not let PHP-FPM max children approach
+     MySQL max_connections without reserve.
    - Ensure the candidate hot paths can use their indexes:
      - `quiz_invitations.quiz_id`
      - `quiz_invitations.(quiz_id, candidate_id)` unique
@@ -152,8 +146,8 @@ requests per second all the time. The steady state is:
 
 nginx's job here is mainly TLS, compression, buffering and proxying. A single
 worker with 1024 connections is already enough for 500 concurrent clients, but
-I would still run at least 2 workers so one core is not the bottleneck. The real
-limit is usually farther downstream.
+run at least 2 workers so one core is not the bottleneck. The real limit is
+usually farther downstream.
 
 Recommended starting point for one box:
 
@@ -242,11 +236,11 @@ Tuning guidance:
   covers ~200-300 candidates in the same minute (120 covers only ~40-60, and
   the rest see "Too Many Attempts" until the minute passes).
 - Keep `TWO_FACTOR_IP_THROTTLE` at 300 or above for one hall.
+- If your hall is larger than ~500 candidates, scale both `API_THROTTLE_PER_MINUTE`
+  and `TWO_FACTOR_IP_THROTTLE` together. Do not raise them just to force a load
+  test to pass against a host that is too small — add headroom first.
 - Load test with `tools/loadtest` on staging at the hall's real size before
   the exam.
-
-No business logic was changed. The only code change is in
-`backend/app/Providers/AppServiceProvider.php`.
 
 ## Pass/fail thresholds for the load test
 

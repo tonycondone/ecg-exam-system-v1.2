@@ -116,6 +116,30 @@ class Quiz extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * Stable shape of a quiz row as recorded in audit log new_values/old_values,
+     * so columns added later do not silently expand the payload.
+     */
+    public function toArrayWithDefaults(): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'instructions' => $this->instructions,
+            'question_mode' => $this->question_mode,
+            'generated_set_id' => $this->generated_set_id,
+            'draw_counts' => $this->draw_counts,
+            'subject_id' => $this->subject_id,
+            'directorate_id' => $this->directorate_id,
+            'job_role_id' => $this->job_role_id,
+            'created_by' => $this->created_by,
+            'duration_minutes' => $this->duration_minutes,
+            'opens_at' => $this->opens_at?->toIso8601String(),
+            'closes_at' => $this->closes_at?->toIso8601String(),
+            'pass_mark_percent' => $this->pass_mark_percent,
+        ];
+    }
+
     public function invitations(): HasMany
     {
         return $this->hasMany(QuizInvitation::class);

@@ -36,6 +36,22 @@ class GeneratedSet extends Model
         return $this->belongsTo(JobRole::class);
     }
 
+    /**
+     * Stable shape of a generated set row as recorded in audit log new_values/old_values,
+     * so columns added later do not silently expand the payload.
+     */
+    public function toArrayWithDefaults(): array
+    {
+        return [
+            'id' => $this->id,
+            'directorate_id' => $this->directorate_id,
+            'job_role_id' => $this->job_role_id,
+            'generated_by' => $this->generated_by,
+            'question_count' => $this->question_count,
+            'generated_at' => $this->generated_at?->toIso8601String(),
+        ];
+    }
+
     public function generator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'generated_by');

@@ -51,6 +51,7 @@ class QuizTestDayController extends Controller
         ])->save();
 
         AuditLogService::log($request->user(), 'quiz.extra_time', $quiz, $old, [
+            'title' => $quiz->title,
             'candidate' => $invitation->candidate->email,
             'minutes' => $minutes,
             'deadline_at' => $attempt->deadline_at,
@@ -86,6 +87,7 @@ class QuizTestDayController extends Controller
         });
 
         AuditLogService::log($request->user(), 'quiz.attempt_reopened', $quiz, $old, [
+            'title' => $quiz->title,
             'candidate' => $invitation->candidate->email,
             'minutes' => $minutes,
         ]);
@@ -108,11 +110,15 @@ class QuizTestDayController extends Controller
         $code = AccessCode::generate();
         $invitation->forceFill([
             'access_code_hash' => Hash::make($code),
+            // A new code starts with a clean slate of wrong tries.
             'failed_code_attempts' => 0,
             'blocked_until' => null,
         ])->save();
 
-        AuditLogService::log($request->user(), 'quiz.code_shown', $quiz, null, ['candidate' => $invitation->candidate->email]);
+        AuditLogService::log($request->user(), 'quiz.code_shown', $quiz, null, [
+            'title' => $quiz->title,
+            'candidate' => $invitation->candidate->email,
+        ]);
 
         return $this->success(['code' => $code], "New code for {$invitation->candidate->name}. Their old code no longer works.");
     }
@@ -129,7 +135,11 @@ class QuizTestDayController extends Controller
         // A quiz that has already closed is extended from now.
         $quiz->forceFill(['closes_at' => ($old->isPast() ? now() : $old)->copy()->addMinutes($minutes)])->save();
 
-        AuditLogService::log($request->user(), 'quiz.extended', $quiz, ['closes_at' => $old], ['closes_at' => $quiz->closes_at, 'minutes' => $minutes]);
+        AuditLogService::log($request->user(), 'quiz.extended', $quiz, ['closes_at' => $old], [
+            'title' => $quiz->title,
+            'closes_at' => $quiz->closes_at,
+            'minutes' => $minutes,
+        ]);
 
         return $this->success(['closes_at' => $quiz->closes_at], 'The quiz now closes at ' . $quiz->closes_at->format('H:i') . '.');
     }

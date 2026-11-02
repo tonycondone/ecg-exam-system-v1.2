@@ -18,6 +18,12 @@ use Illuminate\Validation\Rule;
  */
 class RoleController extends Controller
 {
+    /**
+     * Dropdown sources may return more rows in one go than paginated screens,
+     * so this is intentionally higher than the screen default.
+     */
+    public const MAX_PER_PAGE = 500;
+
     public function index(Request $request, Directorate $directorate): JsonResponse
     {
         $this->authorize('viewAny', JobRole::class);
@@ -47,7 +53,7 @@ class RoleController extends Controller
 
         $role = JobRole::create($data);
 
-        AuditLogService::log($request->user(), 'job_role.created', $role, null, $role->toArray());
+        AuditLogService::log($request->user(), 'job_role.created', $role, null, $role->toArrayWithDefaults());
 
         return $this->success($role, 'Job role created.', 201);
     }
@@ -63,10 +69,10 @@ class RoleController extends Controller
             'status' => ['sometimes', 'in:active,inactive'],
         ], $this->duplicateMessage($request));
 
-        $old = $role->toArray();
+        $old = $role->toArrayWithDefaults();
         $role->update($data);
 
-        AuditLogService::log($request->user(), 'job_role.updated', $role, $old, $role->toArray());
+        AuditLogService::log($request->user(), 'job_role.updated', $role, $old, $role->fresh()->toArrayWithDefaults());
 
         return $this->success($role, 'Job role updated.');
     }
@@ -81,7 +87,7 @@ class RoleController extends Controller
             return $this->error("{$role->name} has {$count} question" . ($count === 1 ? '' : 's') . " in the bank, so it can't be deleted.", [], 422);
         }
 
-        $old = $role->toArray();
+        $old = $role->toArrayWithDefaults();
         $role->delete();
 
         AuditLogService::log($request->user(), 'job_role.deleted', $role, $old, null);

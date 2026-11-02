@@ -81,6 +81,24 @@ class User extends Authenticatable
         return $this->hasMany(GeneratedSet::class, 'generated_by');
     }
 
+    /**
+     * Stable shape of a user row as recorded in audit log new_values/old_values,
+     * so columns added later do not silently expand the payload.
+     */
+    public function toArrayWithDefaults(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'email' => $this->email,
+            'staff_id' => $this->staff_id,
+            'role' => $this->role?->value,
+            'directorate_id' => $this->directorate_id,
+            'status' => $this->status,
+            'must_change_password' => $this->must_change_password,
+        ];
+    }
+
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);
