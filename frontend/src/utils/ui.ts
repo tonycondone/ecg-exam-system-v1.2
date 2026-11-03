@@ -9,12 +9,3 @@ export const inputClassName =
 
 /** Standard page heading class shared by every list/editor page. */
 export const pageTitleClassName = 'text-2xl font-bold text-gray-900';
-
-/**
- * Truncates long question text for table cells. Duplicated (drifting) in
- * QuestionsListPage and ApprovalQueuePage before being centralised here.
- */
-export function truncateText(text: string | null | undefined, maxLen = 80): string {
-  if (!text) return '';
-  return text.length > maxLen ? `${text.slice(0, maxLen)}…` : text;
-}

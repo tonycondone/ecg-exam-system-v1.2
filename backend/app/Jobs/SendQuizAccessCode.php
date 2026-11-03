@@ -62,7 +62,6 @@ class SendQuizAccessCode implements ShouldQueue
             'email_error' => null,
             'email_sent_at' => now(),
             // A new code starts with a clean slate of wrong tries.
-            // A new code starts with a clean slate of wrong tries.
             'failed_code_attempts' => 0,
             'blocked_until' => null,
         ])->save();

@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { useApprovalQueue } from '@/features/approvals/useApprovals';
 import { ReviewActions } from '@/features/approvals/ReviewActions';
 import { PageHeader } from '@/components/PageHeader';
@@ -7,8 +6,7 @@ import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { usePagination } from '@/hooks/usePagination';
 import { formatDate } from '@/utils/formatDate';
-
-import { truncateText } from '@/utils/ui';
+import { oneLineClassName, questionColumn } from '@/utils/questionColumns';
 import type { Question } from '@/types';
 
 export function ApprovalQueuePage() {
@@ -16,19 +14,16 @@ export function ApprovalQueuePage() {
   const { data, isLoading } = useApprovalQueue(page, pageSize);
 
   const columns: TableColumn<Question>[] = [
+    questionColumn<Question>(),
+    { key: 'job_role', header: 'Job role', className: oneLineClassName, render: (row) => row.job_role?.name ?? '—' },
+    { key: 'subject', header: 'Subject', className: oneLineClassName, render: (row) => row.subject?.name ?? row.subject_id },
+    { key: 'author', header: 'Written by', className: oneLineClassName, render: (row) => row.author?.name ?? '—' },
     {
-      key: 'question_text',
-      header: 'Question',
-      render: (row) => (
-        <Link to={`/questions/${row.id}`} className="text-brand-600 hover:underline">
-          {truncateText(row.question_text)}
-        </Link>
-      ),
+      key: 'submitted_at',
+      header: 'Submitted',
+      className: oneLineClassName,
+      render: (row) => formatDate(row.submitted_at ?? row.created_at),
     },
-    { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? '—' },
-    { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? row.subject_id },
-    { key: 'author', header: 'Written by', render: (row) => row.author?.name ?? '—' },
-    { key: 'submitted_at', header: 'Submitted', render: (row) => formatDate(row.submitted_at ?? row.created_at) },
     {
       key: 'actions',
       header: 'Actions',

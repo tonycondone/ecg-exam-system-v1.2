@@ -49,7 +49,7 @@ return [
 
     'api_throttle_per_minute' => (int) env('API_THROTTLE_PER_MINUTE', 60),
 
-    'login_throttle_per_minute' => (int) env('LOGIN_THROTTLE', 1000),
+    'login_throttle_per_minute' => (int) env('LOGIN_THROTTLE', 5),
 
     // Second sign-in step (code or passkey): tries per sign-in attempt, and a
     // flood ceiling per IP that a whole office or exam hall can share.

@@ -5,7 +5,9 @@
 #   - falls back to index.html for SPA routes
 #   - aggressively caches hashed assets forever
 #   - never caches index.html (so route changes and HTML patches land quickly)
-#   - proxies /api and /sanctum/csrf-cookie to the PHP-FPM upstream
+#   - passes /api, /sanctum/csrf-cookie and /up to PHP-FPM (FastCGI)
+#   - adds the security headers (ecg-exam-security-headers.conf, installed in
+#     /etc/nginx/snippets/) to the app and its static files
 #
 # This is a template. Before deploying, replace the PLACEHOLDER values and the
 # paths, hostnames and certificates to match your environment. Do not deploy the
@@ -63,7 +65,11 @@ server {
 
     # The React SPA uses client-side routing, so every non-asset path falls back
     # to index.html. That is the SPA fallback.
+    #
+    # nginx drops inherited add_header lines in any location that has its own,
+    # so every static-file location includes the security headers itself.
     location / {
+        include /etc/nginx/snippets/ecg-exam-security-headers.conf;
         try_files $uri $uri/ /index.html;
     }
 
@@ -75,6 +81,7 @@ server {
     # Do not let browsers or nginx cache it for long, or a bad deploy will stick
     # in people's browsers during an exam.
     location = /index.html {
+        include /etc/nginx/snippets/ecg-exam-security-headers.conf;
         add_header Cache-Control "no-cache, no-store, must-revalidate" always;
         expires -1;
         try_files /index.html =404;
@@ -83,7 +90,10 @@ server {
     # Hashed assets: Vite builds filenames like assets/index-<hash>.js and
     # assets/vendor-<hash>.js, so they are safe to cache forever. If you change
     # the build output layout, adjust the path regex.
-    location ~* ^/assets/.*-[a-f0-9]{8,}\.(css|js|svg|png|jpg|jpeg|gif|webp|woff2?|ttf|eot)$ {
+    # (Quoted: nginx reads an unquoted "{" as the start of a block. Vite's hashes
+    # are letters of both cases, digits, "_" and "-", e.g. index-CF9EU9oF.js.)
+    location ~* "^/assets/.*-[A-Za-z0-9_-]{8,}\.(css|js|svg|png|jpg|jpeg|gif|webp|woff2?|ttf|eot)$" {
+        include /etc/nginx/snippets/ecg-exam-security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
         expires 1y;
         try_files $uri =404;
@@ -92,6 +102,7 @@ server {
     # Fallback for other static assets that are not hashed: short cache, not
     # forever, so a deploy does not serve stale non-hashed assets for long.
     location ~* \.(css|js|svg|png|jpg|jpeg|gif|webp|woff2?|ttf|eot)$ {
+        include /etc/nginx/snippets/ecg-exam-security-headers.conf;
         add_header Cache-Control "public, max-age=600, must-revalidate" always;
         expires 10m;
         try_files $uri =404;
@@ -100,6 +111,7 @@ server {
     # The built frontend also ships favicon.png and similar root-level assets.
     # Treat root-level non-HTML files as short-lived static assets.
     location ~* ^/(favicon\.png|apple-touch-icon\.png|manifest\.json|rss\.xml)$ {
+        include /etc/nginx/snippets/ecg-exam-security-headers.conf;
         try_files $uri =404;
     }
 
@@ -110,83 +122,51 @@ server {
     # same-origin for cookies (required by the CSP and by Sanctum stateful
     # domains). Do not split the frontend and API across different hostnames
     # unless you also set up CORS + Sanctum stateful domains for that shape.
-    location /sanctum/csrf-cookie {
-        proxy_pass http://php;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header X-Forwarded-Port $server_port;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-
-        # CSRF cookie seeding is a simple GET; keep the backend's response
-        # timings reasonable. Timeouts here are about not hanging nginx if the
-        # app does, not about the app's normal latency.
-        proxy_connect_timeout 10s;
-        proxy_read_timeout 30s;
-        proxy_send_timeout 10s;
-    }
-
-    location /api {
-        proxy_pass http://php;
-        proxy_http_version 1.1;
-
-        # Host header: keep the app's own hostname so Laravel/Sanctum see a
-        # consistent APP_URL shape. If your APP_URL differs from $host, set this
-        # to the APP_URL hostname explicitly.
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header X-Forwarded-Port $server_port;
-
-        # Keepalive to the PHP upstream so repeated candidate polling and answer
-        # saves do not pay a new TCP setup cost every time.
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
+    #
+    # PHP-FPM speaks FastCGI, not HTTP, so these use fastcgi_pass (proxy_pass
+    # to a PHP-FPM socket answers every request with 502). Laravel sees the
+    # visitor's own address as REMOTE_ADDR, so no X-Forwarded-* headers or
+    # TRUSTED_PROXIES are needed while nginx and PHP-FPM share this server.
+    location ~ ^/(api|sanctum)/ {
+        include fastcgi_params;
+        fastcgi_pass php;
+        fastcgi_keep_conn on;
+        fastcgi_param SCRIPT_FILENAME BACKEND_DIR/public/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_param DOCUMENT_ROOT BACKEND_DIR/public;
+        fastcgi_param HTTPS on;
 
         # Timeouts: candidate endpoints are normally fast. These are safety nets.
-        proxy_connect_timeout 10s;
-        proxy_read_timeout 30s;
-        proxy_send_timeout 10s;
+        fastcgi_connect_timeout 10s;
+        fastcgi_read_timeout 60s;
+        fastcgi_send_timeout 10s;
 
-        # Buffering: keep nginx buffering the upstream response so slow clients
-        # do not stall PHP-FPM. Under 500 concurrent clients there is no reason
-        # to disable buffering for the API.
-        proxy_buffering on;
-        proxy_buffer_size 16k;
-        proxy_buffers 8 16k;
-        proxy_busy_buffers_size 32k;
+        # Buffer the app's response so slow clients don't hold a PHP worker.
+        fastcgi_buffering on;
+        fastcgi_buffer_size 16k;
+        fastcgi_buffers 8 16k;
 
-        # Client body: candidate sign-in and answer saves send small JSON bodies.
-        # 16k is plenty; raise it only if you later add large uploads.
-        client_max_body_size 16k;
+        # Candidate sign-in and answer saves are small, but staff upload Word
+        # question files and candidate lists (the app accepts up to 5 MB).
+        client_max_body_size 12m;
 
-        # Compression: enable for JSON API responses and for the SPA HTML.
+        # Compression for the JSON responses.
         gzip on;
-        gzip_types application/json text/html text/plain application/javascript;
+        gzip_types application/json text/plain;
         gzip_min_length 256;
         gzip_vary on;
     }
 
-    # Health endpoint used by load balancers and monitors. The repo exposes
-    # GET /up as the health endpoint; if you serve the app from the same host,
-    # this should already resolve through the PHP upstream. If you instead have
-    # a separate health check path at the load balancer layer, point it at the
-    # appropriate upstream.
+    # Health endpoint used by load balancers and monitors (Laravel's GET /up).
     location = /up {
-        proxy_pass http://php;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_connect_timeout 5s;
-        proxy_read_timeout 5s;
+        include fastcgi_params;
+        fastcgi_pass php;
+        fastcgi_param SCRIPT_FILENAME BACKEND_DIR/public/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_param DOCUMENT_ROOT BACKEND_DIR/public;
+        fastcgi_param HTTPS on;
+        fastcgi_connect_timeout 5s;
+        fastcgi_read_timeout 5s;
     }
 
     # Deny direct access to backend internals that may be present in the tree.
@@ -196,6 +176,7 @@ server {
 
     # If the built frontend has a robots file or similar, serve it directly.
     location = /robots.txt {
+        include /etc/nginx/snippets/ecg-exam-security-headers.conf;
         try_files /robots.txt =404;
     }
 

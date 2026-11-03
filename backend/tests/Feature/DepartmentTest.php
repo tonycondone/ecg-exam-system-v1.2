@@ -104,6 +104,36 @@ class DepartmentTest extends TestCase
         ]);
     }
 
+    public function test_saving_the_edit_form_keeps_the_department_s_own_code(): void
+    {
+        $itAdmin = User::factory()->superadmin()->create();
+        $department = Department::factory()->create(['name' => 'Old name', 'code' => 'SUBSTN']);
+
+        // The edit form sends every field, including the unchanged code.
+        $this->actingAs($itAdmin)
+            ->putJson("/api/v1/departments/{$department->id}", [
+                'directorate_id' => $department->directorate_id,
+                'name' => 'New name',
+                'code' => 'SUBSTN',
+                'description' => null,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('departments', ['id' => $department->id, 'name' => 'New name', 'code' => 'SUBSTN']);
+    }
+
+    public function test_a_department_cannot_take_another_department_s_code(): void
+    {
+        $itAdmin = User::factory()->superadmin()->create();
+        Department::factory()->create(['code' => 'SUBSTN']);
+        $department = Department::factory()->create(['code' => 'LINES']);
+
+        $this->actingAs($itAdmin)
+            ->putJson("/api/v1/departments/{$department->id}", ['code' => 'SUBSTN'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['code']);
+    }
+
     public function test_admins_cannot_delete_a_department(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Examiner]);

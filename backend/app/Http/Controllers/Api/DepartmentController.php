@@ -8,6 +8,7 @@ use App\Models\Department;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class DepartmentController extends Controller
 {
@@ -46,13 +47,9 @@ class DepartmentController extends Controller
         $data = $request->validate([
             'directorate_id' => ['sometimes', 'exists:directorates,id'],
             'name' => ['sometimes', 'string', 'max:255'],
-            'code' => ['sometimes', 'string', 'max:32', 'unique:departments,code'],
-            // Department codes are scoped to a directorate: "ABC" may exist in
-            // more than one directorate, so the update path must also ignore the
-            // current row (the route model resolution already scopes by ID).
-            // Unique-with scoping for updates is left as a future improvement;
-            // for now we rely on the same row-level unique constraint we already
-            // have in the migration and ignore self on create.
+            // Unique across departments, except this one: the edit form sends
+            // the department's own unchanged code with every save.
+            'code' => ['sometimes', 'string', 'max:32', Rule::unique('departments', 'code')->ignore($department)],
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', 'in:active,inactive'],
         ]);

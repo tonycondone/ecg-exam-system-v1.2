@@ -79,7 +79,7 @@ class Quiz extends Model
     /**
      * All question versions on this quiz's question set, in paper order.
      */
-    public function questionVersions(): HasMany
+    public function questionVersions(): HasManyThrough
     {
         return $this->hasManyThrough(
             GeneratedSetQuestion::class,
@@ -88,7 +88,7 @@ class Quiz extends Model
             'generated_set_id',
             'generated_set_id',
             'id',
-        );
+        )->orderBy('generated_set_questions.position');
     }
 
     public function subject(): BelongsTo

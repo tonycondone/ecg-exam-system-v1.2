@@ -106,22 +106,24 @@ request_slowlog_timeout = 5s
 ; $remote_addr meaningful for rate limiting and audit logs; this pool config
 ; just needs to log whatever PHP sees.
 catch_workers_output = yes
-decorate_worker_output = no
+decorate_workers_output = no
 
-; Where to put the PID and socket. Adjust the paths to your OS packaging
-; convention. The nginx site config references this socket.
-pid = /run/php/ecg-exam.pid
+; Where to put the socket. Adjust the path to your OS packaging convention.
+; The nginx site config references this socket. (The PID file is a global
+; setting in php-fpm.conf, not a pool setting: PHP-FPM refuses to start if
+; `pid` is set here.)
 listen = /run/php/ecg-exam.sock
 listen.owner = www-data
 listen.group = www-data
 listen.mode = 0660
 
 ; Per-worker env. Keep APP_ENV explicit so a misconfigured deploy does not
-; accidentally run production with debug on.
+; accidentally run production with debug on. APP_KEY and TRUSTED_PROXIES stay
+; in the app's .env: copying them from PHP-FPM's own environment would set them
+; to empty values whenever the service doesn't have them, and Laravel never
+; lets .env override a variable that is already set (no key = every request fails).
 env[APP_ENV] = production
 env[APP_DEBUG] = "false"
-env[APP_KEY] = ${APP_KEY}
-env[TRUSTED_PROXIES] = ${TRUSTED_PROXIES}
 
 ; If your hosting runs the app as a dedicated user, set user/group here and
 ; match nginx's fastcgi_pass permissions to it.

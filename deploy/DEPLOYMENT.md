@@ -220,31 +220,27 @@ The app already throttles candidate sign-in and per-candidate answer saves, and
 the per-candidate answer limiter is keyed on the candidate session, not the
 request IP. That is the important property for a shared-IP exam hall.
 
-The code was updated in `backend/app/Providers/AppServiceProvider.php` to
-reinforce that shape for one hall:
+The limiters are in `backend/app/Providers/AppServiceProvider.php`:
 
-- The `api` limiter still gives candidates 2x the normal API throttle, keyed on
-  the candidate session.
-- A `candidate-ip` limiter was added so a shared hall IP is not treated as a
-  single client for the candidate path.
-- The per-candidate answer multiplier was left alone, because that is what keeps
-  honest save retries from being rejected first during a network blip.
+- Signed-in candidates get 2x `API_THROTTLE_PER_MINUTE`, keyed on their
+  candidate session, so honest save retries during a network blip are not
+  rejected and a shared hall IP doesn't matter once they are in.
+- Candidate sign-in is limited to 10 per minute per email, with a
+  `TWO_FACTOR_IP_THROTTLE` flood ceiling per IP.
+- Before sign-in, every request from one IP (the whole hall behind NAT) shares
+  `API_THROTTLE_PER_MINUTE`. Each candidate needs about 2-3 requests to sign in.
 
 Tuning guidance:
 
-- For one hall of ~500 candidates, the default `API_THROTTLE_PER_MINUTE=120` and
-  `TWO_FACTOR_IP_THROTTLE=300` are reasonable starting points.
-- If your hall is smaller or longer, change only `API_THROTTLE_PER_MINUTE`; the
-  per-candidate answer limiter is still 2x that, so it scales with you.
+- Set `API_THROTTLE_PER_MINUTE` so the whole hall can sign in at once: 600
+  covers ~200-300 candidates in the same minute (120 covers only ~40-60, and
+  the rest see "Too Many Attempts" until the minute passes).
+- Keep `TWO_FACTOR_IP_THROTTLE` at 300 or above for one hall.
 - If your hall is larger than ~500 candidates, scale both `API_THROTTLE_PER_MINUTE`
-  and `TWO_FACTOR_IP_THROTTLE` together and re-check the per-candidate answer
-  multiplier still gives honest retries room. Do not raise them just to force a
-  load test to pass against a host that is too small — add headroom first.
-- If you run several halls behind one proxy and want a per-hall cap, change
-  `TWO_FACTOR_IP_THROTTLE` or the `candidate-ip` limiter.
-
-No business logic was changed. The only code change is in
-`backend/app/Providers/AppServiceProvider.php`.
+  and `TWO_FACTOR_IP_THROTTLE` together. Do not raise them just to force a load
+  test to pass against a host that is too small — add headroom first.
+- Load test with `tools/loadtest` on staging at the hall's real size before
+  the exam.
 
 ## Pass/fail thresholds for the load test
 

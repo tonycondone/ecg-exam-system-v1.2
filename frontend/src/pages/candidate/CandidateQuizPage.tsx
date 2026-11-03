@@ -208,36 +208,16 @@ function QuizSheet({ data }: { data: CandidateAttempt }) {
   const handingIn = useRef(false);
   const signOut = useCandidateSignOut(
     'You have signed out. Your answers are saved; sign in again with your code to carry on before your time runs out.',
-  );  // Countdown on the server's clock (the computer's may be wrong).
+  );
+
+  // Countdown on the server's clock (the computer's may be wrong).
   const [offset, setOffset] = useState(() => new Date(data.attempt.server_now).getTime() - Date.now());
   // The deadline can move: a moderator may give extra time.
   const [deadline, setDeadline] = useState(() => new Date(data.attempt.deadline_at).getTime());
-  // The page's `now` is computed from Date.now() + the server offset so the countdown
-  // stays correct whether the environment uses real timers or fake ones. Tests that pin
-  // Date.now() at a fixed base therefore never need to advance the fake clock to see the
-  // right countdown value.
   const [now, setNow] = useState(() => Date.now() + offset);
-  const nowRef = useRef(now);
-  nowRef.current = now;
   useEffect(() => {
-    let raf: number | null = null;
-    let lastUpdate = 0;
-    const tick = () => {
-      const t = Date.now();
-      if (t - lastUpdate >= 900 || !lastUpdate) {
-        lastUpdate = t;
-        setNow(t + offset);
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    // Use requestAnimationFrame for the countdown loop. In real browsers this keeps
-    // the countdown honest with the screen's refresh; in the test environment the
-    // harness provides a fake rAF that collapses to a callback scheduled via
-    // setTimeout(0), so the countdown settles once that setTimeout flushes.
-    raf = requestAnimationFrame(tick);
-    return () => {
-      if (raf != null) cancelAnimationFrame(raf);
-    };
+    const timer = setInterval(() => setNow(Date.now() + offset), 1000);
+    return () => clearInterval(timer);
   }, [offset]);
 
   /** Ask the server for the deadline as it stands. True if there is time left. */
@@ -379,12 +359,9 @@ function QuizSheet({ data }: { data: CandidateAttempt }) {
   // Time is up (or the server already submitted): hand in, retrying until it works.
   useEffect(() => {
     if (!closed || result) return;
-    const timer = setTimeout(() => void handIn(true), 0);
+    void handIn(true);
     const retry = setInterval(() => void handIn(true), 2 * RETRY_MS);
-    return () => {
-      clearTimeout(timer);
-      clearInterval(retry);
-    };
+    return () => clearInterval(retry);
   }, [closed, result, handIn]);
 
   // Closing the tab with unsent answers: ask first.

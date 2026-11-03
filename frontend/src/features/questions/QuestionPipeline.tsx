@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   useQuestionPipeline,
   useQuestionsByStatus,
@@ -14,7 +13,7 @@ import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/Icon';
 import { ReviewActions } from '@/features/approvals/ReviewActions';
 import { formatDate } from '@/utils/formatDate';
-import { truncateText } from '@/utils/ui';
+import { oneLineClassName, questionColumn } from '@/utils/questionColumns';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { Question } from '@/types';
 
@@ -67,22 +66,15 @@ export function QuestionPipeline() {
   const showActions = isModerator && selectedStage === 'pending';
 
   const stageColumns: TableColumn<Question>[] = [
-    {
-      key: 'question_text',
-      header: 'Question',
-      render: (row) => (
-        <Link to={`/questions/${row.id}`} className="text-brand-600 hover:underline">
-          {truncateText(row.question_text) || '—'}
-        </Link>
-      ),
-    },
-    { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? '—' },
-    { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? row.subject_id },
+    questionColumn<Question>(),
+    { key: 'job_role', header: 'Job role', className: oneLineClassName, render: (row) => row.job_role?.name ?? '—' },
+    { key: 'subject', header: 'Subject', className: oneLineClassName, render: (row) => row.subject?.name ?? row.subject_id },
     ...(isModerator
       ? [
           {
             key: 'author',
             header: 'Written by',
+            className: oneLineClassName,
             render: (row: Question) => row.author?.name ?? '—',
           },
         ]
@@ -92,7 +84,7 @@ export function QuestionPipeline() {
       header: 'Difficulty',
       render: (row) => <Badge tone="blue">{row.difficulty ?? '—'}</Badge>,
     },
-    { key: 'updated_at', header: 'Updated', render: (row) => formatDate(row.updated_at) },
+    { key: 'updated_at', header: 'Updated', className: oneLineClassName, render: (row) => formatDate(row.updated_at) },
     ...(showActions
       ? [
           {

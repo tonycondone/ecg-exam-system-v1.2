@@ -8,7 +8,6 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use JsonException;
 use lbuchs\WebAuthn\WebAuthn;
-use RuntimeException;
 
 /**
  * Passkeys (WebAuthn) as the second sign-in factor: after a correct password
@@ -37,17 +36,7 @@ class PasskeyService
 
     public function rpId(): string
     {
-        // WEBAUTHN_RP_ID must be set in .env for production; no fallback to
-        // localhost as it would prevent passkeys from working on real domains.
-        // In local development, config('app.webauthn_rp_id') will be '' which
-        // the WebAuthn library handles by using the origin host.
-        $rpId = (string) config('app.webauthn_rp_id');
-
-        if ($rpId === '') {
-            throw new RuntimeException('WEBAUTHN_RP_ID must be configured in .env');
-        }
-
-        return $rpId;
+        return (string) config('app.webauthn_rp_id', 'localhost');
     }
 
     /**

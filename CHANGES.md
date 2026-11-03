@@ -21,6 +21,22 @@ repo, with Laravel 12, PHP 8.5, Node 24 and Vitest 5 already in place.
   `vite.config.js`
 - `node_modules/.vite/` ignored, stale Vitest cache removed from git
 
+## Docker setup and production images
+
+- Added a Docker dev stack (`docker-compose.yml`): backend, queue worker,
+  scheduler, MySQL 8, Redis 7 and Mailpit
+- Added production images (`docker/production/Dockerfile`): nginx serving the
+  built frontend, PHP-FPM app (also runs queue and scheduler), no `.env` baked
+  in, runs as `www-data`
+- Added `docker-compose.prod.yml` to run the production images on one PC or
+  local network (`SITE_HOST`), with its own Mailpit
+- Added `API_THROTTLE_PER_MINUTE=600` for exam halls sharing one IP address
+- Load tested with 200 simultaneous candidates (0 errors) and an OWASP ZAP
+  baseline scan (0 failures); built JS/CSS files now carry the security headers
+- Question tables show each question on at most two lines and no longer wrap
+  short columns word by word on phones
+- Added `docs/docker.md`
+
 ## Dependency versions (verified from this machine)
 
 - `laravel/framework` v12.69.3
