@@ -68,8 +68,10 @@ export function TwoFactorPage() {
   const passkeyAvailable = state?.passkeyAvailable ?? false;
   // Only offer the 6-digit code when an authenticator app is actually
   // enrolled: a passkey-only account would be asked for a code it never set
-  // up, and wrong guesses would count towards the account lockout.
-  const canUseCode = state?.totpAvailable ?? true;
+  // up, and wrong guesses would count towards the account lockout. During
+  // first-time setup no app is enrolled yet (the server says totp_available:
+  // false), but the code from the app being linked is exactly what we need.
+  const canUseCode = setupRequired || (state?.totpAvailable ?? true);
 
   const [passkeyBusy, setPasskeyBusy] = useState<PasskeyHint | null>(null);
   const [passkeyError, setPasskeyError] = useState<string | null>(null);

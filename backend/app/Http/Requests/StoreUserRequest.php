@@ -16,11 +16,13 @@ class StoreUserRequest extends FormRequest
     }
 
     /**
-     * Superadmins (IT) never belong to a directorate, whatever the form sent.
+     * Superadmins (IT) and invigilators never belong to a directorate,
+     * whatever the form sent.
      */
     protected function prepareForValidation(): void
     {
-        if ($this->input('role') === UserRole::Superadmin->value) {
+        $role = UserRole::tryFrom((string) $this->input('role'));
+        if ($role !== null && ! $role->needsDirectorate()) {
             $this->merge(['directorate_id' => null]);
         }
     }
@@ -29,7 +31,7 @@ class StoreUserRequest extends FormRequest
     {
         return [
             'directorate_id.required_unless' => 'Choose the directorate they work in.',
-            'role.in' => 'Choose Superadmin (IT), Exam Moderator or Examiner.',
+            'role.in' => 'Choose Superadmin (IT), Exam Moderator, Examiner or Invigilator.',
         ];
     }
 
@@ -42,7 +44,7 @@ class StoreUserRequest extends FormRequest
             'password' => ['required', 'string', Password::defaults()],
             'role' => ['required', 'string', Rule::in(UserRole::assignableInConsole())],
             // Examiners and exam moderators each work in exactly one directorate.
-            'directorate_id' => ['required_unless:role,superadmin', 'nullable', 'exists:directorates,id'],
+            'directorate_id' => ['required_unless:role,superadmin,invigilator', 'nullable', 'exists:directorates,id'],
             'status' => ['sometimes', 'in:active,inactive'],
             'must_change_password' => ['prohibited'],
         ];

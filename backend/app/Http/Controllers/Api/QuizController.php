@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
  */
 class QuizController extends Controller
 {
-    private const WITH = ['jobRole', 'questionSet', 'subject', 'creator'];
+    private const WITH = ['directorate', 'jobRole', 'questionSet', 'subject', 'creator'];
 
     /**
      * @return array<int|string, mixed>
@@ -44,8 +44,9 @@ class QuizController extends Controller
     {
         $this->authorize('viewAny', Quiz::class);
 
+        // Moderators see their own directorate's quizzes; invigilators every one.
         $quizzes = Quiz::query()
-            ->where('directorate_id', $request->user()->directorate_id)
+            ->when(! $request->user()->isInvigilator(), fn ($q) => $q->where('directorate_id', $request->user()->directorate_id))
             ->with(self::WITH)
             ->withCount(self::counts())
             ->latest('opens_at')

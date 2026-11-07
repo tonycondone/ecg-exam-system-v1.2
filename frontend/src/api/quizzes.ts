@@ -97,6 +97,12 @@ export async function giveExtraTime(quizId: number, invitationId: number, minute
   return data.message;
 }
 
+/** Test day: more minutes for everyone sitting the quiz now (started, not submitted). */
+export async function giveExtraTimeToAll(quizId: number, minutes: number): Promise<string> {
+  const { data } = await apiClient.post<ApiSuccessResponse<{ candidates: number }>>(`/quizzes/${quizId}/extra-time`, { minutes });
+  return data.message;
+}
+
 /** Test day: undo a submission; the candidate carries on for `minutes` with their saved answers. */
 export async function reopenAttempt(quizId: number, invitationId: number, minutes: number): Promise<string> {
   const { data } = await apiClient.post<ApiSuccessResponse<null>>(`/quizzes/${quizId}/candidates/${invitationId}/reopen`, { minutes });

@@ -54,6 +54,15 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function invigilator(): static
+    {
+        // Invigilators work across every directorate.
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Invigilator,
+            'directorate_id' => null,
+        ]);
+    }
+
     public function moderator(): static
     {
         return $this->state(fn (array $attributes) => [

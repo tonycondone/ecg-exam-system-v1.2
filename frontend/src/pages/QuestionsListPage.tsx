@@ -94,13 +94,14 @@ export function QuestionsListPage() {
         }
       />
 
-      <div className="mb-4 flex gap-1 border-b border-gray-200">
+      {/* On a phone the tabs scroll sideways instead of running off the page. */}
+      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-gray-200">
         {TABS.map((tab) => (
           <button
             key={tab.key}
             type="button"
             onClick={() => setActiveTab(tab.key)}
-            className={`px-3 py-2 text-sm font-medium ${
+            className={`shrink-0 px-3 py-2 text-sm font-medium whitespace-nowrap ${
               activeTab === tab.key
                 ? 'border-b-2 border-brand-600 text-brand-700'
                 : 'text-gray-500 hover:text-gray-700'

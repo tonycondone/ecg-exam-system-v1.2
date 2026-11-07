@@ -9,6 +9,7 @@ import { Badge } from '@/components/Badge';
 import { usePagination } from '@/hooks/usePagination';
 import { debounce } from '@/utils/debounce';
 import { inputClassName } from '@/utils/ui';
+import { oneLineClassName } from '@/utils/questionColumns';
 import type { DifficultyLevel, Question } from '@/types';
 
 const DIFFICULTY_OPTIONS: (DifficultyLevel | 'all')[] = ['all', 'easy', 'medium', 'hard'];
@@ -47,9 +48,18 @@ export function QuestionBankPage() {
   });
 
   const columns: TableColumn<Question>[] = [
-    { key: 'question_text', header: 'Question', render: (row) => row.question_text ?? '—' },
-    { key: 'subject', header: 'Subject', render: (row) => row.subject?.name ?? row.subject_id },
-    { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? row.job_role_id },
+    {
+      key: 'question_text',
+      header: 'Question',
+      className: 'min-w-48 max-w-xl',
+      render: (row) => (
+        <span className="line-clamp-2" title={row.question_text ?? undefined}>
+          {row.question_text ?? '—'}
+        </span>
+      ),
+    },
+    { key: 'subject', header: 'Subject', className: oneLineClassName, render: (row) => row.subject?.name ?? row.subject_id },
+    { key: 'job_role', header: 'Job role', className: oneLineClassName, render: (row) => row.job_role?.name ?? row.job_role_id },
     {
       key: 'difficulty',
       header: 'Difficulty',

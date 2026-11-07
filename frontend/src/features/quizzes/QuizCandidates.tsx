@@ -23,6 +23,7 @@ import type { RowMenuItem } from '@/components/RowMenu';
 import { Table } from '@/components/Table';
 import type { TableColumn } from '@/components/Table';
 import { usePagination } from '@/hooks/usePagination';
+import { usePermissions } from '@/hooks/usePermissions';
 import { inputClassName } from '@/utils/ui';
 import type { ApiError, CandidatePreview, EmailStatus, Quiz, QuizCandidate, ResultFilter } from '@/types';
 
@@ -48,34 +49,19 @@ const formatPercent = (percent: number) => `${Number.isInteger(percent) ? percen
 /** "12 min" / "45 s" */
 const shortDuration = (ms: number) => (ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : `${Math.max(0, Math.round(ms / 1000))} s`);
 
-/** Someone sitting the quiz: progress, time left, and when we last heard from their computer. */
+/** Someone sitting the quiz: in progress, and how long they have left. */
 function LiveProgress({ live }: { live: NonNullable<QuizCandidate['live']> | null }) {
-  if (!live) return <span className="text-sm whitespace-nowrap text-blue-700">In progress</span>;
-  const now = Date.now();
-  const left = new Date(live.deadline_at).getTime() - now;
-  const quiet = live.last_seen_at ? now - new Date(live.last_seen_at).getTime() : null;
-  // The page checks in at least every 30 s; a longer silence may mean a stuck computer.
-  const stale = quiet !== null && quiet > 90_000;
+  const left = live ? new Date(live.deadline_at).getTime() - Date.now() : null;
 
   return (
-    <div className="text-sm whitespace-nowrap">
-      <span className="text-blue-700">In progress</span>
-      {live.answered !== null && live.questions !== null && (
-        <span className="text-gray-700">
-          {' '}
-          · {live.answered}/{live.questions} answered
-        </span>
+    <div className="text-sm">
+      <p className="text-blue-700">In progress</p>
+      {live && left !== null && (
+        <p className="text-xs text-gray-500">
+          {left > 0 ? `${shortDuration(left)} left` : 'Time up, submitting'}
+          {live.extra_minutes > 0 && ` (incl. ${live.extra_minutes} min extra)`}
+        </p>
       )}
-      <p className="text-xs text-gray-500">
-        {left > 0 ? `${shortDuration(left)} left` : 'Time up, submitting'}
-        {live.extra_minutes > 0 && ` (incl. ${live.extra_minutes} min extra)`}
-        {quiet !== null && (
-          <span className={stale ? 'font-medium text-amber-700' : undefined}>
-            {' '}
-            · {stale ? `not heard from for ${shortDuration(quiet)}` : `seen ${shortDuration(quiet)} ago`}
-          </span>
-        )}
-      </p>
     </div>
   );
 }
@@ -99,6 +85,11 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<ResultFilter>('');
   const canChange = quiz.status !== 'closed';
+  // Moderators set the quiz up; invigilators run it in the lab. Both can
+  // resend a code email (the moderator may not be around on the day).
+  const permissions = usePermissions();
+  const setsUp = permissions.canSetUpQuizzes();
+  const invigilates = permissions.canInvigilate();
 
   const { listRef, page, setPage, pageSize } = usePagination({ rowHeight: 54, resetOn: [search, filter] });
   const { data: candidates, isLoading } = useQuery({
@@ -185,9 +176,10 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
   const menuItems = (row: QuizCandidate): RowMenuItem[] => {
     const name = row.candidate.name;
     if (row.submitted) {
-      return [{ label: 'Reopen…', onSelect: () => setDialog({ kind: 'reopen', row }) }];
+      return invigilates ? [{ label: 'Reopen…', onSelect: () => setDialog({ kind: 'reopen', row }) }] : [];
     }
     if (row.started) {
+      if (!invigilates) return [];
       return [
         { label: 'Give extra time…', onSelect: () => setDialog({ kind: 'extra', row }) },
         {
@@ -200,13 +192,17 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
     }
     if (!canChange) return [];
     return [
-      {
-        label: 'Show a new code',
-        onSelect: () => {
-          if (window.confirm(`Make a new code for ${name} to read out? Their current code stops working.`)) newCode.mutate(row);
-        },
-      },
-      ...(row.email_status !== 'not_sent'
+      ...(invigilates
+        ? [
+            {
+              label: 'Show a new code',
+              onSelect: () => {
+                if (window.confirm(`Make a new code for ${name} to read out? Their current code stops working.`)) newCode.mutate(row);
+              },
+            },
+          ]
+        : []),
+      ...(permissions.canResendCodes() && row.email_status !== 'not_sent'
         ? [
             {
               label: 'Resend code email',
@@ -219,13 +215,17 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
             },
           ]
         : []),
-      {
-        label: 'Remove',
-        danger: true,
-        onSelect: () => {
-          if (window.confirm(`Remove ${name} from this quiz?`)) remove.mutate(row);
-        },
-      },
+      ...(setsUp
+        ? [
+            {
+              label: 'Remove',
+              danger: true,
+              onSelect: () => {
+                if (window.confirm(`Remove ${name} from this quiz?`)) remove.mutate(row);
+              },
+            },
+          ]
+        : []),
     ];
   };
 
@@ -236,10 +236,19 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
   };
 
   const columns: TableColumn<QuizCandidate>[] = [
-    { key: 'name', header: 'Name', render: (row) => row.candidate.name },
-    { key: 'email', header: 'Email', render: (row) => row.candidate.email },
+    // One column for who they are: name, then email and staff ID underneath.
     // Phone is in the results export; the table keeps to what's needed on the day.
-    { key: 'staff_id', header: 'Staff ID', render: (row) => row.candidate.staff_id ?? '—' },
+    {
+      key: 'candidate',
+      header: 'Candidate',
+      render: (row) => (
+        <div className="min-w-0">
+          <p className="font-medium whitespace-nowrap text-gray-900">{row.candidate.name}</p>
+          <p className="text-xs whitespace-nowrap text-gray-500">{row.candidate.email}</p>
+          {row.candidate.staff_id && <p className="text-xs text-gray-500">Staff ID {row.candidate.staff_id}</p>}
+        </div>
+      ),
+    },
     {
       key: 'email_status',
       header: 'Code email',
@@ -303,7 +312,7 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
             Export results
           </Button>
         )}
-        {canChange && (
+        {setsUp && canChange && (
           <>
             <Button variant="secondary" isLoading={template.isPending} onClick={() => template.mutate()}>
               Download template
@@ -466,7 +475,7 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
                         {row.errors.length > 0 ? (
                           <span className="text-red-700">{row.errors.join(' ')}</span>
                         ) : (
-                          <span className="text-green-700">{row.known ? 'Ready (known from an earlier quiz)' : 'Ready'}</span>
+                          <span className="text-green-700">Ready</span>
                         )}
                       </td>
                     </tr>
@@ -515,9 +524,11 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
           emptyMessage={
             search !== '' || filter !== ''
               ? 'No candidates match. Clear the search or choose "Everyone" to see all.'
-              : canChange
+              : canChange && setsUp
                 ? 'No candidates yet. Download the template, fill in one candidate per row, then upload it.'
-                : 'No candidates were added to this quiz.'
+                : canChange
+                  ? 'No candidates yet. The exam moderator adds them.'
+                  : 'No candidates were added to this quiz.'
           }
         />
         <Pager

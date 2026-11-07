@@ -16,6 +16,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   superadmin: 'Superadmin (IT)',
   moderator: 'Exam Moderator',
   examiner: 'Examiner',
+  invigilator: 'Invigilator',
 };
 
 /** "1 job role", "3 job roles". */

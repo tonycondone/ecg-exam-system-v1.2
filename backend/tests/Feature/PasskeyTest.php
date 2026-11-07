@@ -250,10 +250,14 @@ class PasskeyTest extends TestCase
         $this->postJson('/api/v1/login/passkey/register/verify', [
             'challenge_token' => $options['challenge_token'],
             'client_data' => PasskeyService::toBase64Url($clientData),
-            'attestation_object' => PasskeyService::toBase64Url($this->noneAttestation($rpId, random_bytes(32))),
+            'attestation_object' => PasskeyService::toBase64Url($this->noneAttestation($rpId, random_bytes(32), self::WINDOWS_HELLO_AAGUID)),
         ])
             ->assertOk()
             ->assertJsonPath('data.user.email', $user->email);
+
+        // A real authenticator model ID is raw bytes (not valid text): stored
+        // as hex, so MySQL accepts it (raw bytes failed every registration).
+        $this->assertSame(bin2hex(self::WINDOWS_HELLO_AAGUID), $user->passkeys()->value('aaguid'));
 
         $user = $user->fresh();
         $this->assertTrue($user->passkeys()->exists());
@@ -268,6 +272,9 @@ class PasskeyTest extends TestCase
         // The next sign-in challenge reflects the real state.
         $this->assertFalse($this->passwordStep($user)['totp_available']);
     }
+
+    /** Windows Hello's authenticator model ID (08987058-cadc-4b81-b6e1-30de50dcbe96). */
+    private const WINDOWS_HELLO_AAGUID = "\x08\x98\x70\x58\xca\xdc\x4b\x81\xb6\xe1\x30\xde\x50\xdc\xbe\x96";
 
     /** The SPA's own origin, so the request gets a cookie session like the real sign-in. */
     private const SPA = ['Referer' => 'http://localhost'];
@@ -371,7 +378,7 @@ class PasskeyTest extends TestCase
      * COSE EC2 public key. Attestation "none" involves no signature, so the
      * test's key pair is not needed here.
      */
-    private function noneAttestation(string $rpId, string $credentialIdBinary): string
+    private function noneAttestation(string $rpId, string $credentialIdBinary, string $aaguid = ''): string
     {
         $details = openssl_pkey_get_details(openssl_pkey_get_private(self::TEST_PRIVATE_KEY));
         $x = $details['ec']['x'];
@@ -388,7 +395,7 @@ class PasskeyTest extends TestCase
         $authData = hash('sha256', $rpId, true)
             . chr(0x40 | 0x01 | 0x04)  // AT | UP | UV
             . pack('N', 0)             // signature counter
-            . str_repeat("\0", 16)     // AAGUID (all zero for "none")
+            . ($aaguid !== '' ? $aaguid : str_repeat("\0", 16)) // AAGUID (all zero for "none")
             . pack('n', strlen($credentialIdBinary)) . $credentialIdBinary
             . $cose;
 

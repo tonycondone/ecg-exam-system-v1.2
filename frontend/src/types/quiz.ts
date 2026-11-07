@@ -13,6 +13,8 @@ export interface Quiz {
   directorate_id: number;
   job_role_id: number;
   job_role?: { id: number; name: string } | null;
+  /** Shown to invigilators, who see every directorate's quizzes. */
+  directorate?: { id: number; name: string } | null;
   question_mode: QuestionMode;
   generated_set_id: number | null;
   question_set?: { id: number; question_count: number; generated_at: string } | null;

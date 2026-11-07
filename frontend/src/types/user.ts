@@ -2,7 +2,7 @@
  * User, role, and organisational structure types.
  */
 
-export type UserRole = 'superadmin' | 'examiner' | 'moderator';
+export type UserRole = 'superadmin' | 'examiner' | 'moderator' | 'invigilator';
 
 export type UserStatus = 'active' | 'inactive';
 

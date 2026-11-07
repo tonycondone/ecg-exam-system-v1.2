@@ -307,7 +307,7 @@ class QuizCandidateController extends Controller
      */
     public function resend(Request $request, Quiz $quiz, QuizInvitation $invitation): JsonResponse
     {
-        $this->authorize('update', $quiz);
+        $this->authorize('resendCode', $quiz);
         $this->ensureOpenForChanges($quiz);
 
         if ($invitation->attempt()->exists()) {
