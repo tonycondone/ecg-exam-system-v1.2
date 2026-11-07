@@ -151,6 +151,20 @@ class UserManagementTest extends TestCase
             ->assertJsonPath('data.directorate_id', null);
         $new('candidate', 'candidate@ecg-exam.local')->assertStatus(422)->assertJsonValidationErrors(['role']);
 
+        // Neither does an invigilator: they run quizzes in every directorate.
+        $new('invigilator', 'invigilator@ecg-exam.local')->assertCreated()
+            ->assertJsonPath('data.role', 'invigilator')
+            ->assertJsonPath('data.directorate_id', null);
+        $this->actingAs($itAdmin)->postJson('/api/v1/users', [
+            'name' => 'Lab invigilator', 'email' => 'lab@ecg-exam.local',
+            'password' => 'SecretPassword1', 'role' => 'invigilator',
+        ])->assertCreated();
+
+        // Changing someone into an invigilator drops their directorate.
+        $examiner = User::factory()->examiner()->create();
+        $this->actingAs($itAdmin)->putJson("/api/v1/users/{$examiner->id}", ['role' => 'invigilator'])->assertOk();
+        $this->assertNull($examiner->fresh()->directorate_id);
+
         // Examiners and exam moderators each need a directorate.
         $this->actingAs($itAdmin)->postJson('/api/v1/users', [
             'name' => 'No directorate', 'email' => 'nodir@ecg-exam.local',
@@ -161,7 +175,7 @@ class UserManagementTest extends TestCase
     public function test_every_role_has_a_display_name(): void
     {
         $this->assertSame(
-            ['Superadmin (IT)', 'Exam Moderator', 'Examiner', 'Candidate'],
+            ['Superadmin (IT)', 'Exam Moderator', 'Examiner', 'Invigilator', 'Candidate'],
             array_map(fn (UserRole $role) => $role->label(), UserRole::cases()),
         );
     }

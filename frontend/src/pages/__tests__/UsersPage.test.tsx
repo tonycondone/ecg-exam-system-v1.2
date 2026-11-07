@@ -66,7 +66,7 @@ describe('UsersPage role tabs and role cards', () => {
     });
   });
 
-  it('renders the four role tabs with the correct labels', () => {
+  it('renders the role tabs with the correct labels', () => {
     render(
       <UsersPage />,
       { wrapper: makeProviders({ queryClient }) },
@@ -75,12 +75,13 @@ describe('UsersPage role tabs and role cards', () => {
     const tablist = screen.getByRole('tablist', { name: /filter by role/i });
     const tabs = within(tablist).getAllByRole('tab');
 
-    expect(tabs).toHaveLength(4);
+    expect(tabs).toHaveLength(5);
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
       'All',
       'Superadmins (IT)',
       'Exam Moderators',
       'Examiners',
+      'Invigilators',
     ]);
   });
 });

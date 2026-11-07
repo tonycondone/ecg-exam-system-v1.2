@@ -177,6 +177,7 @@ Route::prefix('v1')->group(function () {
         Route::post('quizzes/{quiz}/candidates/{invitation}/extra-time', [QuizTestDayController::class, 'extraTime'])->scopeBindings();
         Route::post('quizzes/{quiz}/candidates/{invitation}/reopen', [QuizTestDayController::class, 'reopen'])->scopeBindings();
         Route::post('quizzes/{quiz}/candidates/{invitation}/show-code', [QuizTestDayController::class, 'showCode'])->scopeBindings();
+        Route::post('quizzes/{quiz}/extra-time', [QuizTestDayController::class, 'extraTimeForAll']);
         Route::post('quizzes/{quiz}/extend', [QuizTestDayController::class, 'extend']);
         // Results: every candidate with their mark, as Excel.
         Route::get('quizzes/{quiz}/results/export', [QuizCandidateController::class, 'exportResults']);

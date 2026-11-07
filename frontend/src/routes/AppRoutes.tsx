@@ -27,9 +27,13 @@ import { ActivityLogPage, SignInHistoryPage } from '@/pages/admin/LogsPages';
 import { AccountPage } from '@/pages/admin/AccountPage';
 import { useAuth } from '@/hooks/useAuth';
 
-/** IT admins land on the account console; everyone else on their own dashboard. */
+/**
+ * IT admins land on the account console, invigilators on the quizzes they
+ * run; everyone else on their own dashboard.
+ */
 function RoleDashboard() {
   const { user } = useAuth();
+  if (user?.role === 'invigilator') return <Navigate to="/quizzes" replace />;
   return user?.role === 'superadmin' ? <AdminDashboardPage /> : <DashboardPage />;
 }
 
@@ -144,7 +148,7 @@ export function AppRoutes() {
         <Route
           path="/quizzes"
           element={
-            <ProtectedRoute allowedRoles={['moderator']}>
+            <ProtectedRoute allowedRoles={['moderator', 'invigilator']}>
               <QuizzesPage />
             </ProtectedRoute>
           }
@@ -160,7 +164,7 @@ export function AppRoutes() {
         <Route
           path="/quizzes/:id"
           element={
-            <ProtectedRoute allowedRoles={['moderator']}>
+            <ProtectedRoute allowedRoles={['moderator', 'invigilator']}>
               <QuizPage />
             </ProtectedRoute>
           }

@@ -2,12 +2,13 @@ import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { createQuiz, deleteQuiz, extendQuiz, getQuiz, listQuizzes, updateQuiz } from '@/api/quizzes';
+import { createQuiz, deleteQuiz, extendQuiz, getQuiz, giveExtraTimeToAll, listQuizzes, updateQuiz } from '@/api/quizzes';
 import { getAvailableForSet, listQuestionSets } from '@/api/questions';
 import { QuizCandidates } from '@/features/quizzes/QuizCandidates';
 import { MinutesDialog } from '@/features/quizzes/TestDayDialogs';
 import { useJobRoles, useSubjects } from '@/features/taxonomy/useTaxonomy';
 import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { usePagination } from '@/hooks/usePagination';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
@@ -19,6 +20,7 @@ import type { TableColumn } from '@/components/Table';
 import { formatDateTime } from '@/utils/formatDate';
 import { expectedShared } from '@/utils/quizPaper';
 import { inputClassName } from '@/utils/ui';
+import { oneLineClassName } from '@/utils/questionColumns';
 import type { ApiError, QuestionMode, Quiz, QuizFormInput, QuizStatus } from '@/types';
 
 const labelClassName = 'mb-1 block text-sm font-medium text-gray-700';
@@ -54,8 +56,9 @@ function minutesLabel(total: number): string {
   return parts.join(' ');
 }
 
-/** Exam moderators: their directorate's quizzes. */
+/** Exam moderators: their directorate's quizzes. Invigilators: every directorate's. */
 export function QuizzesPage() {
+  const permissions = usePermissions();
   const { listRef, page, setPage, pageSize } = usePagination({ rowHeight: 54 });
   const { data: quizzes, isLoading } = useQuery({
     queryKey: ['quizzes', page, pageSize],
@@ -67,26 +70,32 @@ export function QuizzesPage() {
     {
       key: 'title',
       header: 'Quiz',
+      className: 'min-w-40',
       render: (row) => (
         <Link className="text-brand-700 hover:underline" to={`/quizzes/${row.id}`}>
           {row.title}
         </Link>
       ),
     },
-    { key: 'job_role', header: 'Job role', render: (row) => row.job_role?.name ?? '—' },
-    { key: 'opens_at', header: 'Opens', render: (row) => formatDateTime(row.opens_at) },
+    ...(permissions.isInvigilator()
+      ? [{ key: 'directorate', header: 'Directorate', className: 'min-w-44', render: (row: Quiz) => row.directorate?.name ?? '—' }]
+      : []),
+    { key: 'job_role', header: 'Job role', className: oneLineClassName, render: (row) => row.job_role?.name ?? '—' },
+    { key: 'opens_at', header: 'Opens', className: oneLineClassName, render: (row) => formatDateTime(row.opens_at) },
     { key: 'candidates', header: 'Candidates', render: (row) => row.candidates_count ?? 0 },
-    { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
+    { key: 'status', header: 'Status', className: oneLineClassName, render: (row) => <StatusBadge status={row.status} /> },
   ];
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeader
         title="Quizzes"
         actions={
-          <Link to="/quizzes/new">
-            <Button>New quiz</Button>
-          </Link>
+          permissions.canSetUpQuizzes() ? (
+            <Link to="/quizzes/new">
+              <Button>New quiz</Button>
+            </Link>
+          ) : undefined
         }
       />
       <div ref={listRef}>
@@ -579,6 +588,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 export function QuizPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const permissions = usePermissions();
   const queryClient = useQueryClient();
   const { data: quiz, isLoading, error } = useQuery({
     queryKey: ['quizzes', Number(id)],
@@ -603,6 +613,15 @@ export function QuizPage() {
       void queryClient.invalidateQueries({ queryKey: ['quizzes'] });
     },
   });
+  const [givingTime, setGivingTime] = useState(false);
+  const extraTimeForAll = useMutation({
+    mutationFn: (minutes: number) => giveExtraTimeToAll(Number(id), minutes),
+    onSuccess: (message) => {
+      setGivingTime(false);
+      setNotice(message);
+      void queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+    },
+  });
   const remove = useMutation({
     mutationFn: () => deleteQuiz(Number(id)),
     onSuccess: () => {
@@ -620,21 +639,30 @@ export function QuizPage() {
     );
   }
 
+  const sitting = Math.max(0, (quiz.results?.started ?? 0) - (quiz.results?.submitted ?? 0));
+
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
         title={quiz.title}
         actions={
           <div className="flex gap-2">
-            {quiz.started && (
+            {permissions.canInvigilate() && sitting > 0 && (
+              <Button variant="secondary" onClick={() => setGivingTime(true)}>
+                Extra time for everyone
+              </Button>
+            )}
+            {permissions.canInvigilate() && quiz.started && (
               <Button variant="secondary" onClick={() => setExtending(true)}>
                 Extend closing time
               </Button>
             )}
-            <Link to={`/quizzes/${quiz.id}/edit`}>
-              <Button variant="secondary">Edit</Button>
-            </Link>
-            {!quiz.started && (
+            {permissions.canSetUpQuizzes() && (
+              <Link to={`/quizzes/${quiz.id}/edit`}>
+                <Button variant="secondary">Edit</Button>
+              </Link>
+            )}
+            {permissions.canSetUpQuizzes() && !quiz.started && (
               <Button
                 variant="danger"
                 isLoading={remove.isPending}
@@ -670,6 +698,21 @@ export function QuizPage() {
           onClose={() => {
             setExtending(false);
             extend.reset();
+          }}
+        />
+      )}
+      {givingTime && (
+        <MinutesDialog
+          title="Extra time for everyone"
+          description={`Adds time for the ${sitting === 1 ? 'candidate' : `${sitting} candidates`} sitting the quiz now; anyone whose time just ran out continues from now. Candidates who haven't started still get the full ${quiz.duration_minutes} minutes when they do.`}
+          confirmLabel="Give extra time"
+          initialMinutes={10}
+          isPending={extraTimeForAll.isPending}
+          error={extraTimeForAll.isError ? (extraTimeForAll.error as unknown as ApiError).message : null}
+          onConfirm={(minutes) => extraTimeForAll.mutate(minutes)}
+          onClose={() => {
+            setGivingTime(false);
+            extraTimeForAll.reset();
           }}
         />
       )}

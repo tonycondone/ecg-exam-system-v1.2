@@ -32,6 +32,7 @@ const ROLE_TABS: [UserRole | '', string][] = [
   ['superadmin', 'Superadmins (IT)'],
   ['moderator', 'Exam Moderators'],
   ['examiner', 'Examiners'],
+  ['invigilator', 'Invigilators'],
 ];
 
 /** Roles a Superadmin (IT) can give in this console (UserRole::assignableInConsole). */
@@ -45,7 +46,12 @@ const ROLE_CHOICES: [UserRole, string, string][] = [
   [
     'moderator',
     'Exam Moderator',
-    "Approves or rejects their directorate's questions and draws question sets.",
+    "Approves or rejects their directorate's questions, draws question sets and sets up quizzes.",
+  ],
+  [
+    'invigilator',
+    'Invigilator',
+    'Runs quizzes in the exam lab for every directorate: extra time, new codes, results. Cannot see any questions.',
   ],
 ];
 
@@ -58,8 +64,8 @@ const STATUS_LABELS: Record<AccountStatus, string> = {
 
 const STATUS_VALUES = Object.keys(STATUS_LABELS) as AccountStatus[];
 
-/** Examiners and exam moderators work inside one directorate; Superadmins (IT) have none. */
-const needsDirectorate = (role: UserRole) => role !== 'superadmin';
+/** Examiners and exam moderators work inside one directorate; Superadmins (IT) and invigilators have none. */
+const needsDirectorate = (role: UserRole) => role === 'examiner' || role === 'moderator';
 
 /**
  * Create and edit share one form shape; only create validates the
@@ -71,7 +77,7 @@ const userFormSchema = (password: z.ZodString) =>
       name: z.string().trim().min(1, 'Name is required'),
       email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
       staff_id: z.string().trim().max(50, 'Staff ID must be at most 50 characters'),
-      role: z.enum(['superadmin', 'examiner', 'moderator']),
+      role: z.enum(['superadmin', 'examiner', 'moderator', 'invigilator']),
       directorate_id: z.string(),
       password,
     })

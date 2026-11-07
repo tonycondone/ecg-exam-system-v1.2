@@ -100,7 +100,7 @@ export function AppLayout() {
     ? IT_ADMIN_NAV
     : (
       [
-        { to: '/dashboard', label: 'Dashboard', icon: 'home', end: true },
+        { to: '/dashboard', label: 'Dashboard', icon: 'home', end: true, show: !permissions.isInvigilator() },
         {
           to: '/questions',
           label: permissions.isExaminer() ? 'My questions' : 'Questions',
@@ -113,7 +113,7 @@ export function AppLayout() {
         { to: '/approvals', label: 'Approvals', icon: 'check', show: permissions.canApprove() },
         { to: '/question-bank', label: 'Question bank', icon: 'list', show: permissions.canDrawSets() },
         { to: '/question-sets', label: 'Question sets', icon: 'case', show: permissions.canDrawSets() },
-        { to: '/quizzes', label: 'Quizzes', icon: 'clock', show: permissions.canRunQuizzes() },
+        { to: '/quizzes', label: 'Quizzes', icon: 'clock', show: permissions.canViewQuizzes() },
       ] satisfies NavItem[]
     ).filter((item) => item.show !== false);
 

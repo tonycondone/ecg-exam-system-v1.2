@@ -123,8 +123,8 @@ class UserController extends Controller
         $role = UserRole::from($data['role'] ?? $user->role->value);
         $directorate = array_key_exists('directorate_id', $data) ? $data['directorate_id'] : $user->directorate_id;
 
-        // Superadmin must have directorate_id = null; non-superadmin must have a directorate.
-        if ($role === UserRole::Superadmin) {
+        // Superadmins (IT) and invigilators have no directorate; everyone else needs one.
+        if (! $role->needsDirectorate()) {
             $data['directorate_id'] = null;
         } elseif ($directorate === null) {
             return $this->error('The given data was invalid.', [

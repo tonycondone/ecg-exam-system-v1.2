@@ -186,7 +186,7 @@ class PasskeyController extends Controller
             'public_key' => $data->credentialPublicKey,
             'counter' => $data->signatureCounter ?? 0,
             'name' => $request->input('name') ?: 'Passkey',
-            'aaguid' => $data->AAGUID ?: null,
+            'aaguid' => self::aaguid($data->AAGUID ?? null),
         ]);
 
         // Deliberately NOT touching two_factor_confirmed_at: that flag means
@@ -262,7 +262,7 @@ class PasskeyController extends Controller
             'public_key' => $data->credentialPublicKey,
             'counter' => $data->signatureCounter ?? 0,
             'name' => $request->input('name') ?: 'Passkey',
-            'aaguid' => $data->AAGUID ?: null,
+            'aaguid' => self::aaguid($data->AAGUID ?? null),
         ]);
 
         AuditLogService::log($user, 'auth.passkey.enabled', $credential);
@@ -281,5 +281,15 @@ class PasskeyController extends Controller
         AuditLogService::log($request->user(), 'user.passkey_deleted', $request->user());
 
         return $this->success(null, 'Passkey removed.');
+    }
+
+    /**
+     * The authenticator model ID comes as 16 raw bytes. Stored as hex: MySQL
+     * rejects raw bytes in a text column ("Incorrect string value"), which
+     * made every passkey registration fail with a 500 (SQLite accepted them).
+     */
+    private static function aaguid(?string $raw): ?string
+    {
+        return $raw === null || $raw === '' ? null : bin2hex($raw);
     }
 }

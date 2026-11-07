@@ -333,12 +333,12 @@ export function QuestionEditorPage() {
               <div key={field.id} className="flex gap-2">
                 <input
                   placeholder="Key (e.g. A)"
-                  className="w-20 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+                  className="w-16 shrink-0 rounded-md border border-gray-300 px-2 py-1.5 text-sm sm:w-20"
                   {...register(`options.${index}.key`)}
                 />
                 <input
                   placeholder="Option text"
-                  className="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+                  className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
                   {...register(`options.${index}.text`)}
                 />
                 <Button type="button" variant="ghost" onClick={() => remove(index)}>

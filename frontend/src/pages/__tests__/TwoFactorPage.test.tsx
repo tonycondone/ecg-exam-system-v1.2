@@ -142,6 +142,30 @@ describe('TwoFactorPage', () => {
     expect(screen.getByText('ABCD EFGH IJKL MNOP QRST UVWX YZ23 4567')).toBeInTheDocument();
   });
 
+  it('links the authenticator at first sign-in, when no app is enrolled yet', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, 'fetchTwoFactorSetup').mockResolvedValue({
+      qr_code: 'data:image/svg+xml;base64,PHN2Zy8+',
+      secret: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',
+      account: 'staff@ecg.test',
+      issuer: 'ECG Exam System',
+    });
+    const verify = vi.fn().mockResolvedValue(signedInUser);
+    // What the real password step sends for a new account: nothing enrolled.
+    renderPage(
+      { challengeToken: 'challenge-1', setupRequired: true, passkeyAvailable: false, totpAvailable: false },
+      verify,
+    );
+
+    await screen.findByAltText(/qr code/i);
+    await user.click(screen.getByLabelText('Digit 1 of 6'));
+    await user.paste('123456');
+    await user.click(screen.getByRole('button', { name: /link and continue/i }));
+
+    expect(verify).toHaveBeenCalledWith('challenge-1', '123456');
+    expect(await screen.findByRole('heading', { name: /you're verified/i })).toBeInTheDocument();
+  });
+
   it('keeps Verify disabled until all six digits are entered', async () => {
     const user = userEvent.setup();
     renderPage({ challengeToken: 'challenge-1', setupRequired: false });

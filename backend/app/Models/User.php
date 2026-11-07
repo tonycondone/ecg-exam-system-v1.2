@@ -294,6 +294,11 @@ class User extends Authenticatable
         return $this->role === UserRole::Moderator;
     }
 
+    public function isInvigilator(): bool
+    {
+        return $this->role === UserRole::Invigilator;
+    }
+
     public function isSuperadmin(): bool
     {
         return $this->role === UserRole::Superadmin;

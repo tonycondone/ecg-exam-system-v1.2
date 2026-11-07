@@ -18,6 +18,10 @@ class QuizResource extends JsonResource
             'title' => $this->title,
             'instructions' => $this->instructions,
             'directorate_id' => $this->directorate_id,
+            'directorate' => $this->whenLoaded('directorate', fn () => $this->directorate === null ? null : [
+                'id' => $this->directorate->id,
+                'name' => $this->directorate->name,
+            ]),
             'job_role_id' => $this->job_role_id,
             'job_role' => $this->whenLoaded('jobRole', fn () => $this->jobRole === null ? null : [
                 'id' => $this->jobRole->id,

@@ -5,19 +5,23 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext } from '@/context/AuthContext';
 import type { AuthContextValue } from '@/context/AuthContext';
-import { QuizFormPage, QuizPage } from '@/pages/QuizzesPage';
+import { QuizFormPage, QuizPage, QuizzesPage } from '@/pages/QuizzesPage';
 import type { Quiz, User } from '@/types';
 
 const createQuiz = vi.fn();
 const updateQuiz = vi.fn();
 const getQuiz = vi.fn();
+const listQuizzes = vi.fn();
+const giveExtraTimeToAll = vi.fn();
 const listQuestionSets = vi.fn();
 
 vi.mock('@/api/quizzes', () => ({
   createQuiz: (...args: unknown[]) => createQuiz(...args),
   updateQuiz: (...args: unknown[]) => updateQuiz(...args),
   getQuiz: (...args: unknown[]) => getQuiz(...args),
-  listQuizzes: vi.fn(),
+  giveExtraTimeToAll: (...args: unknown[]) => giveExtraTimeToAll(...args),
+  extendQuiz: vi.fn(),
+  listQuizzes: (...args: unknown[]) => listQuizzes(...args),
   deleteQuiz: vi.fn(),
   listQuizCandidates: () => Promise.resolve({ data: [], meta: { current_page: 1, last_page: 1, per_page: 10, total: 0 } }),
   downloadCandidateTemplate: vi.fn(),
@@ -75,12 +79,15 @@ const quiz: Quiz = {
   updated_at: '2026-10-20T10:00:00Z',
 };
 
-function renderAt(path: string) {
+function renderAt(path: string, role: User['role'] = 'moderator') {
   render(
-    <AuthContext.Provider value={{ user: moderator, isAuthenticated: true, isLoading: false } as AuthContextValue}>
+    <AuthContext.Provider
+      value={{ user: { ...moderator, role, directorate_id: role === 'moderator' ? 2 : null }, isAuthenticated: true, isLoading: false } as AuthContextValue}
+    >
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
+            <Route path="/quizzes" element={<QuizzesPage />} />
             <Route path="/quizzes/new" element={<QuizFormPage />} />
             <Route path="/quizzes/:id/edit" element={<QuizFormPage />} />
             <Route path="/quizzes/:id" element={<QuizPage />} />
@@ -214,5 +221,74 @@ describe('QuizPage', () => {
 
     expect(await screen.findByText('Open now')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('gives everyone sitting the quiz extra time at once', async () => {
+    const user = userEvent.setup();
+    getQuiz.mockResolvedValue({ ...quiz, started: true, status: 'open', results: { started: 3, submitted: 1, passed: 0, average_percent: null } });
+    giveExtraTimeToAll.mockResolvedValue('2 candidates have 15 more minutes.');
+    renderAt('/quizzes/5', 'invigilator');
+
+    await user.click(await screen.findByRole('button', { name: 'Extra time for everyone' }));
+    expect(screen.getByText(/the 2 candidates sitting the quiz now/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Minutes'), '15');
+    await user.click(screen.getByRole('button', { name: 'Give extra time' }));
+
+    await waitFor(() => expect(giveExtraTimeToAll).toHaveBeenCalledWith(5, 15));
+    expect(await screen.findByText('2 candidates have 15 more minutes.')).toBeInTheDocument();
+  });
+
+  it('offers extra time for everyone only while someone is sitting the quiz', async () => {
+    getQuiz.mockResolvedValue({ ...quiz, started: true, status: 'open', results: { started: 2, submitted: 2, passed: 1, average_percent: 70 } });
+    renderAt('/quizzes/5', 'invigilator');
+
+    expect(await screen.findByRole('button', { name: 'Extend closing time' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Extra time for everyone' })).not.toBeInTheDocument();
+  });
+
+  it("leaves the lab to the invigilator: the moderator follows the quiz but can't add time", async () => {
+    getQuiz.mockResolvedValue({ ...quiz, started: true, status: 'open', results: { started: 3, submitted: 1, passed: 0, average_percent: null } });
+    renderAt('/quizzes/5');
+
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Extend closing time' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Extra time for everyone' })).not.toBeInTheDocument();
+  });
+
+  it('gives the invigilator the lab controls, and no editing', async () => {
+    getQuiz.mockResolvedValue({ ...quiz, started: true, status: 'open', results: { started: 3, submitted: 1, passed: 0, average_percent: null } });
+    renderAt('/quizzes/5', 'invigilator');
+
+    expect(await screen.findByRole('button', { name: 'Extend closing time' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Extra time for everyone' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+});
+
+describe('QuizzesPage', () => {
+  it("shows invigilators every directorate's quizzes, without New quiz", async () => {
+    listQuizzes.mockResolvedValue({
+      data: [
+        { ...quiz, directorate: { id: 2, name: 'Distribution' } },
+        { ...quiz, id: 6, title: 'Meter readers', directorate: { id: 3, name: 'Customer Service' } },
+      ],
+      meta: { current_page: 1, last_page: 1, per_page: 10, total: 2 },
+    });
+    renderAt('/quizzes', 'invigilator');
+
+    expect(await screen.findByText('Customer Service')).toBeInTheDocument();
+    expect(screen.getByText('Distribution')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Directorate' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New quiz' })).not.toBeInTheDocument();
+  });
+
+  it('gives moderators New quiz and no directorate column', async () => {
+    listQuizzes.mockResolvedValue({ data: [quiz], meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 } });
+    renderAt('/quizzes');
+
+    expect(await screen.findByText('Lineman recruitment')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New quiz' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Directorate' })).not.toBeInTheDocument();
   });
 });

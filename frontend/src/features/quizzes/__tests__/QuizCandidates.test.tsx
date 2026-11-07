@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthContext } from '@/context/AuthContext';
+import type { AuthContextValue } from '@/context/AuthContext';
 import { QuizCandidates } from '@/features/quizzes/QuizCandidates';
-import type { CandidatePreview, Quiz, QuizCandidate } from '@/types';
+import type { CandidatePreview, Quiz, QuizCandidate, UserRole } from '@/types';
 
 const listQuizCandidates = vi.fn();
 const previewCandidates = vi.fn();
@@ -54,11 +56,15 @@ const preview: CandidatePreview = {
   summary: { total: 3, ready: 2, with_problems: 1 },
 };
 
-function renderSection(q: Quiz = quiz) {
+/** Signed in as the exam moderator who set the quiz up, unless told otherwise. */
+function renderSection(q: Quiz = quiz, role: UserRole = 'moderator') {
+  const auth = { user: { id: 1, role }, isAuthenticated: true, isLoading: false } as unknown as AuthContextValue;
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <QuizCandidates quiz={q} />
-    </QueryClientProvider>,
+    <AuthContext.Provider value={auth}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <QuizCandidates quiz={q} />
+      </QueryClientProvider>
+    </AuthContext.Provider>,
   );
 }
 
@@ -83,7 +89,9 @@ describe('QuizCandidates', () => {
     expect(await screen.findByText('shortlist.xlsx')).toBeInTheDocument();
     expect(screen.getByText(/3 read: 2 ready, 1 with problems/)).toBeInTheDocument();
     expect(screen.getByText('The name is missing.')).toBeInTheDocument();
-    expect(screen.getByText('Ready (known from an earlier quiz)')).toBeInTheDocument();
+    // Someone from an earlier quiz is just "Ready", like anyone else.
+    expect(screen.getAllByText('Ready')).toHaveLength(2);
+    expect(screen.queryByText(/earlier quiz/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add 2 candidates' }));
 
@@ -109,8 +117,31 @@ describe('QuizCandidates', () => {
     expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
-    await user.click(within(yaw).getByRole('button', { name: 'Actions for Yaw' }));
+    // Yaw is sitting the quiz: that's the invigilator's job, so the
+    // moderator has nothing to do on his row.
+    expect(within(yaw).queryByRole('button', { name: 'Actions for Yaw' })).not.toBeInTheDocument();
+  });
+
+  it('gives the invigilator the lab actions, and none of the set-up ones', async () => {
+    const user = userEvent.setup();
+    listQuizCandidates.mockResolvedValue({
+      data: [listed('Abena', { email_status: 'sent' }), listed('Yaw', { started: true, email_status: 'sent' })],
+      meta: { current_page: 1, last_page: 1, per_page: 10, total: 2 },
+    });
+    renderSection({ ...quiz, codes_to_send: 2 }, 'invigilator');
+
+    const abena = (await screen.findByText('Abena')).closest('tr') as HTMLElement;
+    expect(screen.queryByRole('button', { name: 'Upload Excel' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send codes/ })).not.toBeInTheDocument();
+
+    await user.click(within(abena).getByRole('button', { name: 'Actions for Abena' }));
+    expect(screen.getByRole('menuitem', { name: 'Show a new code' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Resend code email' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Remove' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    const yaw = screen.getByText('Yaw').closest('tr') as HTMLElement;
+    await user.click(within(yaw).getByRole('button', { name: 'Actions for Yaw' }));
     expect(screen.getByRole('menuitem', { name: 'Give extra time…' })).toBeInTheDocument();
   });
 
@@ -247,12 +278,14 @@ describe('QuizCandidates', () => {
       ],
       meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 },
     });
-    renderSection();
+    renderSection(quiz, 'invigilator');
 
     const yaw = (await screen.findByText('Yaw')).closest('tr') as HTMLElement;
-    expect(within(yaw).getByText(/7\/15 answered/)).toBeInTheDocument();
-    expect(within(yaw).getByText(/12 min left/)).toBeInTheDocument();
-    expect(within(yaw).getByText(/not heard from for 4 min/)).toBeInTheDocument();
+    // Just the status and the time left; no answer count or last-seen time.
+    expect(within(yaw).getByText('In progress')).toBeInTheDocument();
+    expect(within(yaw).getByText('12 min left')).toBeInTheDocument();
+    expect(within(yaw).queryByText(/answered/)).not.toBeInTheDocument();
+    expect(within(yaw).queryByText(/heard from/i)).not.toBeInTheDocument();
 
     await user.click(within(yaw).getByRole('button', { name: 'Actions for Yaw' }));
     await user.click(screen.getByRole('menuitem', { name: 'Give extra time…' }));
@@ -277,7 +310,7 @@ describe('QuizCandidates', () => {
       ],
       meta: { current_page: 1, last_page: 1, per_page: 10, total: 2 },
     });
-    renderSection();
+    renderSection(quiz, 'invigilator');
 
     const abena = (await screen.findByText('Abena')).closest('tr') as HTMLElement;
     expect(within(abena).getByText(/Blocked after 5 wrong codes/)).toBeInTheDocument();

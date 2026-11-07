@@ -60,6 +60,8 @@ export function ActivityLogPage() {
         </p>
       ) : (
         <div ref={listRef}>
+          {/* Scrolls sideways on a phone rather than squeezing the columns. */}
+          <div className="overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -79,11 +81,12 @@ export function ActivityLogPage() {
                   <td className={entry.actor ? '' : 'muted'}>
                     {entry.actor?.name ?? 'The system'}
                   </td>
-                  <td>{formatDate(entry.created_at, true)}</td>
+                  <td className="whitespace-nowrap">{formatDate(entry.created_at, true)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
           <Pager
             page={page}
             pageSize={pageSize}
@@ -143,6 +146,8 @@ export function SignInHistoryPage() {
         </p>
       ) : (
         <div ref={listRef}>
+          {/* Scrolls sideways on a phone rather than squeezing the columns. */}
+          <div className="overflow-x-auto">
           <table className="table">
             <thead>
               <tr>
@@ -163,12 +168,13 @@ export function SignInHistoryPage() {
                       {entry.result}
                     </span>
                   </td>
-                  <td className="muted">{entry.ip_address ?? 'Unknown'}</td>
-                  <td>{formatDate(entry.created_at, true)}</td>
+                  <td className="muted whitespace-nowrap">{entry.ip_address ?? 'Unknown'}</td>
+                  <td className="whitespace-nowrap">{formatDate(entry.created_at, true)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
           <Pager
             page={page}
             pageSize={pageSize}

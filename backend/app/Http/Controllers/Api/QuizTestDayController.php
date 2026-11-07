@@ -14,9 +14,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * What an exam moderator can do while a quiz is running:
+ * What an invigilator can do while a quiz is running (QuizPolicy::invigilate):
  *
  *   extraTime  more minutes for one candidate who is sitting it (a frozen PC)
+ *   extraTimeForAll  the same for everyone sitting it now (a power cut in
+ *              the hall, a late start)
  *   reopen     undo a submission (wrong button, power cut): the mark is
  *              cleared and the candidate continues with their saved answers
  *   showCode   a new access code shown on screen, to read out when the email
@@ -31,7 +33,7 @@ class QuizTestDayController extends Controller
 
     public function extraTime(Request $request, Quiz $quiz, QuizInvitation $invitation): JsonResponse
     {
-        $this->authorize('update', $quiz);
+        $this->authorize('invigilate', $quiz);
         $minutes = $this->minutes($request);
 
         $attempt = $invitation->attempt;
@@ -60,9 +62,47 @@ class QuizTestDayController extends Controller
         return $this->success(null, "{$invitation->candidate->name} has {$minutes} more minutes.");
     }
 
+    /**
+     * More minutes for every candidate sitting the quiz right now (started,
+     * not submitted), each counted like extraTime. Candidates who haven't
+     * started still get the full time allowed when they do.
+     */
+    public function extraTimeForAll(Request $request, Quiz $quiz): JsonResponse
+    {
+        $this->authorize('invigilate', $quiz);
+        $minutes = $this->minutes($request);
+
+        $count = DB::transaction(function () use ($quiz, $minutes) {
+            $attempts = $quiz->attempts()->whereNull('submitted_at')->lockForUpdate()->get();
+            foreach ($attempts as $attempt) {
+                $from = $attempt->deadline_at->isPast() ? now() : $attempt->deadline_at;
+                $attempt->forceFill([
+                    'deadline_at' => $from->copy()->addMinutes($minutes),
+                    'extra_minutes' => $attempt->extra_minutes + $minutes,
+                ])->save();
+            }
+
+            return $attempts->count();
+        });
+
+        if ($count === 0) {
+            return $this->error('Nobody is sitting this quiz right now, so there is no one to give time to.', [], 422);
+        }
+
+        AuditLogService::log($request->user(), 'quiz.extra_time_all', $quiz, null, [
+            'title' => $quiz->title,
+            'candidates' => $count,
+            'minutes' => $minutes,
+        ]);
+
+        $who = $count === 1 ? '1 candidate has' : "{$count} candidates have";
+
+        return $this->success(['candidates' => $count], "{$who} {$minutes} more minutes.");
+    }
+
     public function reopen(Request $request, Quiz $quiz, QuizInvitation $invitation): JsonResponse
     {
-        $this->authorize('update', $quiz);
+        $this->authorize('invigilate', $quiz);
         $minutes = $this->minutes($request);
 
         $attempt = $invitation->attempt;
@@ -101,7 +141,7 @@ class QuizTestDayController extends Controller
      */
     public function showCode(Request $request, Quiz $quiz, QuizInvitation $invitation): JsonResponse
     {
-        $this->authorize('update', $quiz);
+        $this->authorize('invigilate', $quiz);
 
         if ($invitation->attempt?->submitted_at !== null) {
             return $this->error("{$invitation->candidate->name} has already submitted.", [], 422);
@@ -128,7 +168,7 @@ class QuizTestDayController extends Controller
      */
     public function extend(Request $request, Quiz $quiz): JsonResponse
     {
-        $this->authorize('update', $quiz);
+        $this->authorize('invigilate', $quiz);
         $minutes = $this->minutes($request);
 
         $old = $quiz->closes_at;
