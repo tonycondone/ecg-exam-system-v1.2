@@ -50,6 +50,13 @@ class QuizInvitationResource extends JsonResource
                 'submitted_via' => $attempt->submitted_via,
                 'reopened' => $attempt->reopened_by !== null,
             ]),
+            // The invigilator's test-day notes (never shown to the candidate).
+            'notes' => $this->whenLoaded('notes', fn () => $this->notes->map(fn ($note) => [
+                'id' => $note->id,
+                'body' => $note->body,
+                'author' => $note->author?->name,
+                'created_at' => $note->created_at,
+            ])->values()),
             'created_at' => $this->created_at,
         ];
     }

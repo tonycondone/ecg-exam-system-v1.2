@@ -7,6 +7,7 @@ use App\Http\Resources\QuizInvitationResource;
 use App\Jobs\SendQuizAccessCode;
 use App\Models\Candidate;
 use App\Models\Quiz;
+use App\Models\QuizAttempt;
 use App\Models\QuizInvitation;
 use App\Services\AuditLogService;
 use App\Services\CandidateImport\CandidateSheet;
@@ -53,9 +54,10 @@ class QuizCandidateController extends Controller
         $this->marker->submitExpiredFor($quiz);
 
         $search = trim((string) $request->query('search', ''));
+        $result = (string) $request->query('result', '');
 
         $invitations = $quiz->invitations()
-            ->with(['candidate', 'attempt' => fn ($a) => $a->withCount([
+            ->with(['candidate', 'notes.author:id,name', 'attempt' => fn ($a) => $a->withCount([
                 'questions',
                 'questions as answered_count' => fn ($q) => $q->whereNotNull('chosen_answer'),
             ])])
@@ -63,7 +65,7 @@ class QuizCandidateController extends Controller
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
                 ->orWhere('staff_id', 'like', "%{$search}%")))
-            ->tap(fn ($q) => match ((string) $request->query('result', '')) {
+            ->tap(fn ($q) => match ($result) {
                 'submitted' => $q->whereHas('attempt', fn ($a) => $a->whereNotNull('submitted_at')),
                 'passed' => $q->whereHas('attempt', fn ($a) => $a->whereNotNull('submitted_at')->where('passed', true)),
                 'failed' => $q->whereHas('attempt', fn ($a) => $a->whereNotNull('submitted_at')->where('passed', false)),
@@ -71,6 +73,12 @@ class QuizCandidateController extends Controller
                 'not_started' => $q->whereDoesntHave('attempt'),
                 default => $q,
             })
+            // In the lab (?sort=time_left): those sitting it first, whoever runs
+            // out of time first at the top; then those not started yet (someone
+            // who can't find their code is easy to reach); then those handed in.
+            ->when($request->query('sort') === 'time_left' || $result === 'in_progress', fn ($q) => $q
+                ->orderByRaw('coalesce((select case when submitted_at is null then 0 else 2 end from quiz_attempts where quiz_attempts.quiz_invitation_id = quiz_invitations.id), 1)')
+                ->orderBy(QuizAttempt::select('deadline_at')->whereColumn('quiz_attempts.quiz_invitation_id', 'quiz_invitations.id')))
             ->orderBy(Candidate::select('name')->whereColumn('candidates.id', 'quiz_invitations.candidate_id'))
             ->paginate($this->perPage($request));
 

@@ -36,6 +36,10 @@ export interface Quiz {
   results?: { started: number; submitted: number; passed: number; average_percent: number | null };
   /** A candidate has started: the paper, timing and pass mark are fixed. */
   started?: boolean;
+  /** Exam lab: candidates blocked by wrong codes right now. */
+  blocked_count?: number;
+  /** Test-day notes written by the invigilator. */
+  notes_count?: number;
   creator?: { id: number; name: string } | null;
   created_at: string;
   updated_at: string;
@@ -73,7 +77,73 @@ export interface QuizCandidate {
     submitted_via: 'candidate' | 'time_up';
     reopened?: boolean;
   } | null;
+  /** The invigilator's test-day notes, oldest first. Candidates never see them. */
+  notes?: QuizNote[];
   created_at: string;
+}
+
+export interface QuizNote {
+  id: number;
+  body: string;
+  author: string | null;
+  created_at: string;
+}
+
+/** The quiz list narrowed for the Exam lab and All quizzes. */
+export type QuizListStatus = '' | 'open' | 'scheduled' | 'closed_today' | 'closed';
+
+/** The invigilator's Exam lab: counts for the sidebar and anyone blocked by wrong codes. */
+export interface ExamLabSummary {
+  counts: { open: number; scheduled: number; closed_today: number; closed: number; all: number };
+  blocked: { invitation_id: number; quiz_id: number; quiz_title: string; name: string }[];
+  directorates: { id: number; name: string }[];
+}
+
+/** Everyone invited: Present once they started the quiz, otherwise Absent. */
+export interface Attendance {
+  summary: { invited: number; present: number; absent: number };
+  candidates: {
+    id: number;
+    name: string;
+    email: string;
+    phone: string | null;
+    staff_id: string | null;
+    present: boolean;
+    started_at: string | null;
+  }[];
+}
+
+/** One sitting, for HR. */
+export interface SessionReport {
+  quiz: {
+    id: number;
+    title: string;
+    directorate: string | null;
+    opens_at: string;
+    closes_at: string;
+    duration_minutes: number;
+    pass_mark_percent: number;
+    status: QuizStatus;
+  };
+  invigilators: string[];
+  attendance: { invited: number; present: number; absent: number };
+  results: {
+    submitted: number;
+    passed: number;
+    highest: number | null;
+    average: number | null;
+    lowest: number | null;
+    time_ran_out: number;
+  };
+  actions: {
+    extra_time_candidates: number;
+    extra_time_minutes: number;
+    extra_time_everyone: number;
+    codes_shown: number;
+    reopened: number;
+    extended_minutes: number;
+  };
+  notes: { id: number; candidate: string; body: string; author: string | null; created_at: string }[];
 }
 
 export type ResultFilter = '' | 'submitted' | 'passed' | 'failed' | 'in_progress' | 'not_started';

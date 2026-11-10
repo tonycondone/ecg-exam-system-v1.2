@@ -57,6 +57,9 @@ class QuizResource extends JsonResource
                 'average_percent' => $this->average_percent === null ? null : round((float) $this->average_percent, 1),
             ]),
             'started' => $this->when(isset($this->attempts_count), fn () => $this->attempts_count > 0),
+            // Exam lab: candidates blocked by wrong codes right now, and test-day notes.
+            'blocked_count' => $this->when(isset($this->blocked_count), fn () => (int) $this->blocked_count),
+            'notes_count' => $this->when(isset($this->notes_count), fn () => (int) $this->notes_count),
             'creator' => $this->whenLoaded('creator', fn () => $this->creator === null ? null : [
                 'id' => $this->creator->id,
                 'name' => $this->creator->name,

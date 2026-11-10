@@ -1,11 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { setTheme as setUi5Theme } from '@ui5/webcomponents-base/dist/config/Theme.js';
 import { AppLayout } from '@/components/AppLayout';
 
 // UI5's theme switch loads theme files; the test only checks it is asked to switch.
 vi.mock('@ui5/webcomponents-base/dist/config/Theme.js', () => ({ setTheme: vi.fn().mockResolvedValue(undefined) }));
+// The invigilator's sidebar shows live Exam lab counts.
+vi.mock('@/api/quizzes', () => ({
+  getExamLab: vi.fn().mockResolvedValue({
+    counts: { open: 2, scheduled: 1, closed_today: 1, closed: 9, all: 12 },
+    blocked: [],
+    directorates: [],
+  }),
+}));
 import { AuthContext } from '@/context/AuthContext';
 import type { AuthContextValue } from '@/context/AuthContext';
 import type { User, UserRole } from '@/types';
@@ -28,7 +37,7 @@ function buildUser(role: UserRole): User {
   };
 }
 
-function renderLayout(role: UserRole) {
+function renderLayout(role: UserRole, path = '/dashboard') {
   const authValue: AuthContextValue = {
     user: buildUser(role),
     isAuthenticated: true,
@@ -41,15 +50,18 @@ function renderLayout(role: UserRole) {
   };
 
   render(
-    <MemoryRouter initialEntries={['/dashboard']}>
-      <AuthContext.Provider value={authValue}>
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route path="/dashboard" element={<p>Dashboard body</p>} />
-          </Route>
-        </Routes>
-      </AuthContext.Provider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[path]}>
+        <AuthContext.Provider value={authValue}>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<p>Dashboard body</p>} />
+              <Route path="/exam-lab/open" element={<p>Exam lab body</p>} />
+            </Route>
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
   return within(screen.getByRole('navigation'));
@@ -114,5 +126,19 @@ describe('AppLayout', () => {
       expect(nav.getByRole('link', { name: label })).toBeInTheDocument();
     }
     expect(nav.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
+  });
+
+  it('gives invigilators the Exam lab, with its pages and counts, and All quizzes', async () => {
+    const nav = renderLayout('invigilator', '/exam-lab/open');
+
+    expect(nav.getByRole('link', { name: 'Exam lab' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'All quizzes' })).toBeInTheDocument();
+    expect(await nav.findByRole('link', { name: 'Open 2' })).toHaveAttribute('aria-current', 'page');
+    for (const label of ['Upcoming 1', 'Completed 1', 'Attendance sheets', 'Session reports', 'Room display']) {
+      expect(nav.getByRole('link', { name: label })).toBeInTheDocument();
+    }
+    for (const label of ['Dashboard', 'Questions', 'Question bank']) {
+      expect(nav.queryByRole('link', { name: label })).not.toBeInTheDocument();
+    }
   });
 });

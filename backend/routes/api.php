@@ -8,12 +8,14 @@ use App\Http\Controllers\Api\CandidateAttemptController;
 use App\Http\Controllers\Api\CandidateSessionController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DirectorateController;
+use App\Http\Controllers\Api\ExamLabController;
 use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\QuestionController;
 use App\Http\Controllers\Api\QuestionImportController;
 use App\Http\Controllers\Api\QuestionSetController;
 use App\Http\Controllers\Api\QuizCandidateController;
 use App\Http\Controllers\Api\QuizController;
+use App\Http\Controllers\Api\QuizReportController;
 use App\Http\Controllers\Api\QuizTestDayController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SubjectController;
@@ -179,7 +181,14 @@ Route::prefix('v1')->group(function () {
         Route::post('quizzes/{quiz}/candidates/{invitation}/show-code', [QuizTestDayController::class, 'showCode'])->scopeBindings();
         Route::post('quizzes/{quiz}/extra-time', [QuizTestDayController::class, 'extraTimeForAll']);
         Route::post('quizzes/{quiz}/extend', [QuizTestDayController::class, 'extend']);
+        Route::post('quizzes/{quiz}/candidates/{invitation}/notes', [QuizTestDayController::class, 'addNote'])->scopeBindings();
         // Results: every candidate with their mark, as Excel.
         Route::get('quizzes/{quiz}/results/export', [QuizCandidateController::class, 'exportResults']);
+        // After a sitting: attendance (Present / Absent) and the session report.
+        Route::get('quizzes/{quiz}/attendance', [QuizReportController::class, 'attendance']);
+        Route::get('quizzes/{quiz}/attendance/export', [QuizReportController::class, 'attendanceExport']);
+        Route::get('quizzes/{quiz}/report', [QuizReportController::class, 'report']);
+        // Invigilators: the exam lab's counts and anyone blocked by wrong codes.
+        Route::get('exam-lab', [ExamLabController::class, 'summary']);
     });
 });

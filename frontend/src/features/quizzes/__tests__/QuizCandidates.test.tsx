@@ -26,11 +26,13 @@ vi.mock('@/api/quizzes', () => ({
   giveExtraTime: (...args: unknown[]) => giveExtraTime(...args),
   reopenAttempt: (...args: unknown[]) => reopenAttempt(...args),
   showNewCode: (...args: unknown[]) => showNewCode(...args),
+  addNote: (...args: unknown[]) => addNote(...args),
 }));
 
 const giveExtraTime = vi.fn();
 const reopenAttempt = vi.fn();
 const showNewCode = vi.fn();
+const addNote = vi.fn();
 
 const downloadResults = vi.fn();
 
@@ -326,5 +328,43 @@ describe('QuizCandidates', () => {
     await user.click(await screen.findByRole('button', { name: 'Reopen' }));
 
     await waitFor(() => expect(reopenAttempt).toHaveBeenCalledWith(5, 4, 15));
+  });
+
+  it('lets the invigilator write a note, shown in the Note column', async () => {
+    const user = userEvent.setup();
+    addNote.mockResolvedValue({ id: 1, body: 'PC froze, moved to PC 12.', author: 'Ivy', created_at: '' });
+    listQuizCandidates.mockResolvedValue({
+      data: [
+        listed('Yaw', {
+          started: true,
+          notes: [{ id: 9, body: 'Late start, bus delayed.', author: 'Ivy', created_at: '2026-11-10T08:05:00Z' }],
+        }),
+      ],
+      meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 },
+    });
+    renderSection(quiz, 'invigilator');
+
+    const yaw = (await screen.findByText('Yaw')).closest('tr') as HTMLElement;
+    expect(within(yaw).getByText('Late start, bus delayed.')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Code email' })).not.toBeInTheDocument();
+
+    await user.click(within(yaw).getByRole('button', { name: 'Actions for Yaw' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Add note…' }));
+    await user.type(await screen.findByLabelText('Note'), 'PC froze, moved to PC 12.');
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
+
+    await waitFor(() => expect(addNote).toHaveBeenCalledWith(5, 3, 'PC froze, moved to PC 12.'));
+    expect(await screen.findByText('Note saved for Yaw.')).toBeInTheDocument();
+  });
+
+  it('lists everyone in the lab, sitting first, so someone without a code is still there', async () => {
+    renderSection({ ...quiz, status: 'open' } as Quiz, 'invigilator');
+
+    await waitFor(() =>
+      expect(listQuizCandidates).toHaveBeenCalledWith(5, expect.objectContaining({ result: undefined, sort: 'time_left' })),
+    );
+    expect(await screen.findByText('Sitting first, least time left first')).toBeInTheDocument();
+    expect(screen.getByText('Abena')).toBeInTheDocument(); // not started
   });
 });

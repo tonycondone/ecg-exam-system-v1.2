@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -25,17 +26,31 @@ import { DirectoratesPage } from '@/pages/admin/DirectoratesPage';
 import { DirectorateFormPage, JobRoleFormPage, SubjectFormPage } from '@/pages/admin/OrganisationFormPages';
 import { ActivityLogPage, SignInHistoryPage } from '@/pages/admin/LogsPages';
 import { AccountPage } from '@/pages/admin/AccountPage';
+import { ExamLabPage } from '@/pages/examLab/ExamLabPage';
+import { AllQuizzesPage } from '@/pages/examLab/AllQuizzesPage';
+import { AttendancePage } from '@/pages/examLab/AttendancePage';
+import { SessionReportPage, SessionReportsPage } from '@/pages/examLab/SessionReportPages';
+import { RoomDisplayPage, RoomScreenPage } from '@/pages/examLab/RoomDisplayPages';
 import { useAuth } from '@/hooks/useAuth';
 
 /**
- * IT admins land on the account console, invigilators on the quizzes they
- * run; everyone else on their own dashboard.
+ * IT admins land on the account console, invigilators on the Exam lab;
+ * everyone else on their own dashboard.
  */
 function RoleDashboard() {
   const { user } = useAuth();
-  if (user?.role === 'invigilator') return <Navigate to="/quizzes" replace />;
+  if (user?.role === 'invigilator') return <Navigate to="/exam-lab/open" replace />;
   return user?.role === 'superadmin' ? <AdminDashboardPage /> : <DashboardPage />;
 }
+
+/** Invigilators see every directorate's quizzes (All quizzes); moderators their own list. */
+function QuizzesRoute() {
+  const { user } = useAuth();
+  return user?.role === 'invigilator' ? <AllQuizzesPage /> : <QuizzesPage />;
+}
+
+/** The invigilator's pages: only for invigilators. */
+const lab = (page: ReactElement) => <ProtectedRoute allowedRoles={['invigilator']}>{page}</ProtectedRoute>;
 
 /**
  * Central route table. Role-based guarding is applied per-route via
@@ -66,6 +81,9 @@ export function AppRoutes() {
         }
       />
 
+      {/* The lab projector: full screen, outside the app's menus. */}
+      <Route path="/room/:id" element={lab(<RoomScreenPage />)} />
+
       <Route
         element={
           <ProtectedRoute>
@@ -73,6 +91,18 @@ export function AppRoutes() {
           </ProtectedRoute>
         }
       >
+        {/* Invigilators: the Exam lab and its tools. */}
+        <Route path="/exam-lab" element={<Navigate to="/exam-lab/open" replace />} />
+        <Route path="/exam-lab/open" element={lab(<ExamLabPage view="open" />)} />
+        <Route path="/exam-lab/upcoming" element={lab(<ExamLabPage view="upcoming" />)} />
+        <Route path="/exam-lab/completed" element={lab(<ExamLabPage view="completed" />)} />
+        <Route path="/exam-lab/quiz/:id" element={lab(<QuizPage />)} />
+        <Route path="/exam-lab/attendance" element={lab(<AttendancePage />)} />
+        <Route path="/exam-lab/reports" element={lab(<SessionReportsPage />)} />
+        <Route path="/exam-lab/reports/:id" element={lab(<SessionReportPage />)} />
+        <Route path="/exam-lab/display" element={lab(<RoomDisplayPage />)} />
+        <Route path="/quizzes/completed" element={lab(<AllQuizzesPage completed />)} />
+
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<RoleDashboard />} />
 
@@ -149,7 +179,7 @@ export function AppRoutes() {
           path="/quizzes"
           element={
             <ProtectedRoute allowedRoles={['moderator', 'invigilator']}>
-              <QuizzesPage />
+              <QuizzesRoute />
             </ProtectedRoute>
           }
         />

@@ -19,7 +19,8 @@ x-app: &app
     # set SITE_HOST to this PC's address first, e.g. $env:SITE_HOST = "192.168.1.20:8080".
     APP_URL: http://${SITE_HOST:-localhost:8080}
     FRONTEND_URL: http://${SITE_HOST:-localhost:8080}
-    SANCTUM_STATEFUL_DOMAINS: ${SITE_HOST:-localhost:8080}
+    # Sign-in works from that address and, on this PC, from localhost too.
+    SANCTUM_STATEFUL_DOMAINS: localhost:8080,${SITE_HOST:-localhost:8080}
     SESSION_DOMAIN: ""
     # Plain http on this computer; a real server uses https and true.
     SESSION_SECURE_COOKIE: "false"
