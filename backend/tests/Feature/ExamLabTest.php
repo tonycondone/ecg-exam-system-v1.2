@@ -72,8 +72,10 @@ class ExamLabTest extends TestCase
 
     public function test_the_lists_split_quizzes_into_open_upcoming_and_completed_today(): void
     {
-        $this->quiz('Meter Reader test', now()->addHours(3), now()->addHours(5));
+        // Midday, whatever time the tests run: every quiz is placed from there.
         $this->travelTo(now()->setTime(12, 0));
+        $this->open->update(['opens_at' => now()->subMinutes(10), 'closes_at' => now()->addHours(2)]);
+        $this->quiz('Meter Reader test', now()->addHours(3), now()->addHours(5));
         $this->quiz('Driver test', now()->subHours(4), now()->subHours(2)); // closed this morning
         $this->quiz('Old test', now()->subDays(3), now()->subDays(3)->addHour());
 
