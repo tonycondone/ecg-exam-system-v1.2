@@ -498,6 +498,14 @@ body > .menu button.bad { color: var(--red); }
 .app.mini .side-logo, .app.mini .side-hi { padding-left: 13px; padding-right: 13px; }
 .app.mini .side-nav a, .app.mini .side-nav button { padding: 0 19px; }
 .app.mini .side-nav a.active::after { display: none; }
+/* Sub-pages under a sidebar item (the invigilator's Exam lab and All quizzes), shown while you are in that section. */
+.side-sub { padding: 0 0 8px; }
+.side-nav .side-sub a { height: 34px; padding-left: 53px; font-weight: 400; }
+.side-nav .side-sub a.cur { color: var(--link); font-weight: 600; background: var(--soft); }
+.side-nav .side-sub a.cur::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 0 2px 2px 0; background: var(--blue); }
+.side-nav .side-sub em { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 600; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--blue-soft); color: var(--link); display: grid; place-items: center; }
+.side-group { font-size: 11px; color: var(--muted); margin: 10px 0 4px 53px; }
+.app.mini .side-sub { display: none; }
 .side-shade { display: none; }
 
 /* top line */
@@ -837,3 +845,11 @@ button.tile:hover { background: var(--blue-soft); }
 .role-subjects { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .role-subject > b { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .role-subject .chips { margin-bottom: 8px; }
+
+/* Printing a page (the session report, saved as PDF): just the page, no menus. */
+@media print {
+  .side, .side-shade, .topline, .crumbs, .no-print, .toast { display: none !important; }
+  .app { display: block; background: #fff; }
+  .page { padding: 0; }
+  section { break-inside: avoid; }
+}

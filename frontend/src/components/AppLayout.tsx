@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { setTheme as setUi5Theme } from '@ui5/webcomponents-base/dist/config/Theme.js';
+import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/Icon';
 import { RANGES } from '@/api/admin';
+import { getExamLab } from '@/api/quizzes';
 import { initials, roleLabel } from '@/utils/people';
 import logo from '@/assets/ecg-logo.png';
 
@@ -15,6 +17,17 @@ interface NavItem {
   icon: IconName;
   end?: boolean;
   show?: boolean;
+  /** Shown under the item while you are in its section (path starts with `to`). */
+  children?: SubNavItem[];
+}
+
+interface SubNavItem {
+  to: string;
+  label: string;
+  end?: boolean;
+  count?: number;
+  /** A small heading shown above this item ("Tools"). */
+  group?: string;
 }
 
 /** What pages rendered inside the layout can use (via useOutletContext). */
@@ -96,9 +109,45 @@ export function AppLayout() {
 
   const notify = useCallback((message: string) => setToast(message), []);
 
+  // Invigilators: Exam lab and All quizzes, each with its own sub-pages and
+  // live counts (refreshed with the lists, every 15 seconds).
+  const invigilator = permissions.isInvigilator();
+  const { data: lab } = useQuery({
+    queryKey: ['exam-lab'],
+    queryFn: getExamLab,
+    enabled: invigilator,
+    refetchInterval: 15_000,
+  });
+  const INVIGILATOR_NAV: NavItem[] = [
+    {
+      to: '/exam-lab',
+      label: 'Exam lab',
+      icon: 'clock',
+      children: [
+        { to: '/exam-lab/open', label: 'Open', count: lab?.counts.open },
+        { to: '/exam-lab/upcoming', label: 'Upcoming', count: lab?.counts.scheduled },
+        { to: '/exam-lab/completed', label: 'Completed', count: lab?.counts.closed_today },
+        { to: '/exam-lab/attendance', label: 'Attendance sheets', group: 'Tools' },
+        { to: '/exam-lab/reports', label: 'Session reports' },
+        { to: '/exam-lab/display', label: 'Room display' },
+      ],
+    },
+    {
+      to: '/quizzes',
+      label: 'All quizzes',
+      icon: 'list',
+      children: [
+        { to: '/quizzes', label: 'All', end: true, count: lab?.counts.all },
+        { to: '/quizzes/completed', label: 'Completed', count: lab?.counts.closed },
+      ],
+    },
+  ];
+
   const nav: NavItem[] = isSuperadmin
     ? IT_ADMIN_NAV
-    : (
+    : invigilator
+      ? INVIGILATOR_NAV
+      : (
       [
         { to: '/dashboard', label: 'Dashboard', icon: 'home', end: true, show: !permissions.isInvigilator() },
         {
@@ -117,11 +166,15 @@ export function AppLayout() {
       ] satisfies NavItem[]
     ).filter((item) => item.show !== false);
 
-  const current =
-    nav
-      .slice()
-      .sort((a, b) => b.to.length - a.to.length)
-      .find((item) => location.pathname.startsWith(item.to))?.label ?? 'Dashboard';
+  const section = nav
+    .slice()
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((item) => location.pathname.startsWith(item.to));
+  const current = section?.label ?? 'Dashboard';
+  const sub = section?.children
+    ?.slice()
+    .sort((a, b) => b.to.length - a.to.length)
+    .find((child) => (child.end ? location.pathname === child.to : location.pathname.startsWith(child.to)));
 
   const onDashboard = location.pathname === '/dashboard';
   const days = RANGES.some((range) => range.days === Number(params.get('days')))
@@ -147,12 +200,27 @@ export function AppLayout() {
         </div>
         <nav className="side-nav">
           {nav.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end} title={item.label}>
-              <i>
-                <Icon name={item.icon} size={16} />
-              </i>
-              <span>{item.label}</span>
-            </NavLink>
+            <Fragment key={item.to}>
+              <NavLink to={item.to} end={item.end} title={item.label}>
+                <i>
+                  <Icon name={item.icon} size={16} />
+                </i>
+                <span>{item.label}</span>
+              </NavLink>
+              {item.children && section === item && (
+                <div className="side-sub">
+                  {item.children.map((child) => (
+                    <Fragment key={child.to}>
+                      {child.group && <p className="side-group">{child.group}</p>}
+                      <Link to={child.to} className={sub === child ? 'cur' : undefined} aria-current={sub === child ? 'page' : undefined}>
+                        <span>{child.label}</span>
+                        {child.count !== undefined && <em>{child.count}</em>}
+                      </Link>
+                    </Fragment>
+                  ))}
+                </div>
+              )}
+            </Fragment>
           ))}
           <button type="button" onClick={() => void logout()} title="Log out">
             <i>
@@ -229,7 +297,15 @@ export function AppLayout() {
           <Icon name="home" size={18} />
           <Link to="/dashboard">Home</Link>
           <Icon name="right" size={14} />
-          <span>{current}</span>
+          {sub ? (
+            <>
+              <Link to={section?.to ?? '/'}>{current}</Link>
+              <Icon name="right" size={14} />
+              <span>{sub.label}</span>
+            </>
+          ) : (
+            <span>{current}</span>
+          )}
           {isSuperadmin && onDashboard && (
             <div className="range" role="group" aria-label="Chart period">
               {RANGES.map((range) => (

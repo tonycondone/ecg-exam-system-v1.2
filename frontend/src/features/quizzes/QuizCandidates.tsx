@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addCandidates,
+  addNote,
   downloadCandidateTemplate,
   downloadResults,
   listQuizCandidates,
@@ -14,7 +15,8 @@ import {
   sendCodes,
   showNewCode,
 } from '@/api/quizzes';
-import { CodeDialog, MinutesDialog } from '@/features/quizzes/TestDayDialogs';
+import { CodeDialog, MinutesDialog, NoteDialog } from '@/features/quizzes/TestDayDialogs';
+import { Icon } from '@/components/Icon';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Pager } from '@/components/Pager';
@@ -39,7 +41,7 @@ const RESULT_FILTERS: [ResultFilter, string][] = [
   ['submitted', 'Submitted'],
   ['passed', 'Passed'],
   ['failed', 'Not passed'],
-  ['in_progress', 'In progress'],
+  ['in_progress', 'Sitting'],
   ['not_started', 'Not started'],
 ];
 
@@ -55,9 +57,9 @@ function LiveProgress({ live }: { live: NonNullable<QuizCandidate['live']> | nul
 
   return (
     <div className="text-sm">
-      <p className="text-blue-700">In progress</p>
+      <p className="text-gray-900">In progress</p>
       {live && left !== null && (
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-gray-900">
           {left > 0 ? `${shortDuration(left)} left` : 'Time up, submitting'}
           {live.extra_minutes > 0 && ` (incl. ${live.extra_minutes} min extra)`}
         </p>
@@ -83,19 +85,29 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<ResultFilter>('');
   const canChange = quiz.status !== 'closed';
   // Moderators set the quiz up; invigilators run it in the lab. Both can
   // resend a code email (the moderator may not be around on the day).
   const permissions = usePermissions();
   const setsUp = permissions.canSetUpQuizzes();
   const invigilates = permissions.canInvigilate();
+  const [filter, setFilter] = useState<ResultFilter>('');
+  // In the lab, while the quiz is open: everyone, those sitting it first (least
+  // time left at the top), then those not started, so someone who can't find
+  // their code is still on the list.
+  const byTimeLeft = invigilates && quiz.status === 'open';
 
   const { listRef, page, setPage, pageSize } = usePagination({ rowHeight: 54, resetOn: [search, filter] });
   const { data: candidates, isLoading } = useQuery({
-    queryKey: ['quizzes', quiz.id, 'candidates', page, pageSize, search, filter],
+    queryKey: ['quizzes', quiz.id, 'candidates', page, pageSize, search, filter, byTimeLeft],
     queryFn: () =>
-      listQuizCandidates(quiz.id, { page, per_page: pageSize, search: search || undefined, result: filter || undefined }),
+      listQuizCandidates(quiz.id, {
+        page,
+        per_page: pageSize,
+        search: search || undefined,
+        result: filter || undefined,
+        sort: byTimeLeft ? 'time_left' : undefined,
+      }),
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
       (quiz.codes_sending ?? 0) > 0 || query.state.data?.data.some((row) => row.email_status === 'queued')
@@ -172,8 +184,22 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
       refresh();
     },
   });
+  const [noteFor, setNoteFor] = useState<QuizCandidate | null>(null);
+  const saveNote = useMutation({
+    mutationFn: ({ row, body }: { row: QuizCandidate; body: string }) => addNote(quiz.id, row.id, body),
+    onSuccess: (_note, { row }) => {
+      setNoteFor(null);
+      setNotice(`Note saved for ${row.candidate.name}.`);
+      refresh();
+    },
+  });
 
-  const menuItems = (row: QuizCandidate): RowMenuItem[] => {
+  const menuItems = (row: QuizCandidate): RowMenuItem[] => [
+    ...testDayItems(row),
+    ...(invigilates ? [{ label: 'Add note…', onSelect: () => setNoteFor(row) }] : []),
+  ];
+
+  const testDayItems = (row: QuizCandidate): RowMenuItem[] => {
     const name = row.candidate.name;
     if (row.submitted) {
       return invigilates ? [{ label: 'Reopen…', onSelect: () => setDialog({ kind: 'reopen', row }) }] : [];
@@ -235,6 +261,45 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
     if (file) read.mutate(file);
   };
 
+  const noteTime = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+  // Moderators follow the code emails; in the lab the invigilator sees who is
+  // blocked in the Status column and writes notes instead.
+  const emailColumn: TableColumn<QuizCandidate> = {
+    key: 'email_status',
+    header: 'Code email',
+    render: (row) => (
+      <div>
+        <Badge tone={EMAIL_STATUS[row.email_status].tone}>{EMAIL_STATUS[row.email_status].label}</Badge>
+        {row.blocked && <p className="mt-1 text-xs text-red-700">Blocked after 5 wrong codes. Show a new code to unblock.</p>}
+        {row.email_status === 'failed' && row.email_error && (
+          <p className="mt-1 line-clamp-2 max-w-64 text-xs break-words text-red-700" title={row.email_error}>
+            {row.email_error}
+          </p>
+        )}
+      </div>
+    ),
+  };
+  const noteColumn: TableColumn<QuizCandidate> = {
+    key: 'note',
+    header: 'Note',
+    render: (row) =>
+      row.notes && row.notes.length > 0 ? (
+        <div className="max-w-64 space-y-1">
+          {row.notes.map((note) => (
+            <p key={note.id} className="flex gap-1.5 text-xs text-gray-700" title={`${note.author ?? ''}, ${noteTime(note.created_at)}`}>
+              <span className="mt-0.5 shrink-0 text-gray-400">
+                <Icon name="edit" size={12} />
+              </span>
+              <span>{note.body}</span>
+            </p>
+          ))}
+        </div>
+      ) : (
+        <span className="text-sm text-gray-400">—</span>
+      ),
+  };
+
   const columns: TableColumn<QuizCandidate>[] = [
     // One column for who they are: name, then email and staff ID underneath.
     // Phone is in the results export; the table keeps to what's needed on the day.
@@ -249,26 +314,10 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
         </div>
       ),
     },
+    ...(invigilates ? [] : [emailColumn]),
     {
-      key: 'email_status',
-      header: 'Code email',
-      render: (row) => (
-        <div>
-          <Badge tone={EMAIL_STATUS[row.email_status].tone}>{EMAIL_STATUS[row.email_status].label}</Badge>
-          {row.blocked && (
-            <p className="mt-1 text-xs text-red-700">Blocked after 5 wrong codes. Show a new code to unblock.</p>
-          )}
-          {row.email_status === 'failed' && row.email_error && (
-            <p className="mt-1 line-clamp-2 max-w-64 text-xs break-words text-red-700" title={row.email_error}>
-              {row.email_error}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'result',
-      header: 'Result',
+      key: 'status',
+      header: 'Status',
       render: (row) =>
         row.result ? (
           <div className="whitespace-nowrap">
@@ -282,9 +331,15 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
         ) : row.started ? (
           <LiveProgress live={row.live ?? null} />
         ) : (
-          <span className="text-sm whitespace-nowrap text-gray-400">Not started</span>
+          <div className="text-sm">
+            <span className="whitespace-nowrap text-gray-400">Not started</span>
+            {invigilates && row.blocked && (
+              <p className="mt-0.5 text-xs text-red-700">Blocked after 5 wrong codes. Show a new code to unblock.</p>
+            )}
+          </div>
         ),
     },
+    ...(invigilates ? [noteColumn] : []),
     {
       key: 'actions',
       header: '',
@@ -354,16 +409,20 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
         </p>
       )}
       {results && results.started > 0 && (
-        <dl className="mb-4 grid grid-cols-2 gap-3 rounded-md bg-gray-50 p-3 text-sm sm:grid-cols-4" aria-label="Results so far">
+        <dl className="mb-4 grid grid-cols-2 gap-3 rounded-md bg-gray-50 p-3 text-sm sm:grid-cols-5" aria-label="Results so far">
           <div>
-            <dt className="text-xs text-gray-500">Started</dt>
-            <dd className="text-lg font-semibold text-gray-900">
-              {results.started} <span className="text-sm font-normal text-gray-500">of {total}</span>
-            </dd>
+            <dt className="text-xs text-gray-500">Sitting</dt>
+            <dd className="text-lg font-semibold text-gray-900">{Math.max(0, results.started - results.submitted)}</dd>
           </div>
           <div>
             <dt className="text-xs text-gray-500">Submitted</dt>
             <dd className="text-lg font-semibold text-gray-900">{results.submitted}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-gray-500">Not started</dt>
+            <dd className="text-lg font-semibold text-gray-900">
+              {Math.max(0, total - results.started)} <span className="text-sm font-normal text-gray-500">of {total}</span>
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-gray-500">Passed</dt>
@@ -402,6 +461,18 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
         />
       )}
       {shownCode && <CodeDialog name={shownCode.name} code={shownCode.code} onClose={() => setShownCode(null)} />}
+      {noteFor && (
+        <NoteDialog
+          name={noteFor.candidate.name}
+          isPending={saveNote.isPending}
+          error={saveNote.isError ? errorMessage(saveNote.error) : null}
+          onSave={(body) => saveNote.mutate({ row: noteFor, body })}
+          onClose={() => {
+            setNoteFor(null);
+            saveNote.reset();
+          }}
+        />
+      )}
       {[read, template, remove, send, resend, exportResults, newCode].map(
         (mutation, i) =>
           mutation.isError && (
@@ -513,6 +584,9 @@ export function QuizCandidates({ quiz }: { quiz: Quiz }) {
               </option>
             ))}
           </select>
+          {byTimeLeft && (filter === '' || filter === 'in_progress') && (
+            <span className="ml-auto self-center text-xs text-gray-500">Sitting first, least time left first</span>
+          )}
         </div>
       )}
       <div ref={listRef}>

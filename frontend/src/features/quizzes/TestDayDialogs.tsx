@@ -86,3 +86,60 @@ export function CodeDialog({ name, code, onClose }: { name: string; code: string
     </Modal>
   );
 }
+
+const NOTE_MAX = 500;
+
+/** A note about one candidate ("PC froze at 10:15, moved to PC 12"), for the session report. */
+export function NoteDialog({
+  name,
+  isPending,
+  error,
+  onSave,
+  onClose,
+}: {
+  name: string;
+  isPending: boolean;
+  error?: string | null;
+  onSave: (body: string) => void;
+  onClose: () => void;
+}) {
+  const [body, setBody] = useState('');
+  const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <Modal
+      isOpen
+      title={`Add a note for ${name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button isLoading={isPending} disabled={body.trim() === ''} onClick={() => onSave(body.trim())}>
+            Save note
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-gray-700">Notes go in the session report and the audit log. Candidates don't see them.</p>
+      <label htmlFor="test-day-note" className="mb-1 block text-sm font-medium text-gray-700">
+        Note
+      </label>
+      <textarea
+        id="test-day-note"
+        className={`h-24 w-full ${inputClassName}`}
+        maxLength={NOTE_MAX}
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        placeholder="What happened, and what you did"
+      />
+      <p className="mt-1 text-xs text-gray-500">Saved with the time, {now}, and your name.</p>
+      {error && (
+        <p className="mt-2 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+    </Modal>
+  );
+}

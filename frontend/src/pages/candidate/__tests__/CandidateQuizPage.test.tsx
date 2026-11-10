@@ -308,4 +308,27 @@ describe('CandidateQuizPage', () => {
     await user.click(await screen.findByLabelText(/Red/));
     expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
   });
+  it('shows ten questions a page, and the numbers beside jump to any page', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const one = attempt().questions[0];
+    getAttempt.mockResolvedValue({
+      ...attempt(),
+      questions: Array.from({ length: 23 }, (_, i) => ({ ...one, position: i + 1, question_text: `Question text ${i + 1}` })),
+    });
+    renderPage();
+
+    expect(await screen.findByText('Question text 10')).toBeInTheDocument();
+    expect(screen.queryByText('Question text 11')).not.toBeInTheDocument();
+    expect(screen.getByText('Questions 1 to 10 of 23')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Question text 11')).toBeInTheDocument();
+    expect(screen.queryByText('Question text 1')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Question 23: not answered' }));
+    expect(await screen.findByText('Question text 23')).toBeInTheDocument();
+    expect(screen.getByText('Questions 21 to 23 of 23')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
 });

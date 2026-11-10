@@ -720,7 +720,6 @@ export function QuizPage() {
       <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5">
         <div className="mb-4 flex items-center gap-2">
           <StatusBadge status={quiz.status} />
-          {quiz.started && <span className="text-xs text-gray-500">Candidates have started</span>}
         </div>
         <dl className="grid gap-4 sm:grid-cols-3">
           <Detail label="Job role">{quiz.job_role?.name ?? '—'}</Detail>

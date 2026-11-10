@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -113,6 +114,14 @@ class QuizInvitation extends Model
     public function attempt(): HasOne
     {
         return $this->hasOne(QuizAttempt::class);
+    }
+
+    /**
+     * Test-day notes from the invigilator, oldest first.
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(QuizInvitationNote::class)->oldest()->oldest('id');
     }
 
     public function isBlocked(): bool

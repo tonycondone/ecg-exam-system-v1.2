@@ -145,6 +145,11 @@ class Quiz extends Model
         return $this->hasMany(QuizInvitation::class);
     }
 
+    public function notes(): HasManyThrough
+    {
+        return $this->hasManyThrough(QuizInvitationNote::class, QuizInvitation::class);
+    }
+
     public function attempts(): HasManyThrough
     {
         return $this->hasManyThrough(QuizAttempt::class, QuizInvitation::class);

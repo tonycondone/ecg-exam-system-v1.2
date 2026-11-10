@@ -172,8 +172,23 @@ export function CandidateQuizPage() {
   return <QuizSheet data={data} />;
 }
 
+/** Questions shown at a time; the numbers beside them jump between pages. */
+const QUESTIONS_PER_PAGE = 10;
+
 function QuizSheet({ data }: { data: CandidateAttempt }) {
   const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(data.questions.length / QUESTIONS_PER_PAGE));
+  const onPage = data.questions.slice((page - 1) * QUESTIONS_PER_PAGE, page * QUESTIONS_PER_PAGE);
+  const listTop = useRef<HTMLDivElement>(null);
+  // Go to a page (and, from the numbers beside, to one question on it).
+  const goTo = (next: number, position?: number) => {
+    setPage(next);
+    requestAnimationFrame(() => {
+      const target = position !== undefined ? document.getElementById(`question-${position}`) : listTop.current;
+      target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    });
+  };
   const storageKey = `quiz-unsaved:${data.attempt.started_at}`;
 
   // Answers the browser knows about, plus any left unsent by a reload.
@@ -446,10 +461,12 @@ function QuizSheet({ data }: { data: CandidateAttempt }) {
           answers={answers}
           unsaved={unsaved}
           offline={offline}
+          onPage={onPage.map((question) => question.position)}
+          onJump={(position) => goTo(Math.ceil(position / QUESTIONS_PER_PAGE), position)}
         />
-        <div className="lg:order-1">
+        <div className="scroll-mt-24 lg:order-1" ref={listTop}>
         <ol className="flex flex-col gap-4">
-          {data.questions.map((question) => {
+          {onPage.map((question) => {
             const chosen = answers[question.position]?.answer ?? null;
             return (
               <li
@@ -459,8 +476,8 @@ function QuizSheet({ data }: { data: CandidateAttempt }) {
               >
                 <fieldset disabled={closed}>
                   <legend className="mb-3 text-gray-900">
-                    <span className="mb-1 block text-xs text-gray-500">
-                      Question {question.position} of {total}
+                    <span className="mb-1 block text-xs font-medium text-gray-700">
+                      Question {question.position}
                       {chosen === null && !closed && <span className="ml-2 text-amber-700">Not answered</span>}
                     </span>
                     <span className="whitespace-pre-line">{question.question_text}</span>
@@ -497,6 +514,20 @@ function QuizSheet({ data }: { data: CandidateAttempt }) {
           })}
         </ol>
 
+        {pages > 1 && (
+          <nav className="mt-4 flex items-center justify-between gap-3" aria-label="Question pages">
+            <button type="button" className="btn ghost" disabled={page === 1} onClick={() => goTo(page - 1)}>
+              Previous
+            </button>
+            <span className="text-sm text-gray-700">
+              Questions {(page - 1) * QUESTIONS_PER_PAGE + 1} to {Math.min(page * QUESTIONS_PER_PAGE, total)} of {total}
+            </span>
+            <button type="button" className="btn ghost" disabled={page === pages} onClick={() => goTo(page + 1)}>
+              Next
+            </button>
+          </nav>
+        )}
+
         <section className="mt-6 rounded-lg border border-gray-200 bg-white p-5 text-sm text-gray-700">
           {closed ? (
             <p role="status">Time is up. Your answers are saved and your quiz is being submitted…</p>
@@ -530,18 +561,23 @@ function QuizSheet({ data }: { data: CandidateAttempt }) {
 /**
  * Beside the questions: every question number, showing whether it is
  * answered and saved on the server, answered but still saving, or not yet
- * answered. A number jumps to its question.
+ * answered. A number jumps to its question (and its page).
  */
 function AnswerPanel({
   questions,
   answers,
   unsaved,
   offline,
+  onPage,
+  onJump,
 }: {
   questions: number[];
   answers: Record<number, Entry>;
   unsaved: ReadonlySet<number>;
   offline: boolean;
+  /** The questions on the page being shown (marked for screen readers). */
+  onPage: number[];
+  onJump: (position: number) => void;
 }) {
   const state = (position: number) =>
     answers[position]?.answer == null ? 'empty' : unsaved.has(position) ? 'saving' : 'saved';
@@ -552,7 +588,7 @@ function AnswerPanel({
   const styles = {
     saved: 'border-green-600 bg-green-600 text-white',
     saving: 'border-amber-500 bg-amber-100 text-amber-900',
-    empty: 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
+    empty: 'border-gray-300 bg-white text-gray-900 hover:bg-gray-50',
   };
   const words = {
     saved: 'answered and saved',
@@ -568,10 +604,11 @@ function AnswerPanel({
           <li key={position}>
             <button
               type="button"
-              className={`flex h-8 w-full items-center justify-center rounded border text-xs font-medium tabular-nums ${styles[state(position)]}`}
+              className={`flex h-8 w-full items-center justify-center rounded border text-xs font-semibold tabular-nums ${styles[state(position)]}`}
+              aria-current={onPage.includes(position) ? 'true' : undefined}
               title={`Question ${position}: ${words[state(position)]}`}
               aria-label={`Question ${position}: ${words[state(position)]}`}
-              onClick={() => document.getElementById(`question-${position}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onClick={() => onJump(position)}
             >
               {position}
             </button>

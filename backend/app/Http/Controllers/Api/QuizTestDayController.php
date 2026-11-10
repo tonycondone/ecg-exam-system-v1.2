@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AttemptQuestion;
 use App\Models\Quiz;
 use App\Models\QuizInvitation;
+use App\Models\QuizInvitationNote;
 use App\Services\AuditLogService;
 use App\Support\AccessCode;
 use Illuminate\Http\JsonResponse;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Hash;
  *   showCode   a new access code shown on screen, to read out when the email
  *              didn't arrive or the candidate was blocked by wrong codes
  *   extend     move the quiz's closing time later
+ *   addNote    a note about one candidate, for the session report
  *
  * Each is recorded in the audit log.
  */
@@ -182,6 +184,36 @@ class QuizTestDayController extends Controller
         ]);
 
         return $this->success(['closes_at' => $quiz->closes_at], 'The quiz now closes at ' . $quiz->closes_at->format('H:i') . '.');
+    }
+
+    /**
+     * A note about one candidate ("PC froze at 10:15, moved to PC 12"), for
+     * the session report. Candidates never see notes.
+     */
+    public function addNote(Request $request, Quiz $quiz, QuizInvitation $invitation): JsonResponse
+    {
+        $this->authorize('invigilate', $quiz);
+        $body = trim((string) $request->validate([
+            'body' => ['required', 'string', 'max:' . QuizInvitationNote::MAX_LENGTH],
+        ], [
+            'body.required' => 'Write the note first.',
+            'body.max' => 'Keep the note to ' . QuizInvitationNote::MAX_LENGTH . ' characters.',
+        ])['body']);
+
+        $note = $invitation->notes()->create(['user_id' => $request->user()->id, 'body' => $body]);
+
+        AuditLogService::log($request->user(), 'quiz.note_added', $quiz, null, [
+            'title' => $quiz->title,
+            'candidate' => $invitation->candidate->email,
+            'note' => $body,
+        ]);
+
+        return $this->success([
+            'id' => $note->id,
+            'body' => $note->body,
+            'author' => $request->user()->name,
+            'created_at' => $note->created_at,
+        ], "Note saved for {$invitation->candidate->name}.", 201);
     }
 
     private function minutes(Request $request): int

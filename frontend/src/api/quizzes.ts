@@ -2,18 +2,34 @@ import apiClient from './client';
 import { saveDownload } from './download';
 import type {
   ApiSuccessResponse,
+  Attendance,
+  ExamLabSummary,
   CandidatePreview,
   CandidateRow,
   PaginatedResponse,
   Quiz,
   QuizCandidate,
   QuizFormInput,
+  QuizListStatus,
+  QuizNote,
   ResultFilter,
+  SessionReport,
 } from '@/types';
 
-/** Exam moderators: their directorate's quizzes, latest opening first. */
+/**
+ * Moderators: their directorate's quizzes; invigilators: every quiz. Narrowed by
+ * status (open quizzes by closing time, upcoming by opening time, closed latest
+ * first), directorate (invigilators), part of the title, or closed within N days.
+ */
 export async function listQuizzes(
-  params: { page?: number; per_page?: number } = {},
+  params: {
+    page?: number;
+    per_page?: number;
+    status?: QuizListStatus;
+    directorate_id?: number;
+    search?: string;
+    closed_days?: number;
+  } = {},
 ): Promise<PaginatedResponse<Quiz>> {
   const { data } = await apiClient.get<PaginatedResponse<Quiz>>('/quizzes', { params });
   return data;
@@ -42,7 +58,7 @@ export async function deleteQuiz(id: number): Promise<void> {
 /** A quiz's candidates with their results, by name; search matches name, email or staff ID. */
 export async function listQuizCandidates(
   quizId: number,
-  params: { page?: number; per_page?: number; search?: string; result?: ResultFilter } = {},
+  params: { page?: number; per_page?: number; search?: string; result?: ResultFilter; sort?: 'time_left' } = {},
 ): Promise<PaginatedResponse<QuizCandidate>> {
   const { data } = await apiClient.get<PaginatedResponse<QuizCandidate>>(`/quizzes/${quizId}/candidates`, { params });
   return data;
@@ -124,4 +140,33 @@ export async function extendQuiz(quizId: number, minutes: number): Promise<strin
 /** Refused (422) once the candidate has started or the quiz has closed. */
 export async function removeCandidate(quizId: number, invitationId: number): Promise<void> {
   await apiClient.delete(`/quizzes/${quizId}/candidates/${invitationId}`);
+}
+
+/** Invigilators: Exam lab counts, anyone blocked by wrong codes, and the directorates to filter by. */
+export async function getExamLab(): Promise<ExamLabSummary> {
+  const { data } = await apiClient.get<ApiSuccessResponse<ExamLabSummary>>('/exam-lab');
+  return data.data;
+}
+
+/** Test day: a note about one candidate, for the session report. Candidates never see it. */
+export async function addNote(quizId: number, invitationId: number, body: string): Promise<QuizNote> {
+  const { data } = await apiClient.post<ApiSuccessResponse<QuizNote>>(`/quizzes/${quizId}/candidates/${invitationId}/notes`, { body });
+  return data.data;
+}
+
+/** Everyone invited, Present (started the quiz) or Absent. */
+export async function getAttendance(quizId: number): Promise<Attendance> {
+  const { data } = await apiClient.get<ApiSuccessResponse<Attendance>>(`/quizzes/${quizId}/attendance`);
+  return data.data;
+}
+
+/** The attendance list as an Excel workbook. */
+export function downloadAttendance(quizId: number): Promise<void> {
+  return saveDownload(`/quizzes/${quizId}/attendance/export`, 'attendance.xlsx');
+}
+
+/** One sitting for HR: attendance, results, what the invigilator did and their notes. */
+export async function getSessionReport(quizId: number): Promise<SessionReport> {
+  const { data } = await apiClient.get<ApiSuccessResponse<SessionReport>>(`/quizzes/${quizId}/report`);
+  return data.data;
 }
