@@ -9,7 +9,7 @@ Two applications, one repository:
 
 ```text
 backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API — auth, RBAC, business logic
-frontend/  React 18 + TypeScript SPA — admin console + author/reviewer workspace
+frontend/  React 19 + TypeScript SPA — admin console + author/reviewer workspace
 ```
 
 The backend serves `/api/v1` and exposes a Laravel health endpoint at `/up`. The

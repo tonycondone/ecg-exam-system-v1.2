@@ -3,7 +3,7 @@
 <div align="center">
 
 ![Backend language](https://img.shields.io/badge/backend-PHP%208.5-777BB4?logo=php&logoColor=white)
-![Frontend](https://img.shields.io/badge/frontend-React%2018%20%2B%20TypeScript-61DAFB?logo=react&logoColor=white)
+![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20TypeScript-61DAFB?logo=react&logoColor=white)
 ![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?logo=laravel&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Status](https://img.shields.io/badge/status-stable-green)
@@ -18,7 +18,7 @@ Two applications, one repository:
 
 ```text
 backend/   Laravel 12 (PHP 8.5; 8.2.35+) REST API. Auth, RBAC, and business logic.
-frontend/  React 18 + TypeScript SPA. Admin console and author/reviewer workspace.
+frontend/  React 19 + TypeScript SPA. Admin console and author/reviewer workspace.
 ```
 
 The backend serves `/api/v1` and exposes a Laravel health endpoint at `/up`. The
