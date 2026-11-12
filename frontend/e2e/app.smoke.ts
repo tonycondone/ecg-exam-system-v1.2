@@ -84,19 +84,4 @@ test.describe('app shell', () => {
     expect(errors).toEqual([]);
   });
 
-  test('SakaniUI trial renders without restyling the rest of the app', async ({ page }) => {
-    const errors = watchForErrors(page);
-    await page.goto('/design-trial');
-
-    await expect(page.getByRole('heading', { name: 'Question bank overview' })).toBeVisible();
-    await expect(page.getByText('Coverage by subject')).toBeVisible();
-
-    // The trial imports @sakaniui/react's stylesheet, which sets the document
-    // font globally. ECG screens must stay on Poppins after visiting it.
-    await expect(page.locator('body')).toHaveCSS('font-family', /Poppins/);
-    await page.goto('/dashboard');
-    await expect(page.locator('body')).toHaveCSS('font-family', /Poppins/);
-
-    expect(errors).toEqual([]);
-  });
 });

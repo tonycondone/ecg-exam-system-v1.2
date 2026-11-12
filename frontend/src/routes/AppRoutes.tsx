@@ -1,7 +1,6 @@
-import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
-import { Spinner } from '@/components/Spinner';
+
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { LoginPage } from '@/pages/LoginPage';
 import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
@@ -28,9 +27,6 @@ import { DirectorateFormPage, JobRoleFormPage, SubjectFormPage } from '@/pages/a
 import { ActivityLogPage, SignInHistoryPage } from '@/pages/admin/LogsPages';
 import { AccountPage } from '@/pages/admin/AccountPage';
 import { useAuth } from '@/hooks/useAuth';
-
-/** Lazily loaded so the SakaniUI trial's stylesheet never reaches the main bundle. */
-const SakaniTrialPage = lazy(() => import('@/pages/SakaniTrialPage'));
 
 /**
  * IT admins land on the account console, invigilators on the quizzes they
@@ -80,17 +76,6 @@ export function AppRoutes() {
       >
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<RoleDashboard />} />
-
-        {/* Temporary: one screen built with SakaniUI to evaluate the design
-            system. No role restriction, no navigation link, no API calls. */}
-        <Route
-          path="/design-trial"
-          element={
-            <Suspense fallback={<Spinner label="Loading trial screen…" />}>
-              <SakaniTrialPage />
-            </Suspense>
-          }
-        />
 
         <Route
           path="/questions"
