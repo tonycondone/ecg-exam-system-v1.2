@@ -41,12 +41,18 @@ Baseline size for reference: `frontend/src` 14,429 LOC (`pages/` 8,820,
 - **D2 — Backend tests are environment-independent.** `backend/phpunit.xml`
   pins `DB_CONNECTION=sqlite` / `DB_DATABASE=:memory:`, so the 285 backend
   tests run regardless of the local MySQL state. Frontend tests use jsdom.
-- **D3 — No browser smoke yet (open).** The local MySQL at 127.0.0.1:3306
-  rejects `ecg_exam_user` with the password in `backend/.env`, and `root`
-  rejects the three obvious passwords, so the dev API cannot authenticate:
-  `/sanctum/csrf-cookie` returns 500. Without a browser check, the safety net
-  is unit/feature level only and UI regressions can slip through. Options are
-  in "Open questions".
+- **D3 — Browser smoke added, with a stubbed API.** The local MySQL at
+  127.0.0.1:3306 rejects `ecg_exam_user` with the password in `backend/.env`,
+  and `root` rejects empty/`root`/`password`, so the dev API cannot
+  authenticate (`/sanctum/csrf-cookie` returns 500) and cannot be repaired from
+  here. `frontend/e2e/app.smoke.ts` therefore answers every `/api/v1/*` call
+  itself. `npm run smoke` covers `/dashboard`, `/questions` and
+  `/design-trial` plus the no-font-leak rule, runs on the installed Chrome
+  (channel, no browser download), and starts the dev server if needed.
+  Test discovery is split by suffix: Vitest owns `**/*.test.*`
+  (`include` pinned in both vite configs), Playwright owns `e2e/**/*.smoke.ts`.
+  Limitation: the smoke proves "it mounts and renders", not "the data is
+  right" — real API behaviour is still only covered by the backend tests.
 - **D4 — SakaniUI trial frozen, not deleted.** Its dependency sits in
   `package.json` alongside the upgrades, so removal would muddy the dependency
   pass. It is excluded from the audit; the route, page, stylesheet and
@@ -78,13 +84,9 @@ Baseline size for reference: `frontend/src` 14,429 LOC (`pages/` 8,820,
 
 ## Open questions
 
-1. **Browser smoke (D3):** add Playwright as a dev dependency with a scripted
-   smoke that stubs `/api/v1/me` and visits `/dashboard`, `/questions` and
-   `/design-trial`; or accept a unit-only net; or have the user supply working
-   MySQL credentials so the smoke can log in for real.
-2. **SakaniUI:** adoption is still parked, so D4 assumes removal before Phase 3.
+1. **SakaniUI:** adoption is still parked, so D4 assumes removal before Phase 3.
 
-## Phase 1 — dependency upgrades (not started)
+## Phase 1 — dependency upgrades (in progress)
 
 Order: measure with `npm outdated` first, then one dependency per commit, full
 suite between each: UI5 2.27.x, the Vite 7.3.7 line, the 7 reported advisories
