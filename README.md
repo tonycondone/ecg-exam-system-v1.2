@@ -14,6 +14,8 @@ A question bank and examination system for ECG Training Centre: authors write an
 review questions, admins run quizzes for candidates, and candidates sit timed
 exams through a browser.
 
+![What this app looks like: the staff sign-in card on the left and a five-role overview on the right](docs/images/readme-login.png)
+
 Two applications, one repository:
 
 ```text
@@ -24,6 +26,32 @@ frontend/  React 19 + TypeScript SPA. Admin console and author/reviewer workspac
 The backend serves `/api/v1` and exposes a Laravel health endpoint at `/up`. The
 frontend is a Vite dev server on port 3000 that proxies `/api` and `/sanctum` to
 the backend.
+
+### Sign-in screens
+
+Staff sign in with their work email and password. Candidates sign in with an email
+address and a six-digit access code sent to that address, and they never need an
+account.
+
+![Staff sign-in card: email, password, and Log in button](docs/images/screenshot-staff-signin.png)
+
+![Candidate quiz sign-in: email, access code, and Sign in button](docs/images/screenshot-quiz-signin.png)
+
+## Who does what
+
+Five roles, each doing one piece of a recruitment test.
+
+![The five roles in plain words: Superadmin (IT), Examiner, Exam Moderator, Invigilator, Candidate](docs/images/readme-roles.png)
+
+| Role | Does | Sees |
+|---|---|---|
+| Superadmin (IT) | Creates staff accounts, sets up directorates, job roles and subjects, unlocks and resets accounts. | Organisation structure and account activity. Not test questions. |
+| Examiner | Writes multiple-choice and true/false questions for job roles in their own directorate. | Their own questions; only the questions they wrote. |
+| Exam Moderator | Reviews and approves questions, builds question sets, invites candidates, runs the directorate's tests. | Every question in their directorate. |
+| Invigilator | Supervises the exam room on test day, helps anyone stuck, can give extra time. | The running test session for the candidates in the room. |
+| Candidate | Sits the timed test on a computer and sees their mark at the end. | Their own test and result only. |
+
+A directorate is one of ECG's main divisions, such as Customer Service or Information Technology. Each keeps its own questions and tests.
 
 ## Prerequisites
 

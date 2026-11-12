@@ -87,3 +87,62 @@
 - No push; local-only commit on `refactor/baseline`. Working tree clean except the user-owned
   `docs/ECG Exam System – Roles and what they do (2).pdf` and the uncommitted `frontend/test-results/`
   from the smoke run.
+
+## 2026-11-12 — README remake with images (not yet committed; work in progress on
+`refactor/baseline`)
+
+- Trigger: user asked to remake the README(s) and add images.
+- Decision made this turn: both `README.md` and `frontend/README.md` are being remade,
+  and both get the same two PDF-derived images plus a real screenshot of the public
+  candidate quiz sign-in screen.
+- Images used:
+  - `docs/images/readme-login.png` — PDF page 1 staff sign-in card mockup (204,600 bytes).
+  - `docs/images/readme-roles.png` — PDF page 3 five-role overview (108,304 bytes).
+  - `docs/images/screenshot-staff-signin.png` — resized capture of the staff sign-in card from the
+    running dev server (96,970 bytes).
+  - `docs/images/screenshot-quiz-signin.png` — capture of the candidate quiz sign-in screen from the
+    running dev server (101,148 bytes).
+- How the PDF was turned into images: the repo did not have pdftoppm / pdftocairo / mutool / ImageMagick's
+  `convert` usable from the shell on this machine this session, so the PDF was rasterised with pymupdf after
+  installing it into the user Python site (`/c/Python314/python -m pip install --user pymupdf`). Text was also
+  extracted with `pdftotext -layout` into `docs/images/roles-text.txt` for reference while rewriting the role
+  wording.
+- Screenshots: taken from the running app with `npx playwright screenshot --wait-for-timeout=1400` from the repo
+  root. Chromium for Playwright was installed this session via `npx playwright install chromium` because it was not
+  already present. Playwright's own smoke/browser test suite is separate from these README captures.
+- What changed in `README.md` (root):
+  - Added a `## Who does what` section near the top, with the five-role overview image and a concise role table
+    (Superadmin (IT), Examiner, Exam Moderator, Invigilator, Candidate) faithful to the PDF and to the codebase's
+    actual role names.
+  - Renamed the existing intro image caption from "a login card on the left" to "the staff sign-in card on the left".
+  - Added a `### Sign-in screens` subsection with the staff sign-in card and the candidate quiz sign-in screenshot.
+  - Everything else (prerequisites, quick start, verify, local `.env`, production, troubleshooting, docs, license)
+    left untouched.
+- What changed in `frontend/README.md` (new file):
+  - Created a short frontend-focused README that repeats the same Who-does-what story and the same four images,
+    pointed up to the root README for setup/verify/troubleshooting, and pointed down to `docs/` for the images and
+    the source PDF.
+  - Included a short "Scaffolding vs app code" section listing `candidate/`, `admin/`, `pages/`, `components/`, `api/`.
+- Honest caveats recorded:
+  - The screenshots for admin dashboard, users (superadmin and moderator), organisation/job roles, question editor
+    (new and existing), question bank, approvals, question sets, quizzes, and quiz start were all captured this turn,
+    but each arrived as the staff sign-in card because those routes are behind Sanctum auth and no authenticated session
+    was available in this session. They were not embedded as if they showed those screens. One resized copy of the staff
+    sign-in card is embedded as a neutral "staff sign-in" illustration; the rest are kept in `test-screenshots/` with a
+    `discarded-for-now.txt` note.
+  - The only genuine, distinct live screenshot embedded this turn is the public candidate quiz sign-in screen.
+  - The READMEs do not reproduce the PDF verbatim; they keep the PDF's who-does-what framing and role names but stay
+    README-length. The source PDF remains the place for the full step-by-step guide.
+- Verification run:
+  - Confirmed all four referenced images exist at both the repo-root path and the relative path from `frontend/`.
+  - Confirmed both READMEs contain the new image references with alt text.
+  - Re-read both READMEs after editing.
+- Files touched this turn: `README.md`, `frontend/README.md`, `docs/images/readme-login.png`,
+  `docs/images/readme-roles.png`, `docs/images/screenshot-staff-signin.png`,
+  `docs/images/screenshot-quiz-signin.png`, `docs/images/roles-text.txt`, `test-screenshots/`.
+- Working tree now: modified `README.md`, new `frontend/README.md`, new `docs/images/` files. The temporary
+  `test-screenshots/` capture directory was removed after the README edits because it only held transient screenshot
+  captures and the discarded-for-now note; it is not part of the deliverable.
+- Note: `docs/images/` also contains the full 31-page PDF rasterisations (`roles-page-NN.png`) and a small login
+  preview (`readme-login-small.png`) that are not embedded in either README. They are left on disk as byproducts of
+  this turn's image work, not as published README assets.
