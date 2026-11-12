@@ -5,6 +5,7 @@ Thumbs.db
 # Editors
 .vscode/*
 !.vscode/extensions.json
+!.vscode/mcp.json
 .idea/
 
 # Backend (Laravel) — see backend/.gitignore for details, duplicated here
@@ -60,3 +61,4 @@ tools/start-servers.sh
 .dev.md
 CHANGES.md
 verify.sh
+docs/ECG Exam System — Roles and what they do (2).pdf

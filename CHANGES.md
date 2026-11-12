@@ -10,7 +10,7 @@ repo, with Laravel 12, PHP 8.5, Node 24 and Vitest 5 already in place.
 
 - Laravel 12.69.3 (backend)
 - PHP 8.5 target, 8.2.35+ minimum
-- React 18, TypeScript 5.5, Vite 7.3.7, Vitest 5.0.5 (frontend)
+- React 19.3.1, TypeScript 5.5, Vite 7.3.7, Vitest 5.0.5 (frontend)
 - All `@ui5/webcomponents` packages at 2.27.2
 - `SANCTUM_STATEFUL_DOMAINS` pinned in `phpunit.xml` for session tests
 - Stale `tests/Unit` suite removed from `phpunit.xml`

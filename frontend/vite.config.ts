@@ -58,6 +58,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // Vitest owns *.test.*; e2e/ holds Playwright *.smoke.ts.
+    include: ['src/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: './src/test-setup.ts',
     css: true,

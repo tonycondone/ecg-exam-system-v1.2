@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sakaniui": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@sakaniui/mcp"]
+    }
+  }
+}

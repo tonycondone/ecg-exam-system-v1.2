@@ -1,0 +1,475 @@
+ECG Training Centre
+
+Question Bank &
+Examination System
+
+A website where ECG prepares the tests it gives to job
+applicants, and where applicants sit those tests on a
+computer and get their mark straight away.
+
+This guide explains, step by step, who does what and how.
+How a recruitment test comes together
+
+Five steps, each done by a different kind of person.
+
+1                   2                    3                      4                     5
+
+Give staff a login  Write questions      Check and build        Run the               Sit the test
+                                         the test               exam room
+IT creates an       People who know the                                               Applicants answer
+account for each    job write multiple-  A senior person        On test day, a        on a computer and
+member of staff.    choice questions.    approves good          supervisor helps      see their mark at
+                                         questions, builds the  anyone stuck and      the end.
+  Superadmin (IT)     Examiner           test and invites the   can give extra time.
+                                         applicants.                                    Candidate
+                                                                  Invigilator
+                                           Exam Moderator
+
+                                                                                                         2
+The five roles, in plain words
+
+Superadmin (IT)        Examiner               Exam Moderator         Invigilator             Candidate
+
+Think of them as the   A subject expert who   The person in charge   The supervisor in the   The person applying
+system's caretaker.    writes the test        of a directorate's     exam room on test       for the job. They
+They give people       questions for jobs in  tests. They check the  day, for any            don't need an
+their logins and help  their directorate.     questions, build each  directorate. Sorts out  account: an email
+when someone is                               test and invite the    problems so the test    gives them a code to
+locked out. They                              applicants.            runs smoothly.          sign in with.
+never see test
+questions.
+
+Directorate means one of ECG's main divisions, such as Customer Service or Information Technology. Each keeps its own
+questions and tests.
+
+                                                                                                                       3
+   Superadmin (IT)
+
+Create and manage staff accounts
+
+IT gives every member of staff an account
+and the role that matches their job.
+
+    Create user: name, work email, staff ID and
+    a starting password.
+    Pick the role: Examiner, Exam Moderator,
+    Invigilator or Superadmin (IT).
+    Examiners and moderators get one
+    directorate; IT and invigilators none.
+    Edit, deactivate or delete accounts as
+    people move on.
+Where: Users, with a tab for each role
+
+                                                                                                                                                                                                                    4
+   Superadmin (IT)
+
+Help people back into their accounts
+
+From the person's row in Users:
+    Unlock: after too many wrong passwords.
+    Reset password: a temporary one; they
+    choose a new one at next sign-in.
+    Reset authenticator: lost or new phone;
+    they set it up again.
+
+Each one signs the person out everywhere and is
+recorded in the activity log.
+
+                                                                                                                                                                                                                    5
+   Superadmin (IT)
+
+Set up the organisation structure
+
+Questions and quizzes are filed by where
+people work and what they are tested on.
+
+    Directorates: each has its own
+    question bank.
+    Job roles: the positions candidates are
+    tested for.
+    Subjects: the topics questions are
+    grouped under.
+A job role or subject that already has questions
+can't be deleted.
+
+                                                                                                                                                                                                                    6
+   Superadmin (IT)
+
+Check who did what, and who signed in
+
+    Activity log: accounts and structure
+    changed, unlocked or reset, by whom
+    and when.
+    Sign-in history: every sign-in attempt,
+    successful or not, and where from.
+The IT dashboard shows locked accounts and
+recent changes at a glance.
+
+                                                                                                                                                                                                                    7
+   Examiner
+
+Write questions
+
+Examiners build the question bank for job
+roles in their own directorate.
+
+    Choose multiple choice or true/false.
+    Pick the job role, subject and difficulty.
+    Write the options and mark the
+    correct answer.
+    Save as a draft and come back to it
+    any time.
+Examiners see only the questions they wrote.
+Every edit keeps the earlier version.
+
+                                                                                                                                                                                                                    8
+   Examiner
+
+Upload questions from Word
+
+Many questions at once, from a Word
+document instead of typing each one.
+
+    Choose the job role and subject.
+    Upload the .docx file.
+    Check the preview: what was read, and
+    any problems.
+    Confirm: the questions go to
+    Pending review.
+Where: Upload questions. A sample document
+shows the layout.
+
+                                                                                                                                                                                                                    9
+   Examiner
+
+Send questions for review
+
+Each question moves through four stages:
+    Draft: being written; only the author sees it.
+    Pending: submitted, waiting for
+    a moderator.
+    Approved: in the bank, ready for papers.
+    Rejected: comes back with the reason, to
+    fix and resubmit.
+
+Where: Submit for review, in My questions
+
+                                                                                                                                                                                                                   10
+   Exam Moderator
+
+Review questions
+
+Only approved questions can go into a
+quiz, so every question passes a
+moderator first.
+
+    Open the Approval queue: everything
+    pending in the directorate.
+    Approve it, or reject it with the reason to fix.
+    Archive an old question to take it out of
+    use; restore it if needed.
+Scope: every question in their directorate,
+whoever wrote it
+
+                                                                                                                                                                                                                    11
+   Exam Moderator
+
+Build question papers
+
+    Question bank: every approved question,
+    filtered by job role, subject and difficulty.
+    Question sets: draw a paper at random by
+    how many easy, medium and hard
+    questions you need.
+    Export a set to Word for a printed copy.
+A drawn set can become a quiz where everyone
+gets the same paper.
+
+                                                                                                                                                                                                                   12
+   Exam Moderator
+
+Create a quiz
+
+A recruitment test for one job role, sat
+online in the exam lab.
+
+    Name it and pick the job role.
+    Same paper for everyone, or a different
+    paper for each candidate.
+    Set when it opens and closes, and the
+    time allowed.
+    Set the pass mark (80% unless changed).
+Once a candidate starts, the paper, timing and
+pass mark are locked.
+
+                                                                                                                                                                                                                   13
+   Exam Moderator
+
+Add candidates and send codes
+
+    Download the template; one candidate
+    per row.
+    Upload Excel and check the preview: ready
+    rows and rows with problems.
+    Add the ready candidates.
+    Send codes: each candidate gets an email
+    with a code like K7PM-Q2XD.
+A candidate can be removed until they start. A
+failed email shows why, and can be resent.
+
+                                                                                                                                                                                                                   14
+   Exam Moderator
+
+Follow the quiz and its results
+
+    On the day: who has started and how long
+    they have left. Follow only: the lab controls
+    belong to the invigilator.
+    Afterwards: each mark, pass or not, the
+    average score, and an Excel export.
+    Can also resend a code email.
+
+                                                                                                                                                                                                                   15
+   Invigilator
+
+See every quiz, in every directorate
+
+The invigilator runs what happens in the
+exam lab on the day.
+
+    Lands straight on Quizzes after signing in.
+    Sees open and closed quizzes from
+    all directorates.
+    Follows each candidate live: in progress
+    and time left.
+Invigilators don't edit quizzes or see the
+question bank.
+
+                                                                                                                                                                                                                   16
+   Invigilator
+
+Give extra time
+
+    One candidate: a frozen computer. From
+    that person's row.
+    Everyone sitting now: a power cut or a
+    late start. One button at the top of the quiz.
+    If time has just run out, the extra minutes
+    count from now.
+Candidates who haven't started still get the full
+time when they do.
+
+                                                                                                                                                                                                                   17
+   Invigilator
+
+Get candidates signed in
+
+    Show a new code: on screen, to read out
+    when the email didn't arrive.
+    It also unblocks someone locked out after
+    5 wrong codes.
+    Resend code email: a fresh code to
+    their inbox.
+The old code stops working as soon as a new one
+is made.
+
+                                                                                                                                                                                                                   18
+   Invigilator
+
+Reopen a submission, or close later
+
+    Reopen: undo a hand-in (wrong button,
+    power cut). The mark is cleared and they
+    carry on with their saved answers.
+    Extend closing time: let candidates start
+    later than planned.
+Anyone already sitting keeps their own
+time allowed.
+
+                                                                                                                                                                                                                   19
+   Invigilator
+
+See and export results
+
+    Started, submitted, passed and the
+    average score at a glance.
+    Each candidate's mark, pass or not, and
+    whether time ran out.
+    Export results: an Excel file of
+    every candidate.
+Works for closed quizzes too, in every directorate.
+
+                                                                                                                                                                                                                  20
+   Candidate
+
+Sign in with the access code
+
+Candidates have no account or password:
+just their email and a code.
+
+    The code arrives by email, like K7PM-Q2XD.
+    In the exam lab, open the quiz page.
+    Enter the email the code went to, and
+    the code.
+Five wrong codes block sign-in until the invigilator
+shows a new one.
+
+                                                                                                                                                                                                                   21
+   Candidate
+
+Read the details, then start
+
+    The quiz, job role, number of questions,
+    time allowed and pass mark.
+    The moderator's instructions.
+    The timer starts only when they press
+    Start quiz.
+Each candidate gets their own time, counted
+from when they start.
+
+                                                                                                                                                                                                                  22
+   Candidate
+
+Answer the questions
+
+    Each answer saves the moment
+    it's chosen.
+    The countdown at the top follows the
+    server's clock.
+    Your answers shows which questions are
+    answered and saved.
+    If the computer stops, sign in again on any
+    computer and carry on.
+An answer that couldn't be sent is kept and
+retried automatically.
+
+                                                                                                                                                                                                                  23
+   Candidate
+
+Submit and see the result
+
+    Press Submit quiz and confirm; the app
+    warns about unanswered questions first.
+    The mark shows straight away: score,
+    percentage, passed or not.
+If time runs out, the quiz hands itself in. They can
+sign in again to see the result until the quiz closes.
+
+                                                                                                                                                                                                                  24
+   Candidate
+
+Review their answers
+
+    Every question, marked right or wrong.
+    Their answer beside the correct one.
+    Back to the result, or sign out when done.
+
+                                                                                                                                                                                                                  25
+   Coming next: Safe Exam Browser
+
+Lock the lab computer to the test
+
+Safe Exam Browser is a free program              Ordinary web browser            Safe Exam Browser
+installed on the lab computers.
+                                                 What a candidate could do       What the candidate gets
+    While a candidate sits the test, the
+    computer shows only the test.                    Open a new tab and              The test, full screen,
+    They can't search the web, open notes or         search for answers              nothing else
+    chat with anyone on it.                          Switch to another program       No other websites or
+    Only the invigilator can close it, with          Copy questions out              programs
+    a password.                                      Take screenshots                No copying or screenshots
+                                                     Close the test at any time      No taskbar or Start menu
+Tried on a laptop: it works with our sign-in                                         Closing needs the
+page. Still to build: the check that turns away                                      invigilator's password
+ordinary browsers.
+
+                                                                                                                26
+   Coming next: Safe Exam Browser
+
+Candidates can't close it
+
+Here a candidate tried to close Safe Exam
+Browser during a quiz session.
+
+    The quiz fills the whole screen.
+    No address bar, no tabs, no
+    Windows taskbar.
+    Closing it asks for the quit password, the
+    box in the picture.
+    Only the invigilator knows that password.
+Without the password, the candidate stays in the
+quiz. Photo from a test on a laptop, 7 Nov 2026.
+
+                                                                                                                                                                                                                  27
+   Coming next: Safe Exam Browser
+
+How it will work on test day
+
+Each role has one small job; signing in stays the same for candidates.
+
+1                              2                            3                         4
+
+Install it in the lab          Turn it on for the quiz      Sit the test inside it    Watch the room
+
+IT installs Safe Exam Browser  When building the quiz, the  The candidate opens Safe  The invigilator holds the quit
+on every lab computer,         moderator ticks Require      Exam Browser and signs    password and collects
+set to open only our           Safe Exam Browser.           in with email and code,   phones before the start.
+exam system.                                                as before.
+                                 Exam Moderator                                         Invigilator
+  Superadmin (IT)                                             Candidate
+
+Anyone who tries an ordinary browser is turned away, with a message to open the test in Safe Exam Browser.
+
+                                                                                                                      28
+   Superadmin (IT)
+
+Set Safe Exam Browser up once
+
+IT fills in a few settings in the SEB
+Configuration Tool.
+
+    Start URL: our quiz sign-in page, using the
+    server's network address.
+    Administrator password: stops anyone
+    changing the settings.
+    Quit password: given only to
+    the invigilator.
+    Save it as an exam file and copy it to every
+    lab computer.
+On test day, double-clicking the exam file opens
+the test.
+
+                                                                                                                                                                                                                  29
+   Superadmin (IT)
+
+The settings are locked too
+
+Safe Exam Browser asks for the
+administrator password before anyone
+can open or change its settings.
+
+    A candidate can't switch the lockdown off.
+    No one can point it at another website.
+    Only IT knows this password.
+There are two passwords: the administrator
+password for IT, and the quit password for
+the invigilator.
+
+                                                                                                                                                                                                                  30
+Who can do what                               Superadmin (IT)  Examiner  Exam Moderator      Invigilator
+                                                        Yes          ­              ­               ­
+  Function                                              Yes          ­              ­               ­
+  Manage accounts and recovery                           ­                                          ­
+  Organisation structure and logs                        ­         Yes             Yes              ­
+  Write and upload questions                             ­           ­             Yes              ­
+  Approve, reject, archive questions                     ­           ­             Yes              ­
+  Question bank and question sets                        ­           ­             Yes              ­
+  Create and edit quizzes                                ­           ­             Yes
+  Add candidates, send codes                             ­           ­             Yes            Yes
+  Resend a code email                                    ­           ­       Follow only          Yes
+  Live view of candidates                                ­           ­                            Yes
+  Extra time, new codes, reopen, close later                         ­              ­     All directorates
+  See and export results                                                 Own directorate
+
+                                                                                                            31
+
