@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Directorate;
 use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\QuizMarker;
