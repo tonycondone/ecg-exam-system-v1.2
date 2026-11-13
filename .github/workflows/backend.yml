@@ -35,6 +35,11 @@ jobs:
           MYSQL_DATABASE: testing
           MYSQL_USER: testing
           MYSQL_PASSWORD: testing
+        # The job runs directly on the runner (no `container:`), so the
+        # service is reachable only through this port on localhost - the
+        # service label (`mysql`) does not resolve from the runner host.
+        ports:
+          - 3306:3306
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval=15s
@@ -44,6 +49,8 @@ jobs:
 
       redis:
         image: redis:7-alpine
+        ports:
+          - 6379:6379
         options: >-
           --health-cmd="redis-cli ping"
           --health-interval=10s
@@ -97,7 +104,7 @@ jobs:
         working-directory: backend
         env:
           DB_CONNECTION: mysql
-          DB_HOST: mysql
+          DB_HOST: 127.0.0.1
           DB_PORT: 3306
           DB_DATABASE: testing
           DB_USERNAME: testing
@@ -106,7 +113,7 @@ jobs:
           # Redis the rate-limit counters carried over from test to test, so
           # later sign-ins got 429 Too Many Requests.
           CACHE_STORE: array
-          REDIS_HOST: redis
+          REDIS_HOST: 127.0.0.1
           REDIS_PORT: 6379
           SESSION_DRIVER: database
           QUEUE_CONNECTION: sync
