@@ -88,12 +88,38 @@ touch database/database.sqlite
 php artisan migrate --seed
 ```
 
+To get one ready-made account per role instead of creating them by hand, run
+`php artisan user:create-test-users`. It creates active accounts for Superadmin (IT),
+Exam Moderator, Examiner and Invigilator — `test-superadmin@ecg-exam.local`, etc. —
+with the password `password`, and the directorates the roles that need one. Candidate is
+excluded on purpose: quiz candidates sign in with an emailed code, not an account. Running
+it again skips any test user that already exists, so it is safe to repeat.
+
 ### Frontend
 
 ```bash
 cd frontend
 npm ci
 ```
+
+### Test accounts for each role
+
+If you'd rather not create staff accounts by hand, run
+
+```bash
+cd backend
+
+php artisan user:create-test-users
+```
+
+It creates one active staff account per role — Superadmin (IT), Exam Moderator, Examiner
+and Invigilator — at `test-superadmin@ecg-exam.local`, `test-moderator@ecg-exam.local`,
+`test-examiner@ecg-exam.local` and `test-invigilator@ecg-exam.local`, all with the
+password `password`. It also creates the directorates those roles need and skips any
+test user that already exists, so the command is safe to run again.
+
+Candidate is excluded on purpose: quiz candidates sign in with an emailed access code,
+not an account, and the app does not create or change accounts into Candidate.
 
 ### Run
 
@@ -119,8 +145,16 @@ Starts on `http://localhost:3000`.
 
 Open `http://localhost:3000`, sign in with the seeded Superadmin (IT) credentials
 (`it-admin@ecg-exam.local` / `password`), then enter the six-digit TOTP code from
-your authenticator app. First sign-in also forces a password change and 2FA
-enrolment.
+your authenticator app.First sign-in also forces a password change and 2FA enrolment.
+
+## Inside the app
+
+The Superadmin (IT) console the first time you sign in, showing every accountable
+staff member and the recent sign-in activity.
+
+![Admin dashboard: account counts, the sign-in activity chart and the latest account activity](docs/images/readme-dashboard.png)
+
+![Users page: one tab per role, status filters and the full account list](docs/images/readme-users.png)
 
 ## Verify
 
@@ -158,9 +192,7 @@ php artisan test             # PHPUnit feature suite (SQLite in-memory, see phpu
 composer audit               # Dependency audit
 ```
 
-277 tests / 1359 assertions against in-memory SQLite. `phpunit.xml` pins
-`SANCTUM_STATEFUL_DOMAINS` to the localhost dev hosts so session tests do not
-depend on the `.env` on disk.
+277 tests / 1359 assertions against in-memory SQLite. `phpunit.xml` pins `SANCTUM_STATEFUL_DOMAINS` to the localhost dev hosts so session tests do not depend on the `.env` on disk.
 
 ### Frontend
 
@@ -184,6 +216,10 @@ cd tools
 `verify.ps1` runs backend Pint + PHPUnit and frontend ESLint + `tsc -b` + Vitest
 + Vite production build, then prints a pass/fail table and exits 1 if anything
 failed. Run it from anywhere. It locates the repository from its own path.
+
+> `php artisan test` runs against the SQLite in-memory database from `phpunit.xml`.
+> CI runs against MySQL + Redis service containers. A green local run is not by
+> itself proof CI will be green.
 
 > `php artisan test` runs against the SQLite in-memory database from
 > `phpunit.xml`. CI runs against MySQL + Redis service containers. A green local
@@ -214,6 +250,11 @@ PASSWORD_BREACH_CHECK=false
 
 Do not run `php artisan migrate --seed` outside `local`/`testing` environments.
 The seeder intentionally does not create bootstrap users or sample data elsewhere.
+
+`php artisan user:create-test-users` lives only in the backend and works with any
+database driver (SQLite or MySQL). Use it for local and test setups; it is not a
+production bootstrap command. The four test accounts it creates are identical to any
+other staff account and can be given real roles or removed from the Users page.
 
 See [backend/README.md](backend/README.md) for the full local `.env` value table
 and why each value matters.
