@@ -7,8 +7,8 @@ use App\Services\QuizMarker;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 Artisan::command('inspire', function () {
@@ -192,7 +192,7 @@ Artisan::command('user:create-test-users', function () {
         ]);
 
         $directorateName = $directorateId
-            ? "/ " . Directorate::find($directorateId)->name
+            ? '/ ' . Directorate::find($directorateId)->name
             : '';
 
         $created[$roleValue] = $user;
@@ -200,7 +200,7 @@ Artisan::command('user:create-test-users', function () {
     }
 
     $this->newLine();
-    $this->info('Created or found ' . count($created) . " test user(s).");
+    $this->info('Created or found ' . count($created) . ' test user(s).');
 
     return 0;
 })->purpose('Create one test user for every assignable role');
