@@ -52,6 +52,13 @@ console. It prompts for name, email and a confirmed temporary password without
 putting the password in shell history, and asks before creating another Superadmin (IT)
 when one already exists.
 
+To populate one test user per assignable role, run `php artisan user:create-test-users`.
+It creates active test accounts for Superadmin (IT), Exam Moderator, Examiner and
+Invigilator with the password `password`, creating a directorate for the roles that
+need one. Candidate is excluded on purpose: quiz candidates are not user accounts,
+and the app does not allow accounts to be created as or changed into Candidate. If a
+test user for a role already exists, it is skipped rather than duplicated.
+
 ## Migration notes
 
 The backfills are driver-aware, branching on `getDriverName()`. If you add a new

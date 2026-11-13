@@ -7,6 +7,7 @@ use App\Services\QuizMarker;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
@@ -141,3 +142,65 @@ Artisan::command('quiz:submit-expired', function (QuizMarker $marker) {
 })->purpose('Submit and mark quiz attempts whose time has run out');
 
 Schedule::command('quiz:submit-expired')->everyMinute()->withoutOverlapping();
+
+// Creates one active test user per assignable role, for local and test
+// setups. Candidate is excluded on purpose: quiz candidates are not user
+// accounts, and the app does not allow accounts to be created as or changed
+// into Candidate.
+Artisan::command('user:create-test-users', function () {
+    $created = [];
+
+    foreach (UserRole::assignableInConsole() as $roleValue) {
+        $role = UserRole::from($roleValue);
+        $email = "test-{$roleValue}@ecg-exam.local";
+
+        $existing = User::where('email', $email)->first();
+        if ($existing) {
+            $created[$roleValue] = $existing;
+
+            $this->line("Skipped {$role->label()}: {$email} already exists.");
+
+            continue;
+        }
+
+        $directorateId = null;
+
+        if ($role->needsDirectorate()) {
+            // One shared directorate per role keeps the test users easy to
+            // reason about (each directorate-bound role has exactly one
+            // directorate). Reuse the same directorate name across roles so
+            // they are easy to spot in the organisation tree.
+            $directorateId = Directorate::firstOrCreate(
+                ['name' => "Test {$role->label()}"],
+            )->id;
+        }
+
+        $user = User::create([
+            'name' => "Test {$role->label()}",
+            'email' => $email,
+            'staff_id' => 'TST-' . strtoupper(Str::random(6)),
+            'password' => 'password',
+            'role' => $role,
+            'directorate_id' => $directorateId,
+            'status' => 'active',
+            'must_change_password' => false,
+        ]);
+
+        AuditLogService::log(null, 'user.created', $user, null, [
+            'role' => $role->value,
+            'via' => 'artisan',
+        ]);
+
+        $directorateName = $directorateId
+            ? "/ " . Directorate::find($directorateId)->name
+            : '';
+
+        $created[$roleValue] = $user;
+        $this->info("Created {$role->label()}: {$user->email}{$directorateName} (password: password).");
+    }
+
+    $this->newLine();
+    $this->info('Created or found ' . count($created) . " test user(s).");
+
+    return 0;
+})->purpose('Create one test user for every assignable role');
