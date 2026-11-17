@@ -74,8 +74,9 @@ cd tools
 ```
 
 `verify.ps1` runs backend Pint + PHPUnit and frontend ESLint + `tsc -b` + Vitest
-+ Vite production build, then prints a pass/fail table and exits 1 if anything
-failed.
++ Vite production build, then the Playwright smoke suite, then prints a
+pass/fail table and exits 1 if anything failed. The smoke step starts both dev
+servers and needs Chrome plus a migrated backend database.
 
 ## Scaffolding vs app code
 

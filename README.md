@@ -214,8 +214,10 @@ cd tools
 ```
 
 `verify.ps1` runs backend Pint + PHPUnit and frontend ESLint + `tsc -b` + Vitest
-+ Vite production build, then prints a pass/fail table and exits 1 if anything
-failed. Run it from anywhere. It locates the repository from its own path.
++ Vite production build, then the Playwright smoke suite, then prints a
+pass/fail table and exits 1 if anything failed. The smoke step starts both dev
+servers and needs Chrome plus a migrated backend database. Run it from
+anywhere. It locates the repository from its own path.
 
 > `php artisan test` runs against the SQLite in-memory database from `phpunit.xml`.
 > CI runs against MySQL + Redis service containers. A green local run is not by

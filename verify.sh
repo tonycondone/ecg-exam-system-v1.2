@@ -4,6 +4,10 @@ set -euo pipefail
 # ECG Question Bank - local verification script
 # Runs the same checks as CI, locally, and reports one pass/fail table.
 # Exits 1 if anything failed.
+# The Playwright smoke suite starts the backend (:8000) and Vite (:3000)
+# itself, seeds/resets the four `user:create-test-users` accounts in the
+# backend/.env database, and drives real sign-ins, so it needs Chrome, PHP and
+# a migrated backend database. It adds about a minute to the run.
 # Optionally starts both frontend and backend dev servers.
 
 # Resolve script location - SCRIPT_DIR is the repo root
@@ -179,6 +183,23 @@ if [ "$FRONTEND_PREREQS_FAIL" -ne 1 ] && [ -n "$FRONTEND_PREREQS_FAIL" ]; then
         end_ms=$(date +%s%3N)
         duration=$(( (end_ms - start_ms) / 1000 ))
         add_result "Frontend" "Vitest (run once)" "FAIL" "$duration"
+        echo "    FAIL (${duration}s)"
+    fi
+
+    # Playwright smoke suite: the real-API specs start both dev servers and
+    # sign in as the artisan test logins. The stubbed app-shell specs need no
+    # data; auth.smoke.ts seeds/resets its own accounts before each run.
+    echo -e "\n  Playwright smoke (npm run smoke)"
+    start_ms=$(date +%s%3N)
+    if cd "$FRONTEND_DIR" && npm run smoke 2>&1; then
+        end_ms=$(date +%s%3N)
+        duration=$(( (end_ms - start_ms) / 1000 ))
+        add_result "Frontend" "Playwright smoke (npm run smoke)" "PASS" "$duration"
+        echo "    PASS (${duration}s)"
+    else
+        end_ms=$(date +%s%3N)
+        duration=$(( (end_ms - start_ms) / 1000 ))
+        add_result "Frontend" "Playwright smoke (npm run smoke)" "FAIL" "$duration"
         echo "    FAIL (${duration}s)"
     fi
 else

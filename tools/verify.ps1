@@ -5,7 +5,12 @@
 
 .DESCRIPTION
   Backend  : Laravel Pint (--test, never writes) + PHPUnit via `php artisan test`
-  Frontend : ESLint + `tsc -b` + Vitest + Vite production build
+  Frontend : ESLint + `tsc -b` + Vitest + Vite production build + Playwright smoke
+
+  The Playwright smoke suite starts the backend (:8000) and Vite (:3000)
+  itself and signs in for real. It seeds/resets the four
+  `user:create-test-users` accounts in the backend/.env database, so it needs
+  Chrome, PHP and a migrated backend database, and it takes about a minute.
 
   Note: PHPUnit runs against the SQLite in-memory database from phpunit.xml,
   while CI runs against MySQL + Redis, so a green run here is not by itself
@@ -25,7 +30,7 @@
   Run only the backend checks (Pint + PHPUnit).
 
 .PARAMETER FrontendOnly
-  Run only the frontend checks (ESLint + tsc + Vitest + build).
+  Run only the frontend checks (ESLint + tsc + Vitest + build + Playwright smoke).
 
 .EXAMPLE
   ./tools/verify.ps1
@@ -157,6 +162,7 @@ if ($runFrontend) {
         Invoke-Step -Side 'Frontend' -Step 'TypeScript (tsc -b)' -WorkingDir $FrontendDir -Command @('npx', '--no-install', 'tsc', '-b', '--pretty', 'false')
         Invoke-Step -Side 'Frontend' -Step 'Vitest (run once)' -WorkingDir $FrontendDir -Command @('npm', 'run', 'test')
         Invoke-Step -Side 'Frontend' -Step 'Vite production build' -WorkingDir $FrontendDir -Command @('npm', 'run', 'build')
+        Invoke-Step -Side 'Frontend' -Step 'Playwright smoke (npm run smoke)' -WorkingDir $FrontendDir -Command @('npm', 'run', 'smoke')
     }
 }
 

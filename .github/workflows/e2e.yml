@@ -1,0 +1,131 @@
+name: End-to-end Smoke (Playwright)
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/e2e.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/e2e.yml'
+  # Run as part of ci.yml (Full CI).
+  workflow_call:
+
+jobs:
+  smoke:
+    name: Playwright smoke (real sign-in)
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testing
+          MYSQL_USER: testing
+          MYSQL_PASSWORD: testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=15s
+          --health-timeout=10s
+          --health-retries=5
+          --health-start-period=40s
+
+    # Both dev servers Playwright starts (`php artisan serve` on :8000 and Vite
+    # on :3000) inherit these, as do the seeding commands and the spec's
+    # artisan calls. The values override backend/.env.example, which is
+    # production-shaped: local env, HTTP-safe cookies, a reachable database,
+    # array cache/database sessions (the suite's CI settings) and localhost
+    # Sanctum hosts so the SPA's cookie session works.
+    env:
+      APP_ENV: local
+      APP_DEBUG: true
+      APP_URL: http://127.0.0.1:8000
+      FRONTEND_URL: http://localhost:3000
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: testing
+      DB_USERNAME: testing
+      DB_PASSWORD: testing
+      CACHE_STORE: array
+      SESSION_DRIVER: database
+      SESSION_SECURE_COOKIE: false
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      PASSWORD_BREACH_CHECK: false
+      SANCTUM_STATEFUL_DOMAINS: localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, bcmath, openssl, pdo, pdo_mysql, curl, dom, fileinfo, json, xml, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Get composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+        working-directory: backend
+
+      - name: Cache composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php8.5-composer-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: ${{ runner.os }}-php8.5-composer-
+
+      - name: Install PHP dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress --ansi
+        working-directory: backend
+
+      - name: Migrate and seed the backend
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          php artisan migrate --force --seed
+          php artisan user:create-test-users --no-interaction
+        working-directory: backend
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # Vite 7 / Vitest 5 need Node 22.12 or newer.
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci --no-audit --no-fund --prefer-offline
+        working-directory: frontend
+
+      - name: Check the installed Chrome the Playwright config targets
+        run: google-chrome --version
+
+      - name: Run Playwright smoke suite
+        run: npx playwright test
+        working-directory: frontend
+        env:
+          CI: true
+
+      - name: Upload Playwright traces and results
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-test-results
+          path: frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7

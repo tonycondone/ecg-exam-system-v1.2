@@ -50,6 +50,7 @@ auth.json
 backend/.phpunit.cache
 backend/.phpunit.result.cache
 frontend/coverage/
+frontend/test-results/
 
 # Vite/TS transient
 *.tsbuildinfo
