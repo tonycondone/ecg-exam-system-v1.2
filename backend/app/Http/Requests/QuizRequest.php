@@ -79,6 +79,8 @@ class QuizRequest extends FormRequest
             ])),
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:' . Quiz::MAX_DURATION_MINUTES],
             'pass_mark_percent' => ['required', 'integer', 'min:1', 'max:100'],
+            // Setup only: stored on the quiz, not yet enforced on candidates.
+            'requires_safe_exam_browser' => ['sometimes', 'boolean'],
         ];
     }
 

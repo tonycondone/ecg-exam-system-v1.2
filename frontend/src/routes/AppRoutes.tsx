@@ -35,12 +35,12 @@ import { RoomDisplayPage, RoomScreenPage } from '@/pages/examLab/RoomDisplayPage
 import { useAuth } from '@/hooks/useAuth';
 
 /**
- * IT admins land on the account console, invigilators on the Exam lab;
+ * IT admins land on the account console, invigilators on their Quizzes list;
  * everyone else on their own dashboard.
  */
 function RoleDashboard() {
   const { user } = useAuth();
-  if (user?.role === 'invigilator') return <Navigate to="/exam-lab/open" replace />;
+  if (user?.role === 'invigilator') return <Navigate to="/quizzes" replace />;
   return user?.role === 'superadmin' ? <AdminDashboardPage /> : <DashboardPage />;
 }
 

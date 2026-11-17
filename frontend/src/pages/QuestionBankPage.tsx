@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { listQuestions } from '@/api/questions';
+import { useJobRoles, useSubjects } from '@/features/taxonomy/useTaxonomy';
+import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/PageHeader';
 import { Pager } from '@/components/Pager';
 import { Table } from '@/components/Table';
@@ -15,9 +17,14 @@ import type { DifficultyLevel, Question } from '@/types';
 const DIFFICULTY_OPTIONS: (DifficultyLevel | 'all')[] = ['all', 'easy', 'medium', 'hard'];
 
 export function QuestionBankPage() {
+  const { user } = useAuth();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [difficulty, setDifficulty] = useState<DifficultyLevel | 'all'>('all');
+  const [jobRoleId, setJobRoleId] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const { data: jobRoles = [] } = useJobRoles(user?.directorate_id);
+  const { data: subjects = [] } = useSubjects(jobRoleId === '' ? null : Number(jobRoleId));
 
   // One debouncer per component instance (useMemo), not per render — the
   // previous module-body call recreated it on every keystroke so typing
@@ -29,18 +36,20 @@ export function QuestionBankPage() {
 
   const { listRef, page, setPage, pageSize } = usePagination({
     rowHeight: 56,
-    resetOn: [debouncedSearch, difficulty],
+    resetOn: [debouncedSearch, difficulty, jobRoleId, subjectId],
   });
 
-  // Search and difficulty are filtered on the server, so they cover every
-  // page of the bank, not just the rows already loaded.
+  // Every filter is applied on the server, so it covers the whole bank, not
+  // just the rows already loaded.
   const { data, isLoading } = useQuery({
-    queryKey: ['question-bank', debouncedSearch, difficulty, page, pageSize],
+    queryKey: ['question-bank', debouncedSearch, difficulty, jobRoleId, subjectId, page, pageSize],
     queryFn: () =>
       listQuestions({
         status: 'approved',
         search: debouncedSearch || undefined,
         difficulty: difficulty === 'all' ? undefined : difficulty,
+        job_role_id: jobRoleId === '' ? undefined : Number(jobRoleId),
+        subject_id: subjectId === '' ? undefined : Number(subjectId),
         page,
         per_page: pageSize,
       }),
@@ -83,6 +92,36 @@ export function QuestionBankPage() {
           }}
           className={`w-64 ${inputClassName}`}
         />
+        <select
+          value={jobRoleId}
+          aria-label="Job role"
+          onChange={(event) => {
+            setJobRoleId(event.target.value);
+            setSubjectId('');
+          }}
+          className={inputClassName}
+        >
+          <option value="">All job roles</option>
+          {jobRoles.map((role) => (
+            <option key={role.id} value={role.id}>
+              {role.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={subjectId}
+          aria-label="Subject"
+          disabled={jobRoleId === ''}
+          onChange={(event) => setSubjectId(event.target.value)}
+          className={inputClassName}
+        >
+          <option value="">All subjects</option>
+          {subjects.map((subject) => (
+            <option key={subject.id} value={subject.id}>
+              {subject.name}
+            </option>
+          ))}
+        </select>
         <select
           value={difficulty}
           aria-label="Difficulty"

@@ -46,6 +46,7 @@ class QuizResource extends JsonResource
             'closes_at' => $this->closes_at,
             'duration_minutes' => $this->duration_minutes,
             'pass_mark_percent' => $this->pass_mark_percent,
+            'requires_safe_exam_browser' => (bool) $this->requires_safe_exam_browser,
             'status' => $this->status(),
             'candidates_count' => $this->whenCounted('invitations'),
             'codes_to_send' => $this->when(isset($this->codes_to_send_count), fn () => (int) $this->codes_to_send_count),

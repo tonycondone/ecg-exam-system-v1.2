@@ -71,6 +71,7 @@ const quiz: Quiz = {
   closes_at: '2026-11-02T11:00:00Z',
   duration_minutes: 60,
   pass_mark_percent: 80,
+  requires_safe_exam_browser: false,
   status: 'scheduled',
   candidates_count: 0,
   started: false,
@@ -118,6 +119,9 @@ describe('QuizFormPage', () => {
     await waitFor(() => expect(listQuestionSets).toHaveBeenCalledWith({ job_role_id: 7, per_page: 50 }));
     await user.selectOptions(await screen.findByLabelText('Question set'), '12');
     expect(screen.getByLabelText('Pass mark (%)')).toHaveValue(80);
+    const safeExamBrowser = screen.getByRole('checkbox', { name: /Require Safe Exam Browser/ });
+    expect(safeExamBrowser).not.toBeChecked();
+    await user.click(safeExamBrowser);
 
     await user.click(screen.getByRole('button', { name: 'Create quiz' }));
 
@@ -130,6 +134,7 @@ describe('QuizFormPage', () => {
       generated_set_id: 12,
       duration_minutes: 60,
       pass_mark_percent: 80,
+      requires_safe_exam_browser: true,
     });
     expect(new Date(payload.closes_at).getTime()).toBeGreaterThan(new Date(payload.opens_at).getTime());
     expect(await screen.findByRole('heading', { name: 'Lineman recruitment' })).toBeInTheDocument();

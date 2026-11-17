@@ -43,8 +43,8 @@ const ROLES = [
   {
     role: 'invigilator',
     email: 'test-invigilator@ecg-exam.local',
-    landing: '/exam-lab/open',
-    heading: 'Exam lab',
+    landing: '/quizzes',
+    heading: 'All quizzes',
   },
 ] as const;
 

@@ -27,6 +27,8 @@ export interface Quiz {
   closes_at: string;
   duration_minutes: number;
   pass_mark_percent: number;
+  /** Setup flag for the exam lab; browser checks are not enforced yet. */
+  requires_safe_exam_browser: boolean;
   status: QuizStatus;
   candidates_count?: number;
   /** Candidates not yet sent a code, or whose email failed. */
@@ -237,4 +239,5 @@ export interface QuizFormInput {
   closes_at: string;
   duration_minutes: number;
   pass_mark_percent: number;
+  requires_safe_exam_browser: boolean;
 }

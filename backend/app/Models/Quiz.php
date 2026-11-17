@@ -48,6 +48,7 @@ class Quiz extends Model
         'opens_at',
         'closes_at',
         'pass_mark_percent',
+        'requires_safe_exam_browser',
     ];
 
     protected function casts(): array
@@ -57,6 +58,7 @@ class Quiz extends Model
             'closes_at' => 'datetime',
             'duration_minutes' => 'integer',
             'pass_mark_percent' => 'integer',
+            'requires_safe_exam_browser' => 'boolean',
             'draw_counts' => 'array',
         ];
     }
@@ -137,6 +139,7 @@ class Quiz extends Model
             'opens_at' => $this->opens_at?->toIso8601String(),
             'closes_at' => $this->closes_at?->toIso8601String(),
             'pass_mark_percent' => $this->pass_mark_percent,
+            'requires_safe_exam_browser' => $this->requires_safe_exam_browser,
         ];
     }
 

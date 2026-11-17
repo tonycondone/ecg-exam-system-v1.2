@@ -93,6 +93,7 @@ class QuizTest extends TestCase
             ->assertJsonPath('data.job_role.name', $this->jobRole->name)
             ->assertJsonPath('data.question_set.question_count', 50)
             ->assertJsonPath('data.pass_mark_percent', 75)
+            ->assertJsonPath('data.requires_safe_exam_browser', false)
             ->assertJsonPath('data.status', 'scheduled')
             ->assertJsonPath('data.candidates_count', 0)
             ->assertJsonPath('data.started', false);
@@ -109,6 +110,17 @@ class QuizTest extends TestCase
             ->postJson('/api/v1/quizzes', $this->payload(['pass_mark_percent' => null]))
             ->assertCreated()
             ->assertJsonPath('data.pass_mark_percent', 80);
+    }
+
+    public function test_safe_exam_browser_requirement_is_saved_without_enforcement(): void
+    {
+        $response = $this->actingAs($this->moderator)
+            ->postJson('/api/v1/quizzes', $this->payload(['requires_safe_exam_browser' => true]))
+            ->assertCreated()
+            ->assertJsonPath('data.requires_safe_exam_browser', true);
+
+        $quiz = Quiz::findOrFail($response->json('data.id'));
+        $this->assertTrue($quiz->requires_safe_exam_browser);
     }
 
     public function test_moderator_lists_only_their_directorates_quizzes(): void

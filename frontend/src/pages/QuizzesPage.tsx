@@ -132,6 +132,7 @@ interface FormState {
   closes_at: string;
   duration_minutes: string;
   pass_mark_percent: string;
+  requires_safe_exam_browser: boolean;
 }
 
 function emptyForm(): FormState {
@@ -154,6 +155,7 @@ function emptyForm(): FormState {
     closes_at: toLocalInput(closes.toISOString()),
     duration_minutes: '60',
     pass_mark_percent: '80',
+    requires_safe_exam_browser: false,
   };
 }
 
@@ -172,6 +174,7 @@ function formFromQuiz(quiz: Quiz): FormState {
     closes_at: toLocalInput(quiz.closes_at),
     duration_minutes: String(quiz.duration_minutes),
     pass_mark_percent: String(quiz.pass_mark_percent),
+    requires_safe_exam_browser: quiz.requires_safe_exam_browser ?? false,
   };
 }
 
@@ -367,6 +370,7 @@ function QuizForm({ quiz }: { quiz?: Quiz }) {
       closes_at: fromLocalInput(form.closes_at),
       duration_minutes: Number(form.duration_minutes),
       pass_mark_percent: Number(form.pass_mark_percent),
+      requires_safe_exam_browser: form.requires_safe_exam_browser,
     });
   };
 
@@ -540,6 +544,32 @@ function QuizForm({ quiz }: { quiz?: Quiz }) {
             onChange={(event) => set('pass_mark_percent', event.target.value)}
           />
         </Field>
+
+        <div className="sm:col-span-2">
+          <label htmlFor="quiz-seb" className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+            <input
+              id="quiz-seb"
+              type="checkbox"
+              className="mt-1"
+              checked={form.requires_safe_exam_browser}
+              disabled={locked}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, requires_safe_exam_browser: event.target.checked }))
+              }
+            />
+            <span>
+              <span className="block text-sm font-medium text-gray-900">Require Safe Exam Browser</span>
+              <span className="block text-xs text-gray-500">
+                Store this requirement for the exam lab. Browser checks are not enforced yet.
+              </span>
+            </span>
+          </label>
+          {fieldError('requires_safe_exam_browser') && (
+            <p className="mt-2 text-xs text-red-700" role="alert">
+              {fieldError('requires_safe_exam_browser')}
+            </p>
+          )}
+        </div>
 
         <div className="sm:col-span-2">
           <Field id="quiz-instructions" label="Instructions for candidates (optional)" error={fieldError('instructions')}>
@@ -746,6 +776,9 @@ export function QuizPage() {
             </Detail>
           )}
           <Detail label="Pass mark">{quiz.pass_mark_percent}%</Detail>
+          <Detail label="Safe Exam Browser">
+            {quiz.requires_safe_exam_browser ? 'Required' : 'Not required'}
+          </Detail>
           <Detail label="Opens">{formatDateTime(quiz.opens_at)}</Detail>
           <Detail label="Closes">{formatDateTime(quiz.closes_at)}</Detail>
           <Detail label="Time allowed">{minutesLabel(quiz.duration_minutes)}</Detail>
