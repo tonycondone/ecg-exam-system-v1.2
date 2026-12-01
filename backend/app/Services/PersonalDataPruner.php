@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Candidate;
+use App\Models\QuizInvitation;
 use App\Models\QuizInvitationNote;
 use App\Models\User;
+use App\Models\WebauthnCredential;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Applies the retention periods in config/privacy.php.
@@ -25,6 +28,8 @@ use Illuminate\Support\Str;
  */
 class PersonalDataPruner
 {
+    private const CHUNK_SIZE = 200;
+
     /**
      * @return array<string, int> rows deleted or anonymised, by category
      */
@@ -62,6 +67,7 @@ class PersonalDataPruner
         $count = 0;
 
         Candidate::query()
+            ->with('invitations:id,candidate_id')
             // Skip rows already anonymised so a later run does not count them
             // again (they still match the closed-quiz condition).
             ->where('email', 'not like', 'removed-candidate-%@privacy.invalid')
@@ -79,7 +85,23 @@ class PersonalDataPruner
                 });
             })
             ->orderBy('id')
-            ->chunkById(200, function ($candidates) use (&$count) {
+            ->chunkById(self::CHUNK_SIZE, function ($candidates) use (&$count) {
+                $invitationIds = $candidates
+                    ->flatMap(fn (Candidate $candidate) => $candidate->invitations->modelKeys())
+                    ->all();
+
+                if ($invitationIds !== []) {
+                    // Free-text notes can identify the person, and the code and
+                    // session hashes plus the mail error are no longer needed.
+                    QuizInvitationNote::whereIn('quiz_invitation_id', $invitationIds)->delete();
+
+                    QuizInvitation::whereIn('id', $invitationIds)->update([
+                        'access_code_hash' => null,
+                        'session_token_hash' => null,
+                        'email_error' => null,
+                    ]);
+                }
+
                 foreach ($candidates as $candidate) {
                     $this->anonymiseCandidate($candidate);
                     $count++;
@@ -91,20 +113,6 @@ class PersonalDataPruner
 
     private function anonymiseCandidate(Candidate $candidate): void
     {
-        $invitationIds = $candidate->invitations()->pluck('id');
-
-        if ($invitationIds->isNotEmpty()) {
-            // Free-text notes can identify the person, and the code/session
-            // hashes plus the mail error are no longer needed.
-            QuizInvitationNote::whereIn('quiz_invitation_id', $invitationIds)->delete();
-
-            $candidate->invitations()->update([
-                'access_code_hash' => null,
-                'session_token_hash' => null,
-                'email_error' => null,
-            ]);
-        }
-
         // The row and its attempts/answers stay: only the identity goes.
         $candidate->forceFill([
             'name' => 'Removed candidate',
@@ -128,11 +136,16 @@ class PersonalDataPruner
             // The marker email keeps a second run from counting the same row.
             ->where('email', 'not like', 'deleted-user-%@privacy.invalid')
             ->orderBy('id')
-            ->chunkById(200, function ($users) use (&$count) {
-                foreach ($users as $user) {
-                    $user->passkeys()->delete();
-                    $user->tokens()->delete();
+            ->chunkById(self::CHUNK_SIZE, function ($users) use (&$count) {
+                $userIds = $users->modelKeys();
 
+                WebauthnCredential::whereIn('user_id', $userIds)->delete();
+
+                PersonalAccessToken::where('tokenable_type', (new User)->getMorphClass())
+                    ->whereIn('tokenable_id', $userIds)
+                    ->delete();
+
+                foreach ($users as $user) {
                     $user->forceFill([
                         'name' => 'Deleted user',
                         'email' => "deleted-user-{$user->getKey()}@privacy.invalid",
