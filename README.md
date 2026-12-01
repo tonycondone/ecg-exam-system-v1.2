@@ -366,8 +366,13 @@ Grouped by where things go wrong. Each entry is the symptom first, then the fix.
   `php artisan route:list --path=api/v1` for the full route list.
 - [SECURITY.md](SECURITY.md): RBAC roles, Sanctum, CSP headers, dependency
   security, vulnerability reporting.
+- [PRIVACY.md](PRIVACY.md): what personal data the system collects, every
+  third-party service it reaches, retention periods and data-subject rights.
+- [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): dependency and asset license
+  inventory.
 - [how-to-run.md](how-to-run.md): short pointer to this README.
 
 ## License
 
-MIT. See [backend/composer.json](backend/composer.json).
+MIT. See [LICENSE](LICENSE). The ECG name, logo and ECG-supplied content are not
+covered by the MIT license; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

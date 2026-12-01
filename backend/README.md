@@ -38,7 +38,19 @@ The template `.env.example` is production-shaped with MySQL placeholders and
 2. Install and configure Redis 7+ for cache and sessions
 3. Update `SANCTUM_STATEFUL_DOMAINS` to include your production domains
 4. Update `CORS_ALLOWED_ORIGINS` to your production frontend domain
-5. Set `PASSWORD_BREACH_CHECK=false` (or enable if desired)
+5. Leave `PASSWORD_BREACH_CHECK=true` so new passwords are checked against
+   Have I Been Pwned; set it to `false` only for offline local runs
+
+## Personal-data retention
+
+`php artisan privacy:prune` applies the periods in `config/privacy.php`: old
+audit logs and failed jobs are deleted, and candidates and deleted staff are
+anonymised without losing the results that reference them. The production
+defaults are 730 days for candidates, 365 for audit logs, 90 for deleted staff
+and 30 for failed jobs; `0` disables a category. The command is scheduled daily
+at 02:30, but it only runs while the Laravel scheduler is running (cron calling
+`php artisan schedule:run` every minute, or a `schedule:work` service). See
+[../PRIVACY.md](../PRIVACY.md) for the user-facing retention table.
 
 ## Local seeder
 

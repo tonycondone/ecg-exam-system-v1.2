@@ -4,6 +4,7 @@ use App\Enums\UserRole;
 use App\Models\Directorate;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\PersonalDataPruner;
 use App\Services\QuizMarker;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -143,6 +144,22 @@ Artisan::command('quiz:submit-expired', function (QuizMarker $marker) {
 })->purpose('Submit and mark quiz attempts whose time has run out');
 
 Schedule::command('quiz:submit-expired')->everyMinute()->withoutOverlapping();
+
+// Applies the retention periods in config/privacy.php: old audit logs and
+// failed jobs are deleted, and candidates/deleted staff are anonymised. Run
+// daily so personal data does not stay in the database indefinitely.
+Artisan::command('privacy:prune', function (PersonalDataPruner $pruner) {
+    $result = $pruner->prune();
+
+    $this->info('Personal-data retention run complete.');
+    foreach ($result as $category => $count) {
+        $this->line("  {$category}: {$count}");
+    }
+
+    return 0;
+})->purpose('Delete or anonymise personal data older than the configured retention periods');
+
+Schedule::command('privacy:prune')->dailyAt('02:30')->withoutOverlapping();
 
 // Creates one active test user per assignable role, for local and test
 // setups. Candidate is excluded on purpose: quiz candidates are not user

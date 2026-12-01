@@ -109,6 +109,11 @@ by default, and HTTPS at the edge.
      acceptable only if you understand that direct clients cannot spoof
      `X-Forwarded-*` and the rate limiter will see the proxy IP unless you set
      this correctly.
+   - Run a queue worker (`php artisan queue:work`) for access-code emails and
+     keep the Laravel scheduler running (cron calling `php artisan schedule:run`
+     every minute, or a `schedule:work` service). The schedule submits expired
+     quizzes every minute and runs `privacy:prune` daily at 02:30; without the
+     scheduler, the retention periods in PRIVACY.md are not applied.
 
 8. Install the PHP-FPM pool:
    - Place `php-fpm/ecg-exam.pool` where your OS PHP-FPM expects pool files.

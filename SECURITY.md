@@ -2,8 +2,10 @@
 
 ## Data Protection
 
-- Patient data is handled under healthcare data handling requirements; the
-  application does not ship live patient data in source control or logs.
+- The personal data this system processes, the services it is sent to, and the
+  retention periods are described in [PRIVACY.md](PRIVACY.md).
+- This is an examination and recruitment system. It does not model patient or
+  health records, and no production data belongs in source control or logs.
 - Database connections use SSL/TLS when connecting to MySQL/MariaDB in
   production.
 - Passwords are hashed using bcrypt with appropriate work factors.
@@ -11,16 +13,20 @@
 
 ## Access Control
 
-The app uses a role enum (`App\Enums\UserRole`) with four roles: Superadmin,
-Moderator, Examiner and Member. Permissions are enforced through Laravel gates
-and a `role` middleware:
+The app uses a role enum (`App\Enums\UserRole`) with five values: Superadmin
+(IT), Exam Moderator, Examiner, Invigilator and Candidate. Candidate is a legacy
+value kept for reference; quiz candidates are not user accounts and no account
+can be created as or changed into Candidate. Permissions are enforced through
+Laravel gates and a `role` middleware:
 
-- Superadmin (IT): full access, including user management and organisation
-  structure (directorates, job roles, departments).
-- Moderator: can manage quizzes, questions and question sets for their
-  directorate; can manage users within it.
-- Examiner: can author and review questions for their job role.
-- Member: read-only access to their own candidate data.
+- Superadmin (IT): accounts and organisation structure (directorates, job roles,
+  departments); does not see question content.
+- Exam Moderator: reviews and manages questions, question sets and quizzes for
+  their own directorate.
+- Examiner: authors questions for their own directorate and sees only their own
+  questions.
+- Invigilator: runs quizzes in the exam lab across directorates; no question
+  content and no quiz setup.
 
 There is no superuser gate bypass: every role is checked explicitly. See
 `backend/app/Providers/AuthServiceProvider.php` and the policy classes under
@@ -33,9 +39,10 @@ candidate session, not the request IP.
 CORS origins are restricted to `CORS_ALLOWED_ORIGINS`. In production this should
 be the public frontend hostname only.
 
-2FA is enforced for the Superadmin (IT) account created by the local seeder;
-the account is marked to require a password change at first sign-in and to
-enrol an authenticator app.
+Two-factor authentication is required for every staff account by default
+(`TWO_FACTOR_ENABLED=true`): an authenticator app (TOTP) or a registered passkey.
+A new or reset account is marked to replace its temporary password and enrol a
+second factor at first sign-in.
 
 ## Security Headers
 
